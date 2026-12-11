@@ -1,6 +1,7 @@
 import type { Config } from 'tailwindcss';
 
 const config: Config = {
+  darkMode: 'class',
   content: [
     './app/**/*.{js,ts,jsx,tsx,mdx}',
     './components/**/*.{js,ts,jsx,tsx,mdx}',
@@ -8,23 +9,36 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        // Colours come from CSS variables (RGB triplets in globals.css) so dark mode can swap them.
         provecho: {
-          primary: '#176B45',
-          primaryDark: '#0F4C30',
-          secondary: '#2E9D68',
-          light: '#EAF5EE',
-          bg: '#F8FAF7',
-          accent: '#F4A340',
-          lime: '#C8F169',
-          text: '#202A24',
-          muted: '#66736B',
+          primary: 'rgb(var(--pv-primary) / <alpha-value>)',
+          primaryDark: 'rgb(var(--pv-primary-dark) / <alpha-value>)',
+          secondary: 'rgb(var(--pv-secondary) / <alpha-value>)',
+          light: 'rgb(var(--pv-light) / <alpha-value>)',
+          bg: 'rgb(var(--pv-bg) / <alpha-value>)',
+          tint: 'rgb(var(--pv-tint) / <alpha-value>)',
+          accent: 'rgb(var(--pv-accent) / <alpha-value>)',
+          accentTint: 'rgb(var(--pv-accent-tint) / <alpha-value>)',
+          accentText: 'rgb(var(--pv-accent-text) / <alpha-value>)',
+          lime: 'rgb(var(--pv-lime) / <alpha-value>)',
+          text: 'rgb(var(--pv-text) / <alpha-value>)',
+          muted: 'rgb(var(--pv-muted) / <alpha-value>)',
+          border: 'rgb(var(--pv-border) / <alpha-value>)',
+          borderStrong: 'rgb(var(--pv-border-strong) / <alpha-value>)',
+        },
+        // Re-tone the light emerald steps used across older pages to the new borders/tints.
+        emerald: {
+          50: 'rgb(var(--pv-tint) / <alpha-value>)',
+          100: 'rgb(var(--pv-border) / <alpha-value>)',
+          200: 'rgb(var(--pv-border-strong) / <alpha-value>)',
         },
       },
       fontFamily: {
-        sans: ['var(--font-inter)', 'system-ui', 'sans-serif'],
+        sans: ['var(--font-sans)'],
+        display: ['var(--font-display)'],
       },
       borderRadius: {
-        card: '1rem',
+        card: '24px',
       },
     },
   },

@@ -52,7 +52,7 @@ export default function DatabaseExplorerPage() {
       <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-extrabold text-provecho-text flex items-center gap-2.5">
+            <h1 className="text-3xl font-semibold text-provecho-text flex items-center gap-2.5">
               <Database className="w-8 h-8 text-provecho-primary" aria-hidden="true" />
               <span>Data Storage & Database Architecture</span>
             </h1>

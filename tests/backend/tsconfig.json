@@ -1,0 +1,9 @@
+{
+  "extends": "../../backend/tsconfig.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": { "*": ["../../backend/node_modules/*", "../../backend/node_modules/@types/*"] },
+    "types": ["jest", "node"],
+    "typeRoots": ["../../backend/node_modules/@types"]
+  }
+}
