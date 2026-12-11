@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Truck, CheckCircle2, MapPin, Hourglass, Loader2 } from 'lucide-react';
+import { Truck, CheckCircle2, MapPin, Loader2 } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { FormAlert } from '@/components/FormAlert';
@@ -113,10 +113,7 @@ export default function VolunteerDashboardPage() {
 
         {profile && profile.verification_status === 'pending' && (
           <FormAlert tone="info" title="Your volunteer account is waiting for approval">
-            <span className="inline-flex items-center gap-1.5">
-              <Hourglass className="w-4 h-4" aria-hidden="true" />
-              Our team checks every volunteer before they can collect food, to keep donors and receivers safe.
-            </span>{' '}
+            Our team checks every volunteer before they can collect food, to keep donors and receivers safe.
             You&apos;ll get a notification once you&apos;re approved, and pickup tasks will then show here.
           </FormAlert>
         )}
