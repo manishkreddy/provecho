@@ -14,6 +14,12 @@ export interface Listing {
   categorySlug?: string;
   imageUrl?: string;
   donorOrgName?: string;
+  /** Link target for the donor's public profile, when they have one. */
+  donorProfileId?: string | null;
+  donorCategory?: string | null;
+  donorVerified?: boolean;
+  dietType?: string | null;
+  foodForm?: string | null;
   dietaryTags: string[];
   allergens: string[];
   storageMethod?: string;
@@ -40,7 +46,12 @@ export function mapApiListing(item: any): Listing {
     categoryName: item.category_name,
     categorySlug: item.category_slug,
     imageUrl: item.image_urls?.[0],
-    donorOrgName: item.donor_org_name,
+    donorOrgName: item.donor_org_name ?? undefined,
+    donorProfileId: item.donor_profile_id ?? null,
+    donorCategory: item.donor_category ?? null,
+    donorVerified: Boolean(item.donor_verified),
+    dietType: item.diet_type ?? null,
+    foodForm: item.food_form ?? null,
     dietaryTags: item.dietary_tags ?? [],
     allergens: item.allergens ?? [],
     storageMethod: item.storage_method ?? undefined,
@@ -288,6 +299,22 @@ export function allergenLabel(a: string): string {
     soy: 'Contains Soy',
     eggs: 'Contains Eggs',
     shellfish: 'Contains Shellfish',
+    fish: 'Contains Fish',
+    sesame: 'Contains Sesame',
+    mustard: 'Contains Mustard',
   };
   return map[a] ?? `Contains ${a}`;
 }
+
+/** Allergens a donor can declare (FSSAI labelling list, simplified). */
+export const ALLERGEN_OPTIONS = [
+  { value: 'nuts', label: 'Nuts' },
+  { value: 'dairy', label: 'Dairy' },
+  { value: 'gluten', label: 'Gluten' },
+  { value: 'soy', label: 'Soy' },
+  { value: 'eggs', label: 'Eggs' },
+  { value: 'fish', label: 'Fish' },
+  { value: 'shellfish', label: 'Shellfish' },
+  { value: 'sesame', label: 'Sesame' },
+  { value: 'mustard', label: 'Mustard' },
+] as const;

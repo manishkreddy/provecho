@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 import { Pool } from 'pg';
 import { ClaimsService } from '../../backend/src/claims/claims.module';
 import { DatabaseService } from '../../backend/src/common/database.service';
+import { DonorsService } from '../../backend/src/donors/donors.service';
 import { IncidentsService, MAX_REPORTS_PER_HOUR } from '../../backend/src/incidents/incidents.service';
 import { ListingsService } from '../../backend/src/listings/listings.service';
 import { PickupsController } from '../../backend/src/pickups/pickups.module';
@@ -246,6 +247,12 @@ describeDb('Food safety incidents and volunteer vetting (Postgres)', () => {
 
   it('lets an admin pause a donor from publishing (drafts still allowed) and reinstate them', async () => {
     const donorId = await insertUser(pool, 'donor');
+    await new DonorsService(db).saveMine(donorId, {
+      category: 'household',
+      displayName: 'Test household',
+      publicArea: 'Indiranagar',
+      city: 'Bengaluru',
+    });
     const { rows: cat } = await pool.query(`SELECT id FROM food_categories LIMIT 1`);
     const dto: any = {
       categoryId: cat[0].id,
@@ -262,6 +269,8 @@ describeDb('Food safety incidents and volunteer vetting (Postgres)', () => {
       storageMethod: 'hot_held',
       packagingCondition: 'sealed_food_grade',
       donorSafetyConfirmed: true,
+      foodForm: 'cooked',
+      dietType: 'vegetarian',
     };
 
     await expect(incidents.setPostingRestriction(adminId, donorId, true, '')).rejects.toBeInstanceOf(BadRequestException);
