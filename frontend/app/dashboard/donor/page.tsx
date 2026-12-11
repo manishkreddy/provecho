@@ -6,6 +6,7 @@ import { PlusCircle, Check, X, Package, HeartHandshake, Clock } from 'lucide-rea
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { apiRequest } from '@/services/api';
+import { PickupTracker, trackerStageFor } from '@/components/PickupTracker';
 
 export default function DonorDashboardPage() {
   const [listings, setListings] = useState<any[]>([]);
@@ -44,7 +45,7 @@ export default function DonorDashboardPage() {
       <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-extrabold text-provecho-text">Donor Dashboard</h1>
+            <h1 className="text-[clamp(2.2rem,4vw,3rem)] text-provecho-text">Donor Dashboard</h1>
             <p className="text-sm text-provecho-muted mt-1">
               Manage your surplus food listings and approve requests from verified Food Receivers.
             </p>
@@ -103,7 +104,8 @@ export default function DonorDashboardPage() {
           ) : (
             <div className="divide-y divide-emerald-100">
               {claims.map((claim) => (
-                <div key={claim.id} className="py-4 flex flex-wrap items-center justify-between gap-4">
+                <div key={claim.id} className="py-4 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
                     <p className="font-bold text-provecho-text">{claim.receiver_org_name}</p>
                     <p className="text-sm text-provecho-muted">
@@ -133,6 +135,13 @@ export default function DonorDashboardPage() {
                       </button>
                     </div>
                   )}
+                </div>
+                {['accepted', 'completed'].includes(claim.status) && (
+                  <PickupTracker
+                    stage={trackerStageFor(claim.status, claim.pickup_status)}
+                    timestamps={[null, claim.created_at, claim.accepted_at, null, claim.completed_at]}
+                  />
+                )}
                 </div>
               ))}
             </div>

@@ -1,217 +1,167 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import {
-  Sprout,
-  HeartHandshake,
-  Search,
-  Bell,
-  Menu,
-  X,
-  Globe,
-  Type,
-  LogIn,
-} from 'lucide-react';
-import { useApp } from './AppContext';
+import { usePathname } from 'next/navigation';
+import { Menu, X } from 'lucide-react';
+import { useApp, FontScale } from './AppContext';
+import { BrandMark } from './BrandMark';
 import { LanguageCode } from '@/services/i18n';
 
-export function Navbar({ variant = 'light' }: { variant?: 'light' | 'hero' }) {
-  const { lang, setLang, t, fontScale, setFontScale } = useApp();
-  const [mobileOpen, setMobileOpen] = useState(false);
+const LANGS: { code: LanguageCode; label: string; name: string }[] = [
+  { code: 'en', label: 'EN', name: 'English' },
+  { code: 'kn', label: 'ಕನ್ನಡ', name: 'Kannada' },
+  { code: 'hi', label: 'हिन्दी', name: 'Hindi' },
+];
 
-  const isHero = variant === 'hero';
-  const textColor = isHero ? 'text-white' : 'text-provecho-text';
-  const navBg = isHero
-    ? 'bg-transparent'
-    : 'bg-white/95 backdrop-blur border-b border-emerald-100 sticky top-0 z-40';
+const SIZES: { scale: FontScale; label: string; aria: string }[] = [
+  { scale: 1, label: 'A', aria: 'Default text size' },
+  { scale: 1.15, label: 'A+', aria: 'Large text size' },
+  { scale: 1.3, label: 'A++', aria: 'Extra large text size' },
+];
 
-  const cycleFontScale = () => {
-    if (fontScale === 'normal') setFontScale('lg');
-    else if (fontScale === 'lg') setFontScale('xl');
-    else setFontScale('normal');
-  };
+function LanguageSwitcher() {
+  const { lang, setLang, t } = useApp();
+  return (
+    <div className="seg-group" role="group" aria-label={t.languageLabel}>
+      {LANGS.map((l) => (
+        <button
+          key={l.code}
+          type="button"
+          lang={l.code}
+          aria-pressed={lang === l.code}
+          aria-label={l.name}
+          onClick={() => setLang(l.code)}
+          className="seg-btn"
+        >
+          {l.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function FontControls() {
+  const { fontScale, setFontScale, t } = useApp();
+  return (
+    <div className="seg-group" role="group" aria-label={t.textSizeLabel}>
+      {SIZES.map((s) => (
+        <button
+          key={s.scale}
+          type="button"
+          aria-pressed={fontScale === s.scale}
+          aria-label={s.aria}
+          onClick={() => setFontScale(s.scale)}
+          className="seg-btn"
+        >
+          {s.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Floating glass-pill header (spec §2). `variant` is kept for backwards compatibility
+ * with older pages; the header looks the same everywhere.
+ */
+export function Navbar(_props: { variant?: 'light' | 'hero' }) {
+  const { t } = useApp();
+  const pathname = usePathname() || '/';
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => setOpen(false), [pathname]);
+
+  const links = [
+    { href: '/', label: t.navHome },
+    { href: '/find-food', label: t.navFindFood },
+    { href: '/donate', label: t.navDonateFood },
+    { href: '/how-it-works', label: t.navHowItWorks },
+  ];
+  const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
 
   return (
-    <header className={navBg}>
+    <>
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 bg-provecho-accent text-provecho-text font-semibold px-4 py-2 rounded-lg"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[200] bg-provecho-primary text-white font-semibold px-4 py-3 rounded-full"
       >
-        Skip to main content
+        {t.skipToContent}
       </a>
+      <header className="sticky top-4 z-[100] mx-[4%] mt-4">
+        <div className="glass-pill">
+          <Link href="/" className="flex items-center gap-2.5 min-h-[3rem] pr-2 rounded-full shrink-0">
+            <BrandMark />
+            <span className="font-display text-[1.35rem] font-semibold tracking-tight text-provecho-text">
+              Provecho
+            </span>
+          </Link>
 
-      <nav
-        aria-label="Primary Navigation"
-        className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4"
-      >
-        {/* Brand */}
-        <Link
-          href="/"
-          className={`flex items-center gap-2.5 font-bold text-xl tracking-tight touch-target px-1 rounded-lg ${textColor}`}
-        >
-          <span className="w-10 h-10 rounded-xl bg-provecho-lime text-provecho-primaryDark flex items-center justify-center shadow-sm">
-            <Sprout className="w-6 h-6" aria-hidden="true" />
-          </span>
-          <span>PROVECHO</span>
-        </Link>
+          <nav className="hidden xl:flex items-center gap-1" aria-label="Primary Navigation">
+            {links.map((l) => (
+              <Link
+                key={l.href}
+                href={l.href}
+                className={`nav-pill ${isActive(l.href) ? 'active' : ''}`}
+                aria-current={isActive(l.href) ? 'page' : undefined}
+              >
+                {l.label}
+              </Link>
+            ))}
+          </nav>
 
-        {/* Desktop Links */}
-        <div className={`hidden md:flex items-center gap-6 font-medium text-sm ${textColor}`}>
-          <Link href="/#how-it-works" className="hover:opacity-80 py-2 px-2 rounded-lg">
-            {t.navHowItWorks}
-          </Link>
-          <Link
-            href="/dashboard/receiver"
-            className="flex items-center gap-1.5 hover:opacity-80 py-2 px-2 rounded-lg"
-          >
-            <Search className="w-4 h-4" aria-hidden="true" />
-            <span>{t.navFindFood}</span>
-          </Link>
-          <Link
-            href="/donate"
-            className="flex items-center gap-1.5 hover:opacity-80 py-2 px-2 rounded-lg"
-          >
-            <HeartHandshake className="w-4 h-4" aria-hidden="true" />
-            <span>{t.navDonateFood}</span>
-          </Link>
-          <Link
-            href="/notifications"
-            className="flex items-center gap-1.5 hover:opacity-80 py-2 px-2 rounded-lg"
-            aria-label="Notifications"
-          >
-            <Bell className="w-4 h-4" aria-hidden="true" />
-            <span>Alerts</span>
-          </Link>
-        </div>
-
-        {/* Accessibility & Auth Controls */}
-        <div className="hidden md:flex items-center gap-3">
-          {/* Font Size Toggle */}
-          <button
-            type="button"
-            onClick={cycleFontScale}
-            aria-label={`Change text size (current: ${fontScale})`}
-            title="Adjust text size"
-            className={`touch-target px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition ${
-              isHero
-                ? 'border-white/30 text-white hover:bg-white/10'
-                : 'border-emerald-200 text-provecho-text hover:bg-provecho-light'
-            }`}
-          >
-            <Type className="w-4 h-4" aria-hidden="true" />
-            <span>{fontScale === 'normal' ? 'A' : fontScale === 'lg' ? 'A+' : 'A++'}</span>
-          </button>
-
-          {/* Language Selector */}
-          <label className="sr-only" htmlFor="lang-select">
-            Select language
-          </label>
-          <div className="relative flex items-center">
-            <Globe
-              className={`w-4 h-4 absolute left-3 pointer-events-none ${
-                isHero ? 'text-white' : 'text-provecho-primary'
-              }`}
-              aria-hidden="true"
-            />
-            <select
-              id="lang-select"
-              value={lang}
-              onChange={(e) => setLang(e.target.value as LanguageCode)}
-              className={`touch-target pl-9 pr-3 py-2 rounded-xl border text-sm font-medium appearance-none cursor-pointer ${
-                isHero
-                  ? 'bg-white/10 border-white/30 text-white [&>option]:text-provecho-text'
-                  : 'bg-white border-emerald-200 text-provecho-text'
-              }`}
-            >
-              <option value="en">English</option>
-              <option value="kn">ಕನ್ನಡ</option>
-              <option value="hi">हिन्दी</option>
-            </select>
-          </div>
-
-          <Link
-            href="/auth/login"
-            className={`touch-target px-5 py-2.5 rounded-full font-semibold text-sm flex items-center gap-2 shadow-sm transition ${
-              isHero
-                ? 'bg-provecho-lime text-provecho-primaryDark hover:brightness-95'
-                : 'bg-provecho-primary text-white hover:bg-provecho-primaryDark'
-            }`}
-          >
-            <LogIn className="w-4 h-4" aria-hidden="true" />
-            <span>{t.navSignIn}</span>
-          </Link>
-        </div>
-
-        {/* Mobile Menu Button */}
-        <button
-          type="button"
-          onClick={() => setMobileOpen(!mobileOpen)}
-          aria-expanded={mobileOpen}
-          aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-          className={`md:hidden touch-target p-2.5 rounded-xl border ${
-            isHero ? 'border-white/30 text-white' : 'border-emerald-200 text-provecho-text'
-          }`}
-        >
-          {mobileOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-        </button>
-      </nav>
-
-      {/* Mobile Drawer */}
-      {mobileOpen && (
-        <div className="md:hidden bg-white text-provecho-text border-t border-emerald-100 px-4 py-4 space-y-3 shadow-lg">
-          <Link
-            href="/dashboard/receiver"
-            onClick={() => setMobileOpen(false)}
-            className="flex items-center gap-3 p-3 rounded-xl hover:bg-provecho-light font-medium touch-target"
-          >
-            <Search className="w-5 h-5 text-provecho-primary" aria-hidden="true" />
-            <span>{t.navFindFood}</span>
-          </Link>
-          <Link
-            href="/donate"
-            onClick={() => setMobileOpen(false)}
-            className="flex items-center gap-3 p-3 rounded-xl hover:bg-provecho-light font-medium touch-target"
-          >
-            <HeartHandshake className="w-5 h-5 text-provecho-primary" aria-hidden="true" />
-            <span>{t.navDonateFood}</span>
-          </Link>
-          <Link
-            href="/notifications"
-            onClick={() => setMobileOpen(false)}
-            className="flex items-center gap-3 p-3 rounded-xl hover:bg-provecho-light font-medium touch-target"
-          >
-            <Bell className="w-5 h-5 text-provecho-primary" aria-hidden="true" />
-            <span>Notifications</span>
-          </Link>
-          <div className="flex items-center justify-between gap-2 pt-2 border-t border-emerald-100">
-            <select
-              aria-label="Language"
-              value={lang}
-              onChange={(e) => setLang(e.target.value as LanguageCode)}
-              className="touch-target px-3 py-2 rounded-xl border border-emerald-200 text-sm font-medium bg-white"
-            >
-              <option value="en">English</option>
-              <option value="kn">ಕನ್ನಡ</option>
-              <option value="hi">हिन्दी</option>
-            </select>
-            <button
-              type="button"
-              onClick={cycleFontScale}
-              className="touch-target px-3 py-2 rounded-xl border border-emerald-200 text-sm font-semibold"
-            >
-              Text: {fontScale.toUpperCase()}
-            </button>
-            <Link
-              href="/auth/login"
-              onClick={() => setMobileOpen(false)}
-              className="touch-target px-5 py-2.5 rounded-full bg-provecho-primary text-white font-semibold text-sm"
-            >
+          <div className="hidden xl:flex items-center gap-2">
+            <LanguageSwitcher />
+            <FontControls />
+            <Link href="/login" className="btn-primary !py-2.5 !px-5">
               {t.navSignIn}
             </Link>
           </div>
+
+          <div className="flex xl:hidden items-center gap-2">
+            <Link href="/login" className="btn-primary !py-2.5 !px-5 hidden sm:inline-flex">
+              {t.navSignIn}
+            </Link>
+            <button
+              type="button"
+              onClick={() => setOpen((o) => !o)}
+              aria-expanded={open}
+              aria-controls="mobile-menu"
+              aria-label={open ? 'Close menu' : 'Open menu'}
+              className="touch-target rounded-full flex items-center justify-center bg-provecho-tint text-provecho-text"
+            >
+              {open ? <X className="w-6 h-6" aria-hidden="true" /> : <Menu className="w-6 h-6" aria-hidden="true" />}
+            </button>
+          </div>
         </div>
-      )}
-    </header>
+
+        {open && (
+          <div
+            id="mobile-menu"
+            className="xl:hidden mt-2 rounded-[28px] bg-white/95 backdrop-blur-xl border border-provecho-border shadow-xl p-4 space-y-4"
+          >
+            <nav className="grid gap-1" aria-label="Primary Navigation">
+              {links.map((l) => (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  className={`nav-pill ${isActive(l.href) ? 'active' : ''}`}
+                  aria-current={isActive(l.href) ? 'page' : undefined}
+                >
+                  {l.label}
+                </Link>
+              ))}
+            </nav>
+            <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-provecho-border">
+              <LanguageSwitcher />
+              <FontControls />
+            </div>
+            <Link href="/login" className="btn-primary w-full sm:hidden">
+              {t.navSignIn}
+            </Link>
+          </div>
+        )}
+      </header>
+    </>
   );
 }

@@ -1,6 +1,21 @@
 import type { Metadata, Viewport } from 'next';
+import { Fraunces, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import { AppProvider } from '@/components/AppContext';
+
+const fraunces = Fraunces({
+  subsets: ['latin'],
+  variable: '--font-fraunces',
+  axes: ['opsz', 'SOFT'],
+  display: 'swap',
+});
+
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-jakarta',
+  display: 'swap',
+});
 
 // Public URL of the site, e.g. https://provecho.vercel.app or a custom domain.
 // On Vercel, VERCEL_PROJECT_PRODUCTION_URL is set automatically as a fallback.
@@ -40,8 +55,8 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body className="font-sans bg-provecho-bg text-provecho-text min-h-screen flex flex-col">
+    <html lang="en" className={`${fraunces.variable} ${jakarta.variable}`}>
+      <body className="font-sans min-h-screen flex flex-col">
         <AppProvider>{children}</AppProvider>
       </body>
     </html>

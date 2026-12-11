@@ -2,46 +2,336 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ------------------------------------------------------------------
+   Provecho design tokens (UI spec §1)
+   ------------------------------------------------------------------ */
 :root {
-  --base-font-size: 16px;
+  /* Core surfaces & text */
+  --bg-oat: #F8FAF7;
+  --bg-warm-tint: #F1F6F2;
+  --surface-card: #FFFFFF;
+  --surface-glass: rgba(255, 255, 255, 0.78);
+  --border-subtle: #DCE5DE;
+  --border-strong: #B8C9BD;
+
+  /* Brand & semantic accents */
+  --brand-forest: #176B45;
+  --brand-forest-hover: #115235;
+  --brand-herb: #2E9D68;
+  --brand-mint-tint: #EAF5EE;
+  --accent-marigold: #E07A2E;
+  --accent-marigold-tint: #FDF3EB;
+  --accent-marigold-text: #9A4A10;
+
+  /* Typography colours */
+  --text-charcoal: #1C241F;
+  --text-slate: #4E5D54;
+  --text-on-brand: #FFFFFF;
+
+  /* Ambient radial glow (donor = herb green, receiver = marigold) */
+  --glow-inner: rgba(46, 157, 104, 0.14);
+  --glow-outer: rgba(248, 250, 247, 0);
+
+  /* Typography (font families are injected by next/font in layout.tsx) */
+  --font-display: var(--font-fraunces), Georgia, serif;
+  --font-sans: var(--font-jakarta), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-scale: 1;
+}
+
+body.receiver-theme {
+  --glow-inner: rgba(224, 122, 46, 0.12);
 }
 
 html {
-  font-size: var(--base-font-size);
+  font-size: calc(16px * var(--font-scale));
   scroll-behavior: smooth;
 }
 
-html.text-scale-lg {
-  --base-font-size: 18px;
-}
-
-html.text-scale-xl {
-  --base-font-size: 20px;
-}
-
 body {
-  background-color: #F8FAF7;
-  color: #202A24;
+  background-color: var(--bg-oat);
+  background-image: radial-gradient(circle at 50% 22%, var(--glow-inner) 0%, var(--glow-outer) 65%);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  color: var(--text-charcoal);
+  font-family: var(--font-sans);
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+  transition: background-image 1.1s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* WCAG 2.2 AA Accessible Focus Indicators */
+@layer base {
+  h1,
+  h2,
+  .font-display {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    font-optical-sizing: auto;
+  }
+  h1 {
+    line-height: 1.05;
+  }
+  h2 {
+    line-height: 1.12;
+  }
+  /* Kannada / Hindi: Fraunces has no Indic glyphs, keep the sans stack and normal tracking */
+  html[lang='kn'] h1,
+  html[lang='kn'] h2,
+  html[lang='hi'] h1,
+  html[lang='hi'] h2 {
+    letter-spacing: 0;
+    line-height: 1.3;
+  }
+}
+
+/* Visible focus ring on every interactive control (spec §5.2) */
 *:focus-visible {
-  outline: 3px solid #F4A340;
-  outline-offset: 2px;
+  outline: 3px solid var(--brand-forest);
+  outline-offset: 3px;
 }
 
-/* Respect Reduced Motion Preferences */
+@layer components {
+/* ------------------------------------------------------------------
+   Glass header (spec §2)
+   ------------------------------------------------------------------ */
+.glass-pill {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.65rem 0.5rem 1.1rem;
+  border-radius: 100px;
+  background: var(--surface-glass);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 10px 30px rgba(23, 107, 69, 0.06), inset 0 0 0 1px var(--border-subtle);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.nav-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 3rem;
+  padding: 0.6rem 1.1rem;
+  border-radius: 100px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: var(--text-slate);
+  white-space: nowrap;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+.nav-pill:hover,
+.nav-pill.active {
+  background: var(--brand-forest);
+  color: #FFFFFF;
+}
+
+.seg-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 100px;
+  background: var(--bg-warm-tint);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
+
+.seg-btn {
+  min-height: 2.6rem;
+  min-width: 2.6rem;
+  padding: 0 0.7rem;
+  border-radius: 100px;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--text-slate);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.seg-btn:hover {
+  color: var(--brand-forest);
+}
+
+.seg-btn[aria-pressed='true'] {
+  background: var(--surface-card);
+  color: var(--brand-forest);
+  box-shadow: 0 1px 4px rgba(28, 36, 31, 0.12);
+}
+
+/* ------------------------------------------------------------------
+   Buttons & chips
+   ------------------------------------------------------------------ */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 3rem;
+  padding: 0.9rem 1.75rem;
+  border-radius: 100px;
+  background: var(--brand-forest);
+  color: var(--text-on-brand);
+  font-weight: 700;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.btn-primary:hover {
+  background: var(--brand-forest-hover);
+}
+
+.btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 3rem;
+  padding: 0.8rem 1.6rem;
+  border-radius: 100px;
+  background: var(--surface-card);
+  color: var(--brand-forest);
+  border: 2px solid var(--brand-forest);
+  font-weight: 700;
+  transition: background-color 0.2s ease;
+}
+
+.btn-secondary:hover {
+  background: var(--brand-mint-tint);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 3rem;
+  padding: 0.55rem 1.1rem;
+  border-radius: 100px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-card);
+  color: var(--text-charcoal);
+  font-weight: 600;
+  font-size: 0.95rem;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.chip:hover {
+  border-color: var(--brand-forest);
+}
+
+.chip[aria-pressed='true'],
+.chip[aria-checked='true'] {
+  background: var(--brand-forest);
+  border-color: var(--brand-forest);
+  color: #FFFFFF;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 100px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: var(--bg-warm-tint);
+  color: var(--text-slate);
+  border: 1px solid var(--border-subtle);
+}
+
+.field {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.75rem 1rem;
+  border-radius: 14px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-card);
+  color: var(--text-charcoal);
+}
+
+.field:focus {
+  border-color: var(--brand-forest);
+}
+
+.card {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 24px;
+}
+
+}
+
+/* Pulse ring for the active tracker node and focused map pins */
+@keyframes provecho-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(23, 107, 69, 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 12px rgba(23, 107, 69, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(23, 107, 69, 0);
+  }
+}
+
+.pulse-ring {
+  animation: provecho-pulse 1.8s ease-out infinite;
+}
+
+/* Leaflet custom HTML pins */
+.provecho-pin {
+  background: transparent;
+  border: none;
+}
+
+.provecho-pin-dot {
+  width: 34px;
+  height: 34px;
+  border-radius: 50% 50% 50% 6px;
+  transform: rotate(-45deg);
+  background: var(--brand-forest);
+  border: 3px solid #FFFFFF;
+  box-shadow: 0 4px 10px rgba(28, 36, 31, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.provecho-pin-dot span {
+  transform: rotate(45deg);
+  color: #FFFFFF;
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.provecho-pin.is-active .provecho-pin-dot {
+  transform: rotate(-45deg) scale(1.18);
+  box-shadow: 0 0 0 4px #FFFFFF, 0 0 0 7px var(--brand-forest), 0 6px 14px rgba(28, 36, 31, 0.3);
+}
+
+/* Respect reduced motion preferences */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+  .pulse-ring {
+    animation: none !important;
+  }
 }
 
 .touch-target {
-  min-height: 44px;
-  min-width: 44px;
+  min-height: 48px;
+  min-width: 48px;
 }

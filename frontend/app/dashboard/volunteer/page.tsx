@@ -51,7 +51,7 @@ export default function VolunteerDashboardPage() {
       <main id="main-content" className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-extrabold text-provecho-text">Volunteer Dashboard</h1>
+            <h1 className="text-3xl font-semibold text-provecho-text">Volunteer Dashboard</h1>
             <p className="text-sm text-provecho-muted mt-1">
               Help transport surplus food from donors to verified shelters when direct collection is not available.
             </p>

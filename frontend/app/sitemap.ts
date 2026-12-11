@@ -7,7 +7,7 @@ const siteUrl =
     : 'http://localhost:3000');
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  return ['', '/donate', '/auth/login'].map((path) => ({
+  return ['', '/find-food', '/donate', '/how-it-works', '/login'].map((path) => ({
     url: `${siteUrl}${path}`,
     changeFrequency: 'weekly',
     priority: path === '' ? 1 : 0.6,

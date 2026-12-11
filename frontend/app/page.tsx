@@ -2,392 +2,163 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import {
-  HeartHandshake,
-  Search,
-  CheckCircle2,
-  ShieldCheck,
-  Truck,
-  Sparkles,
-  HelpCircle,
-  Utensils,
-  Users,
-  Clock,
-} from 'lucide-react';
+import { Plus, Soup, Check, ShieldCheck, Clock, Lock, HelpCircle, ArrowRight } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
-import { FoodCard, FoodCardProps } from '@/components/FoodCard';
+import { FoodCard } from '@/components/FoodCard';
+import { BotanicalLayer } from '@/components/BotanicalLayer';
+import { HeroRoleStage } from '@/components/HeroRoleStage';
+import { RoleWalkthrough } from '@/components/RoleWalkthrough';
 import { useApp } from '@/components/AppContext';
 import { apiRequest } from '@/services/api';
-
-const DEMO_LISTINGS: FoodCardProps[] = [
-  {
-    id: '66666666-6666-6666-6666-666666666661',
-    title: 'Vegetable Pulao & Dal Tadka (Demo)',
-    availableQuantity: 50,
-    quantityUnit: 'portions',
-    approximateArea: 'Indiranagar 100ft Road, Bengaluru',
-    distanceKm: 2.4,
-    preparedAt: new Date(Date.now() - 3600_000).toISOString(),
-    safeUntil: new Date(Date.now() + 3.5 * 3600_000).toISOString(),
-    categoryName: 'Cooked Meals',
-    donorOrgName: 'Green Leaf Kitchen (Demo)',
-    estimatedValueInr: 4500,
-    imageUrl: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=800&q=80',
-    isDemo: true,
-  },
-  {
-    id: 'demo-2',
-    title: 'Fresh Organic Bananas & Apples (Demo)',
-    availableQuantity: 25,
-    quantityUnit: 'kg',
-    approximateArea: 'Koramangala 4th Block, Bengaluru',
-    distanceKm: 1.8,
-    preparedAt: new Date(Date.now() - 7200_000).toISOString(),
-    safeUntil: new Date(Date.now() + 18 * 3600_000).toISOString(),
-    categoryName: 'Fresh Fruits & Vegetables',
-    donorOrgName: 'Fresh Harvest Market (Demo)',
-    estimatedValueInr: 2200,
-    imageUrl: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=800&q=80',
-    isDemo: true,
-  },
-  {
-    id: 'demo-3',
-    title: 'Whole Wheat Bread & Sandwich Loaves (Demo)',
-    availableQuantity: 40,
-    quantityUnit: 'packets',
-    approximateArea: 'Jayanagar 3rd Block, Bengaluru',
-    distanceKm: 4.1,
-    preparedAt: new Date(Date.now() - 5400_000).toISOString(),
-    safeUntil: new Date(Date.now() + 1.5 * 3600_000).toISOString(),
-    categoryName: 'Bakery & Bread',
-    donorOrgName: 'Sunrise Bakery (Demo)',
-    estimatedValueInr: 1800,
-    imageUrl: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=800&q=80',
-    isDemo: true,
-  },
-];
+import { Listing, demoListings, mapApiListing } from '@/lib/listings';
 
 export default function LandingPage() {
   const { t } = useApp();
-  const [featuredListings, setFeaturedListings] = useState<FoodCardProps[]>(DEMO_LISTINGS);
+  const [featured, setFeatured] = useState<Listing[]>([]);
 
   useEffect(() => {
     apiRequest<{ items: any[] }>('/listings/nearby?limit=3')
       .then((res) => {
-        if (res.items && res.items.length > 0) {
-          setFeaturedListings(
-            res.items.map((item) => ({
-              id: item.id,
-              title: item.title,
-              availableQuantity: Number(item.available_quantity),
-              quantityUnit: item.quantity_unit,
-              approximateArea: `${item.approximate_area}, ${item.city}`,
-              distanceKm: item.distance_km ? Number(item.distance_km) : null,
-              preparedAt: item.prepared_at,
-              safeUntil: item.safe_until,
-              categoryName: item.category_name,
-              donorOrgName: item.donor_org_name,
-              imageUrl: item.image_urls?.[0],
-              isDemo: item.is_demo,
-            })),
-          );
-        }
+        const items = (res.items || []).map(mapApiListing);
+        setFeatured(items.length ? items : demoListings().slice(0, 3));
       })
-      .catch(() => {
-        // Keep clearly labelled DEMO_LISTINGS when backend is offline
-      });
+      .catch(() => setFeatured(demoListings().slice(0, 3)));
   }, []);
 
   return (
     <div className="flex flex-col min-h-screen">
-      {/* HERO SECTION (Inspired by Reference Image 1) */}
-      <section className="bg-gradient-to-b from-provecho-primary to-provecho-primaryDark text-white pb-24">
-        <Navbar variant="hero" />
+      <Navbar />
 
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-12 text-center">
-          <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 border border-white/20 text-emerald-100 text-xs sm:text-sm font-medium mb-6">
-            <Sparkles className="w-4 h-4 text-provecho-lime" aria-hidden="true" />
-            <span>{t.brandTagline}</span>
-          </span>
+      <main id="main-content" className="flex-1">
+        {/* HERO: background depth layer + editorial column + interactive stage */}
+        <section className="relative overflow-hidden" aria-labelledby="hero-title">
+          <BotanicalLayer />
 
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight">
-            {t.heroTitle.split('Second Chance')[0]}
-            {t.heroTitle.includes('Second Chance') ? (
-              <span className="text-provecho-lime">Second Chance.</span>
-            ) : null}
-          </h1>
-
-          <p className="mt-5 text-lg sm:text-xl text-emerald-100 max-w-2xl mx-auto leading-relaxed">
-            {t.heroSubtitle}
-          </p>
-
-          <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Link
-              href="/donate"
-              className="touch-target w-full sm:w-auto px-8 py-4 rounded-full bg-provecho-lime text-provecho-primaryDark font-bold text-base flex items-center justify-center gap-2 shadow-lg hover:brightness-95 transition"
-            >
-              <HeartHandshake className="w-5 h-5" aria-hidden="true" />
-              <span>{t.heroCtaDonate}</span>
-            </Link>
-            <Link
-              href="/dashboard/receiver"
-              className="touch-target w-full sm:w-auto px-8 py-4 rounded-full bg-white text-provecho-primaryDark font-bold text-base flex items-center justify-center gap-2 shadow-lg hover:bg-emerald-50 transition"
-            >
-              <Search className="w-5 h-5" aria-hidden="true" />
-              <span>{t.heroCtaFind}</span>
-            </Link>
-          </div>
-        </div>
-
-        {/* Overlapping Dashboard Preview Card (Directly inspired by Reference Image 1) */}
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 -mb-44 relative z-10">
-          <div className="bg-white text-provecho-text rounded-3xl shadow-2xl border border-emerald-100 p-5 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-8 space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-bold text-provecho-text">Community Impact Preview</h2>
-                  <p className="text-xs text-provecho-muted">
-                    Demonstration preview — live stats appear as verified donations complete
-                  </p>
-                </div>
-                <span className="px-3 py-1 rounded-full bg-provecho-light text-provecho-primary text-xs font-semibold">
-                  {t.demoBadge}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="bg-provecho-light/70 rounded-2xl p-4 border border-emerald-100">
-                  <p className="text-3xl font-extrabold text-provecho-primary">26</p>
-                  <p className="text-xs font-medium text-provecho-muted mt-1">Demo Donations Listed</p>
-                </div>
-                <div className="bg-provecho-light/70 rounded-2xl p-4 border border-emerald-100">
-                  <p className="text-3xl font-extrabold text-provecho-primary">₹1,42,500</p>
-                  <p className="text-xs font-medium text-provecho-muted mt-1">Demo Food Value Saved</p>
-                </div>
-                <div className="bg-provecho-light/70 rounded-2xl p-4 border border-emerald-100">
-                  <p className="text-3xl font-extrabold text-provecho-primary">18</p>
-                  <p className="text-xs font-medium text-provecho-muted mt-1">Verified Shelters (Demo)</p>
-                </div>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-emerald-100 text-xs uppercase text-provecho-muted">
-                      <th className="py-2 pr-4">Food Item</th>
-                      <th className="py-2 pr-4">Food Receiver</th>
-                      <th className="py-2 pr-4">Quantity</th>
-                      <th className="py-2">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-emerald-50">
-                    <tr>
-                      <td className="py-3 pr-4 font-medium">Vegetable Pulao (Demo)</td>
-                      <td className="py-3 pr-4 text-provecho-muted">Harbor Haven Shelter</td>
-                      <td className="py-3 pr-4">50 portions</td>
-                      <td className="py-3">
-                        <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
-                          Available
-                        </span>
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="py-3 pr-4 font-medium">Fresh Produce Box (Demo)</td>
-                      <td className="py-3 pr-4 text-provecho-muted">Asha Community Kitchen</td>
-                      <td className="py-3 pr-4">25 kg</td>
-                      <td className="py-3">
-                        <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
-                          Picked Up
-                        </span>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <aside className="lg:col-span-4 bg-provecho-bg rounded-2xl p-5 border border-emerald-100 flex flex-col justify-between gap-4">
-              <div className="space-y-3">
-                <span className="inline-block px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-semibold">
-                  Urgent Help Needed (Demo)
-                </span>
-                <h3 className="font-bold text-base text-provecho-text">Harbor Haven Shelter</h3>
-                <p className="text-sm text-provecho-muted">
-                  Verified shelter serving 80 evening meals daily in Koramangala.
-                </p>
-              </div>
-              <Link
-                href="/donate"
-                className="touch-target w-full py-3 px-4 rounded-xl bg-provecho-secondary text-white font-semibold text-sm text-center hover:bg-provecho-primary transition"
-              >
-                Donate to Nearby Shelters
-              </Link>
-            </aside>
-          </div>
-        </div>
-      </section>
-
-      <main id="main-content" className="flex-1 pt-36">
-        {/* HOW IT WORKS */}
-        <section id="how-it-works" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-          <div className="text-center max-w-2xl mx-auto mb-12">
-            <h2 className="text-3xl font-extrabold text-provecho-text">
-              Simple for Everyone. Built for Trust.
-            </h2>
-            <p className="mt-3 text-provecho-muted text-base">
-              No complicated forms or technical jargon. Share surplus food or find meals in three easy steps.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="bg-white rounded-2xl p-7 border border-emerald-100 shadow-sm space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-provecho-light text-provecho-primary flex items-center justify-center">
-                <Utensils className="w-6 h-6" aria-hidden="true" />
-              </div>
-              <h3 className="text-xl font-bold">{t.step1Title}</h3>
-              <p className="text-provecho-muted leading-relaxed">{t.step1Desc}</p>
-            </div>
-
-            <div className="bg-white rounded-2xl p-7 border border-emerald-100 shadow-sm space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-provecho-light text-provecho-primary flex items-center justify-center">
-                <Users className="w-6 h-6" aria-hidden="true" />
-              </div>
-              <h3 className="text-xl font-bold">{t.step2Title}</h3>
-              <p className="text-provecho-muted leading-relaxed">{t.step2Desc}</p>
-            </div>
-
-            <div className="bg-white rounded-2xl p-7 border border-emerald-100 shadow-sm space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-provecho-light text-provecho-primary flex items-center justify-center">
-                <Truck className="w-6 h-6" aria-hidden="true" />
-              </div>
-              <h3 className="text-xl font-bold">{t.step3Title}</h3>
-              <p className="text-provecho-muted leading-relaxed">{t.step3Desc}</p>
-            </div>
-          </div>
-        </section>
-
-        {/* FEATURED FOOD DONATIONS */}
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-          <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
-            <div>
-              <h2 className="text-3xl font-extrabold text-provecho-text">Available Food Near You</h2>
-              <p className="mt-1 text-provecho-muted">
-                Browse fresh surplus food. Exact pickup addresses stay private until your request is approved.
-              </p>
-            </div>
-            <Link
-              href="/dashboard/receiver"
-              className="touch-target px-5 py-2.5 rounded-xl border border-provecho-primary text-provecho-primary font-semibold text-sm hover:bg-provecho-light transition flex items-center gap-2"
-            >
-              <Search className="w-4 h-4" aria-hidden="true" />
-              <span>View All Listings</span>
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {featuredListings.map((item) => (
-              <FoodCard key={item.id} {...item} />
-            ))}
-          </div>
-        </section>
-
-        {/* TRUST & VERIFICATION */}
-        <section id="trust" className="bg-provecho-light/60 border-y border-emerald-100 py-16 mt-8">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-2 gap-10 items-center">
-            <div className="space-y-4">
-              <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white text-provecho-primary text-xs font-bold border border-emerald-200">
+          <div className="relative z-10 w-full max-w-[1400px] mx-auto px-[4%] pt-14 sm:pt-20 pb-10 grid grid-cols-1 lg:grid-cols-[1.1fr_1fr] gap-12 lg:gap-16 items-center">
+            <div className="space-y-7">
+              <span className="inline-flex items-center gap-2 rounded-full bg-provecho-light text-provecho-primary px-4 py-2 text-sm font-bold">
                 <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                <span>Verified & Safe Redistribution</span>
+                {t.heroEyebrow}
               </span>
-              <h2 className="text-3xl font-extrabold text-provecho-text">
-                Safety, Privacy, and Accountability at Every Step
-              </h2>
-              <p className="text-provecho-muted leading-relaxed">
-                Every food receiver organization is verified before claiming food. Donors record preparation time, safe-to-eat deadlines, storage conditions, and allergens clearly.
-              </p>
-              <ul className="space-y-2.5 text-sm text-provecho-text">
-                <li className="flex items-center gap-2.5">
-                  <CheckCircle2 className="w-5 h-5 text-provecho-primary shrink-0" aria-hidden="true" />
-                  <span>Exact donor addresses are hidden until a claim is confirmed.</span>
-                </li>
-                <li className="flex items-center gap-2.5">
-                  <CheckCircle2 className="w-5 h-5 text-provecho-primary shrink-0" aria-hidden="true" />
-                  <span>Atomic inventory locks prevent two receivers from claiming the same portions.</span>
-                </li>
-                <li className="flex items-center gap-2.5">
-                  <Clock className="w-5 h-5 text-provecho-primary shrink-0" aria-hidden="true" />
-                  <span>Automatic expiry checks ensure outdated food is never recommended.</span>
-                </li>
+
+              <h1 id="hero-title" className="text-[clamp(2.75rem,5.2vw,4.75rem)] text-provecho-text max-w-[14ch]">
+                {t.heroTitle}
+              </h1>
+
+              <p className="text-[1.15rem] text-provecho-muted max-w-[48ch]">{t.heroSubtitle}</p>
+
+              <div className="flex flex-wrap gap-4">
+                <Link href="/donate" className="btn-primary !pl-2.5 text-[1.05rem]">
+                  <span className="inline-flex w-9 h-9 rounded-full bg-provecho-accent items-center justify-center">
+                    <Plus className="w-5 h-5" strokeWidth={3} aria-hidden="true" />
+                  </span>
+                  {t.heroCtaDonate}
+                </Link>
+                <Link href="/find-food" className="btn-secondary text-[1.05rem]">
+                  <Soup className="w-5 h-5" aria-hidden="true" />
+                  {t.heroCtaFind}
+                </Link>
+              </div>
+
+              <ul className="flex flex-wrap gap-x-5 gap-y-2 pt-1 text-[0.95rem] font-semibold text-provecho-text" aria-label="Safety promises">
+                {[t.trustVerified, t.trustTimers, t.trustPrivate].map((label) => (
+                  <li key={label} className="inline-flex items-center gap-2">
+                    <span className="inline-flex w-6 h-6 rounded-full bg-provecho-primary text-white items-center justify-center">
+                      <Check className="w-3.5 h-3.5" strokeWidth={3} aria-hidden="true" />
+                    </span>
+                    {label}
+                  </li>
+                ))}
               </ul>
             </div>
 
-            <div className="bg-white rounded-3xl p-8 border border-emerald-100 shadow-sm space-y-5">
-              <h3 className="text-xl font-bold text-provecho-text">Choose Your Role to Get Started</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Link
-                  href="/dashboard/donor"
-                  className="touch-target p-4 rounded-2xl border border-emerald-200 hover:border-provecho-primary hover:bg-provecho-light/40 transition"
-                >
-                  <p className="font-bold text-provecho-primary">I Have Food to Donate</p>
-                  <p className="text-xs text-provecho-muted mt-1">Restaurants, events, individuals</p>
-                </Link>
-                <Link
-                  href="/dashboard/receiver"
-                  className="touch-target p-4 rounded-2xl border border-emerald-200 hover:border-provecho-primary hover:bg-provecho-light/40 transition"
-                >
-                  <p className="font-bold text-provecho-primary">I Represent a Shelter / NGO</p>
-                  <p className="text-xs text-provecho-muted mt-1">Orphanages, kitchens, charities</p>
-                </Link>
-                <Link
-                  href="/dashboard/volunteer"
-                  className="touch-target p-4 rounded-2xl border border-emerald-200 hover:border-provecho-primary hover:bg-provecho-light/40 transition"
-                >
-                  <p className="font-bold text-provecho-primary">I Want to Volunteer</p>
-                  <p className="text-xs text-provecho-muted mt-1">Help pick up and deliver meals</p>
-                </Link>
-                <Link
-                  href="/dashboard/admin"
-                  className="touch-target p-4 rounded-2xl border border-emerald-200 hover:border-provecho-primary hover:bg-provecho-light/40 transition"
-                >
-                  <p className="font-bold text-provecho-primary">Platform Administration</p>
-                  <p className="text-xs text-provecho-muted mt-1">Verify NGOs & monitor safety</p>
-                </Link>
-              </div>
+            <HeroRoleStage />
+          </div>
+        </section>
+
+        <RoleWalkthrough />
+
+        {/* FOOD NEAR YOU */}
+        <section className="w-full max-w-[1400px] mx-auto px-[4%] py-12" aria-labelledby="nearby-title">
+          <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
+            <div>
+              <h2 id="nearby-title" className="text-[clamp(1.75rem,3vw,2.5rem)] text-provecho-text">
+                {t.nearbyTitle}
+              </h2>
+              <p className="mt-2 text-provecho-muted max-w-[60ch]">{t.nearbySubtitle}</p>
             </div>
+            <Link href="/find-food" className="btn-secondary">
+              {t.viewAll}
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </Link>
+          </div>
+          <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+            {featured.map((l) => (
+              <li key={l.id}>
+                <FoodCard listing={l} />
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* TRUST */}
+        <section className="w-full max-w-[1400px] mx-auto px-[4%] py-12" aria-labelledby="trust-title">
+          <div className="rounded-[36px] bg-provecho-primaryDark text-white p-8 sm:p-12 grid grid-cols-1 lg:grid-cols-[1fr_1.2fr] gap-10 items-center">
+            <div className="space-y-4">
+              <h2 id="trust-title" className="text-[clamp(1.75rem,3vw,2.6rem)]">
+                Safety, privacy and care at every step
+              </h2>
+              <p className="text-[#CFE3D6] leading-relaxed max-w-[50ch]">
+                Every food receiver is checked before they can request food. Donors record when food was made, how
+                long it is safe, how it is stored, and what allergens it has.
+              </p>
+            </div>
+            <ul className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {[
+                { Icon: ShieldCheck, title: 'Verified receivers', desc: 'Shelters and NGOs are reviewed before they can request food.' },
+                { Icon: Clock, title: 'Safe-to-eat timers', desc: 'Food disappears from the feed once its safe time has passed.' },
+                { Icon: Lock, title: 'Private addresses', desc: 'Only the area is shown until you approve a receiver.' },
+              ].map(({ Icon, title, desc }) => (
+                <li key={title} className="rounded-[22px] bg-white/[0.08] ring-1 ring-white/15 p-5 space-y-2">
+                  <Icon className="w-6 h-6 text-[#F4A340]" aria-hidden="true" />
+                  <p className="font-bold">{title}</p>
+                  <p className="text-sm text-[#CFE3D6] leading-relaxed">{desc}</p>
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
 
         {/* FAQ */}
-        <section id="faq" className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-          <div className="flex items-center gap-2.5 mb-8">
-            <HelpCircle className="w-6 h-6 text-provecho-primary" aria-hidden="true" />
-            <h2 className="text-2xl font-extrabold text-provecho-text">Frequently Asked Questions</h2>
-          </div>
-          <div className="space-y-4">
+        <section id="faq" className="max-w-3xl mx-auto px-[4%] py-12" aria-labelledby="faq-title">
+          <h2 id="faq-title" className="flex items-center gap-3 text-[clamp(1.6rem,2.6vw,2.2rem)] text-provecho-text mb-6">
+            <HelpCircle className="w-7 h-7 text-provecho-primary" aria-hidden="true" />
+            Common questions
+          </h2>
+          <div className="space-y-3">
             {[
               {
                 q: 'Who can donate food on Provecho?',
-                a: 'Individuals, restaurants, hotels, caterers, wedding organizers, and college or corporate cafeterias can donate safe surplus food.',
+                a: 'Individuals, restaurants, hotels, caterers, wedding organisers, and college or office cafeterias can donate safe surplus food.',
               },
               {
-                q: 'How does organization verification work for Food Receivers?',
-                a: 'NGOs, shelters, orphanages, and community kitchens upload registration details during onboarding. Platform administrators verify them before they can claim food.',
+                q: 'How are food receivers verified?',
+                a: 'NGOs, shelters, orphanages and community kitchens share their registration details when they join. Our team checks them before they can request food.',
               },
               {
                 q: 'Do I need a volunteer for every pickup?',
-                a: 'No. Verified receivers with transport can collect directly from the donor, or request a nearby volunteer.',
+                a: 'No. Verified receivers with transport can collect directly from the donor, or ask a nearby volunteer to help.',
               },
             ].map((faq) => (
-              <details
-                key={faq.q}
-                className="bg-white rounded-2xl border border-emerald-100 p-5 group"
-              >
-                <summary className="font-bold text-provecho-text cursor-pointer list-none flex items-center justify-between gap-4">
+              <details key={faq.q} className="card px-6 py-4 group">
+                <summary className="min-h-[3rem] font-bold text-provecho-text cursor-pointer list-none flex items-center justify-between gap-4">
                   <span>{faq.q}</span>
-                  <span className="text-provecho-primary font-bold text-lg group-open:rotate-45 transition">+</span>
+                  <span className="text-provecho-primary font-bold text-2xl transition-transform group-open:rotate-45" aria-hidden="true">
+                    +
+                  </span>
                 </summary>
-                <p className="mt-3 text-sm text-provecho-muted leading-relaxed">{faq.a}</p>
+                <p className="pb-2 text-provecho-muted leading-relaxed">{faq.a}</p>
               </details>
             ))}
           </div>
