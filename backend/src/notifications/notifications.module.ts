@@ -134,9 +134,17 @@ export class NotificationsController {
   }
 }
 
+const bullImports = process.env.REDIS_URL
+  ? [InventoryModule, BullModule.registerQueue({ name: 'provecho-jobs' })]
+  : [InventoryModule];
+
+const bullProviders = process.env.REDIS_URL
+  ? [ProvechoJobsProcessor, NotificationsScheduler]
+  : [];
+
 @Module({
-  imports: [InventoryModule, BullModule.registerQueue({ name: 'provecho-jobs' })],
+  imports: bullImports,
   controllers: [NotificationsController],
-  providers: [ProvechoJobsProcessor, NotificationsScheduler],
+  providers: bullProviders,
 })
 export class NotificationsModule {}

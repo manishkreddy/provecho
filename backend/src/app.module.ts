@@ -16,16 +16,20 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { AdminModule } from './admin/admin.module';
 
+const redisImports = process.env.REDIS_URL
+  ? [
+      BullModule.forRoot({
+        connection: { url: process.env.REDIS_URL },
+      }),
+      BullModule.registerQueue({ name: 'provecho-jobs' }),
+    ]
+  : [];
+
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     ThrottlerModule.forRoot([{ ttl: 60000, limit: 60 }]),
-    BullModule.forRoot({
-      connection: {
-        url: process.env.REDIS_URL || 'redis://localhost:6379',
-      },
-    }),
-    BullModule.registerQueue({ name: 'provecho-jobs' }),
+    ...redisImports,
     CommonModule,
     AuthModule,
     UsersModule,
