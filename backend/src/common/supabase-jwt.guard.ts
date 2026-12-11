@@ -1,4 +1,5 @@
 import {
+  SetMetadata,
   CanActivate,
   ExecutionContext,
   Injectable,
@@ -7,7 +8,17 @@ import {
 } from '@nestjs/common';
 import * as jwt from 'jsonwebtoken';
 import { createPublicKey, KeyObject } from 'crypto';
+import { Reflector } from '@nestjs/core';
 import { DatabaseService } from './database.service';
+
+/**
+ * Marks a route that a signed-in person may call before they have finished
+ * onboarding (no row in `users` yet). Only /auth/me and /auth/sync need this.
+ * Every other guarded route rejects people without a profile, so `req.user`
+ * is always set there.
+ */
+export const ALLOW_WITHOUT_PROFILE_KEY = 'allowWithoutProfile';
+export const AllowWithoutProfile = () => SetMetadata(ALLOW_WITHOUT_PROFILE_KEY, true);
 
 export interface AuthenticatedUser {
   id: string;
@@ -19,7 +30,10 @@ export interface AuthenticatedUser {
 
 @Injectable()
 export class SupabaseJwtGuard implements CanActivate {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly reflector: Reflector,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
@@ -43,6 +57,11 @@ export class SupabaseJwtGuard implements CanActivate {
     if (!authUserId) {
       throw new UnauthorizedException('Invalid token subject');
     }
+    // Only accept tokens issued to signed-in users (not anon/service tokens).
+    const audiences = Array.isArray(decoded.aud) ? decoded.aud : [decoded.aud];
+    if (!audiences.includes('authenticated')) {
+      throw new UnauthorizedException('Invalid token audience');
+    }
 
     // Always resolve role & suspension status from PostgreSQL, never trust client claims
     const { rows } = await this.db.query<{
@@ -60,6 +79,13 @@ export class SupabaseJwtGuard implements CanActivate {
     );
 
     if (rows.length === 0) {
+      const allowWithoutProfile = this.reflector.getAllAndOverride<boolean>(ALLOW_WITHOUT_PROFILE_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]);
+      if (!allowWithoutProfile) {
+        throw new ForbiddenException('Please finish setting up your Provecho profile first');
+      }
       // Attach minimal identity for initial profile setup (/auth/sync)
       request.authClaims = { authUserId, email: decoded.email };
       return true;

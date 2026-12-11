@@ -1,8 +1,8 @@
-import { Body, Controller, Get, Param, Patch, Req, UseGuards, Injectable, Module, OnModuleInit } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Req, UseGuards, Injectable, Module, OnModuleInit } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { InjectQueue, Processor, WorkerHost, BullModule } from '@nestjs/bullmq';
 import { Queue, Job } from 'bullmq';
-import { IsBoolean, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
 import { DatabaseService } from '../common/database.service';
 import { SupabaseJwtGuard } from '../common/supabase-jwt.guard';
 import { InventoryModule, InventoryService } from '../inventory/inventory.module';
@@ -10,7 +10,7 @@ import { InventoryModule, InventoryService } from '../inventory/inventory.module
 class UpdatePrefsDto {
   @IsOptional() @IsBoolean() inAppEnabled?: boolean;
   @IsOptional() @IsBoolean() pushEnabled?: boolean;
-  @IsOptional() @IsString() fcmToken?: string;
+  @IsOptional() @IsString() @MaxLength(4096) fcmToken?: string;
   @IsOptional() @IsBoolean() nearbyFoodAlerts?: boolean;
   @IsOptional() @IsBoolean() claimUpdates?: boolean;
   @IsOptional() @IsBoolean() pickupReminders?: boolean;
@@ -89,7 +89,7 @@ export class NotificationsController {
   }
 
   @Patch(':id/read')
-  async markRead(@Req() req: any, @Param('id') id: string) {
+  async markRead(@Req() req: any, @Param('id', ParseUUIDPipe) id: string) {
     await this.db.query(
       `UPDATE notifications SET is_read = TRUE, read_at = NOW() WHERE id = $1 AND user_id = $2`,
       [id, req.user.id],

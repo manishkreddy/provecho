@@ -16,7 +16,7 @@ interface ModalProps {
   position?: 'center' | 'top';
   className?: string;
   /** Element to focus when the dialog opens; defaults to the first focusable control. */
-  initialFocus?: React.RefObject<HTMLElement>;
+  initialFocus?: React.RefObject<HTMLElement | null>;
   showClose?: boolean;
 }
 

@@ -1,7 +1,19 @@
-import { Controller, Get, Param, UseGuards, Injectable, Module, NotFoundException } from '@nestjs/common';
+import {
+  Controller,
+  ForbiddenException,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Req,
+  UseGuards,
+  Injectable,
+  Module,
+  NotFoundException,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { DatabaseService } from '../common/database.service';
 import { SupabaseJwtGuard } from '../common/supabase-jwt.guard';
+import { Roles, RolesGuard } from '../common/roles.guard';
 
 export interface RankedReceiverMatch {
   receiverUserId: string;
@@ -127,13 +139,26 @@ export class MatchingService {
 
 @ApiTags('matching')
 @ApiBearerAuth()
-@UseGuards(SupabaseJwtGuard)
+@UseGuards(SupabaseJwtGuard, RolesGuard)
 @Controller('matching')
 export class MatchingController {
-  constructor(private readonly matchingService: MatchingService) {}
+  constructor(
+    private readonly matchingService: MatchingService,
+    private readonly db: DatabaseService,
+  ) {}
 
+  /** Ranked receivers for a listing. Only the listing's donor (or an admin) may see them. */
   @Get('listing/:listingId')
-  getMatches(@Param('listingId') listingId: string) {
+  @Roles('donor', 'admin')
+  async getMatches(@Req() req: any, @Param('listingId', ParseUUIDPipe) listingId: string) {
+    if (req.user.role !== 'admin') {
+      const { rows } = await this.db.query<{ donor_user_id: string }>(
+        `SELECT donor_user_id FROM food_listings WHERE id = $1`,
+        [listingId],
+      );
+      if (rows.length === 0) throw new NotFoundException('Food listing not found');
+      if (rows[0].donor_user_id !== req.user.id) throw new ForbiddenException('Not your listing');
+    }
     return this.matchingService.findEligibleReceivers(listingId);
   }
 }
