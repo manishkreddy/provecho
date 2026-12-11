@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Fraunces, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import { AppProvider } from '@/components/AppContext';
+import { ScrollReveal } from '@/components/ScrollReveal';
 
 const fraunces = Fraunces({
   subsets: ['latin'],
@@ -57,7 +58,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${fraunces.variable} ${jakarta.variable}`}>
       <body className="font-sans min-h-screen flex flex-col">
-        <AppProvider>{children}</AppProvider>
+        <AppProvider>
+          {children}
+          <ScrollReveal />
+        </AppProvider>
       </body>
     </html>
   );

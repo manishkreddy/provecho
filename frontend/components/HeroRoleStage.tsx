@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { Clock, HandHeart, Building2, ShieldCheck, UtensilsCrossed, Soup } from 'lucide-react';
 import { useApp, HeroRole } from './AppContext';
@@ -20,6 +20,40 @@ const PREVIEW_IMG: Record<HeroRole, string> = {
 export function HeroRoleStage() {
   const { t, role, setRole } = useApp();
   const stageRef = useRef<HTMLDivElement>(null);
+  const tiltRef = useRef<HTMLDivElement>(null);
+  const sheenRef = useRef<HTMLDivElement>(null);
+
+  // Gentle 3D tilt + light sheen that follows the pointer over the preview card.
+  useEffect(() => {
+    const el = tiltRef.current;
+    if (!el || prefersReducedMotion() || !window.matchMedia('(hover: hover)').matches) return;
+    const rx = gsap.quickTo(el, 'rotationX', { duration: 0.6, ease: 'power3.out' });
+    const ry = gsap.quickTo(el, 'rotationY', { duration: 0.6, ease: 'power3.out' });
+    gsap.set(el, { transformPerspective: 900, transformOrigin: 'center center' });
+    const onMove = (e: PointerEvent) => {
+      const r = el.getBoundingClientRect();
+      const px = (e.clientX - r.left) / r.width;
+      const py = (e.clientY - r.top) / r.height;
+      ry((px - 0.5) * 10);
+      rx(-(py - 0.5) * 8);
+      if (sheenRef.current) {
+        sheenRef.current.style.opacity = '1';
+        sheenRef.current.style.background = `radial-gradient(circle at ${px * 100}% ${py * 100}%, rgba(255,255,255,0.35), rgba(255,255,255,0) 55%)`;
+      }
+    };
+    const onLeave = () => {
+      rx(0);
+      ry(0);
+      if (sheenRef.current) sheenRef.current.style.opacity = '0';
+    };
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerleave', onLeave);
+    return () => {
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerleave', onLeave);
+      gsap.set(el, { clearProps: 'transform' });
+    };
+  }, []);
   const [imgFailed, setImgFailed] = useState<Record<HeroRole, boolean>>({ donor: false, receiver: false });
   const first = useRef(true);
 
@@ -108,11 +142,17 @@ export function HeroRoleStage() {
         })}
       </div>
 
+      <div ref={tiltRef} className="mt-5 will-change-transform">
       <div
         ref={stageRef}
-        className="mt-5 rounded-[28px] bg-white p-3 shadow-[0_30px_60px_rgba(28,36,31,0.12)] ring-1 ring-provecho-border"
+        className="relative rounded-[28px] bg-white p-3 shadow-[0_30px_60px_rgba(28,36,31,0.12)] ring-1 ring-provecho-border"
         aria-live="polite"
       >
+        <div
+          ref={sheenRef}
+          className="pointer-events-none absolute inset-0 z-20 rounded-[28px] opacity-0 transition-opacity duration-300"
+          aria-hidden="true"
+        />
         <div className="relative aspect-[16/11] rounded-[20px] overflow-hidden bg-gradient-to-br from-provecho-light via-provecho-tint to-provecho-accentTint">
           {!imgFailed[role] ? (
             <img
@@ -161,6 +201,7 @@ export function HeroRoleStage() {
             {isDonor ? <Clock className="w-5 h-5" aria-hidden="true" /> : <ShieldCheck className="w-5 h-5" aria-hidden="true" />}
           </span>
         </div>
+      </div>
       </div>
     </div>
   );

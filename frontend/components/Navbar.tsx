@@ -69,8 +69,17 @@ export function Navbar(_props: { variant?: 'light' | 'hero' }) {
   const { t } = useApp();
   const pathname = usePathname() || '/';
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => setOpen(false), [pathname]);
+
+  // Shrink the header once the page is scrolled.
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const links = [
     { href: '/', label: t.navHome },
@@ -89,10 +98,10 @@ export function Navbar(_props: { variant?: 'light' | 'hero' }) {
         {t.skipToContent}
       </a>
       <header className="sticky top-4 z-[100] mx-[4%] mt-4">
-        <div className="glass-pill">
+        <div className={`glass-pill ${scrolled ? 'is-scrolled' : ''}`}>
           <Link href="/" className="flex items-center gap-2.5 min-h-[3rem] pr-2 rounded-full shrink-0">
             <BrandMark />
-            <span className="font-display text-[1.35rem] font-semibold tracking-tight text-provecho-text">
+            <span className="brand-name font-display text-[1.35rem] font-semibold tracking-tight text-provecho-text">
               Provecho
             </span>
           </Link>

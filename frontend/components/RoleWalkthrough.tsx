@@ -46,7 +46,7 @@ export function RoleWalkthrough() {
 
   return (
     <section aria-labelledby="walkthrough-title" className="relative z-10 w-full max-w-[1400px] mx-auto px-[4%] py-10">
-      <h2 id="walkthrough-title" className="text-[clamp(1.75rem,3vw,2.5rem)] text-provecho-text mb-6">
+      <h2 data-reveal id="walkthrough-title" className="text-[clamp(1.75rem,3vw,2.5rem)] text-provecho-text mb-6">
         {t.walkthroughTitle}
       </h2>
       <ol ref={listRef} className="grid grid-cols-1 md:grid-cols-3 gap-5" aria-live="polite">

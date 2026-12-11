@@ -13,6 +13,7 @@ import {
   quantityLabel,
   storageLabel,
 } from '@/lib/listings';
+import { useNow } from '@/lib/useNow';
 
 interface FoodCardProps {
   listing: Listing;
@@ -29,7 +30,10 @@ export const FoodCard = forwardRef<HTMLElement, FoodCardProps>(function FoodCard
 ) {
   const { t, lang } = useApp();
   const [imgFailed, setImgFailed] = useState(false);
+  const now = useNow(30_000); // re-render so the countdown stays live
   const left = hoursLeft(listing.safeUntil);
+  const windowMs = new Date(listing.safeUntil).getTime() - new Date(listing.preparedAt).getTime();
+  const freshness = windowMs > 0 ? Math.min(1, Math.max(0, (new Date(listing.safeUntil).getTime() - now) / windowMs)) : 0;
   const urgent = left <= 2;
   const Heading = headingLevel;
   const storage = storageLabel(listing.storageMethod);
@@ -43,7 +47,7 @@ export const FoodCard = forwardRef<HTMLElement, FoodCardProps>(function FoodCard
       onMouseLeave={() => onHover?.(null)}
       onFocusCapture={() => onHover?.(listing.id)}
       onBlurCapture={() => onHover?.(null)}
-      className={`card p-5 flex flex-col gap-4 transition-[box-shadow,border-color,transform] duration-300 ${
+      className={`group card p-5 flex flex-col gap-4 transition-[box-shadow,border-color,transform] duration-300 motion-safe:hover:-translate-y-1 ${
         highlighted
           ? 'border-provecho-primary shadow-[0_0_0_3px_rgba(23,107,69,0.25),0_18px_40px_rgba(23,107,69,0.12)]'
           : 'hover:shadow-[0_18px_40px_rgba(28,36,31,0.08)]'
@@ -56,7 +60,7 @@ export const FoodCard = forwardRef<HTMLElement, FoodCardProps>(function FoodCard
             alt=""
             loading="lazy"
             onError={() => setImgFailed(true)}
-            className="w-full h-full object-cover"
+            className="w-full h-full object-cover transition-transform duration-[900ms] ease-out motion-safe:group-hover:scale-[1.06]"
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-provecho-primary/40">
@@ -86,6 +90,17 @@ export const FoodCard = forwardRef<HTMLElement, FoodCardProps>(function FoodCard
             {t.demoBadge}
           </span>
         )}
+
+        {/* Freshness bar: share of the safe-to-eat window still remaining (the pill above says it in words) */}
+        <div className="absolute inset-x-3 bottom-3 h-2 rounded-full bg-white/75 backdrop-blur overflow-hidden" aria-hidden="true">
+          <div
+            className="h-full rounded-full transition-[width,background-color] duration-700"
+            style={{
+              width: `${Math.max(4, freshness * 100)}%`,
+              backgroundColor: freshness > 0.5 ? '#2E9D68' : freshness > 0.25 ? '#E8A33A' : '#E07A2E',
+            }}
+          />
+        </div>
       </div>
 
       <div className="space-y-2">

@@ -1,6 +1,8 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { gsap } from 'gsap';
+import { Flip } from 'gsap/Flip';
 import dynamic from 'next/dynamic';
 import { List, Map as MapIcon, Search, Info } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
@@ -18,6 +20,21 @@ const FoodMap = dynamic(() => import('@/components/FoodMap').then((m) => m.FoodM
 
 type FilterKey = 'all' | 'ready' | 'veg' | 'near' | 'expiring';
 
+function matchesFilter(l: Listing, key: FilterKey): boolean {
+  switch (key) {
+    case 'ready':
+      return new Date(l.preparedAt).getTime() <= Date.now() && hoursLeft(l.safeUntil) > 1;
+    case 'veg':
+      return l.dietaryTags.includes('vegetarian') || l.dietaryTags.includes('vegan');
+    case 'near':
+      return l.distanceKm != null && l.distanceKm <= 3;
+    case 'expiring':
+      return hoursLeft(l.safeUntil) <= 2.5;
+    default:
+      return true;
+  }
+}
+
 export default function FindFoodPage() {
   const { t } = useApp();
   const [listings, setListings] = useState<Listing[] | null>(null);
@@ -31,6 +48,10 @@ export default function FindFoodPage() {
     fromDevice: false,
   });
   const cardRefs = useRef<Map<string, HTMLElement>>(new Map());
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('view') === 'map') setView('map');
+  }, []);
 
   useEffect(() => {
     apiRequest<{ items: any[] }>('/listings/nearby?limit=50')
@@ -65,24 +86,44 @@ export default function FindFoodPage() {
     [listings, origin],
   );
 
-  const visible = useMemo(() => {
+  const searched = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return withDistance.filter((l) => {
-      if (q && !`${l.title} ${l.categoryName} ${l.approximateArea}`.toLowerCase().includes(q)) return false;
-      switch (filter) {
-        case 'ready':
-          return new Date(l.preparedAt).getTime() <= Date.now() && hoursLeft(l.safeUntil) > 1;
-        case 'veg':
-          return l.dietaryTags.includes('vegetarian') || l.dietaryTags.includes('vegan');
-        case 'near':
-          return l.distanceKm != null && l.distanceKm <= 3;
-        case 'expiring':
-          return hoursLeft(l.safeUntil) <= 2.5;
-        default:
-          return true;
-      }
+    return q
+      ? withDistance.filter((l) => `${l.title} ${l.categoryName} ${l.approximateArea}`.toLowerCase().includes(q))
+      : withDistance;
+  }, [withDistance, query]);
+
+  const visible = useMemo(() => searched.filter((l) => matchesFilter(l, filter)), [searched, filter]);
+
+  const counts = useMemo(() => {
+    const keys: FilterKey[] = ['all', 'ready', 'veg', 'near', 'expiring'];
+    return Object.fromEntries(keys.map((k) => [k, searched.filter((l) => matchesFilter(l, k)).length])) as Record<
+      FilterKey,
+      number
+    >;
+  }, [searched]);
+
+  // Smooth reflow: remember where cards were, then FLIP them to their new places.
+  const flipState = useRef<Flip.FlipState | null>(null);
+  const captureLayout = () => {
+    if (prefersReducedMotion()) return;
+    gsap.registerPlugin(Flip);
+    flipState.current = Flip.getState('[data-flip-id]');
+  };
+  useLayoutEffect(() => {
+    const state = flipState.current;
+    flipState.current = null;
+    if (!state) return;
+    const tween = Flip.from(state, {
+      duration: 0.55,
+      ease: 'power2.inOut',
+      stagger: 0.02,
+      onEnter: (els) => gsap.fromTo(els, { autoAlpha: 0, scale: 0.94 }, { autoAlpha: 1, scale: 1, duration: 0.45, ease: 'power2.out' }),
     });
-  }, [withDistance, filter, query]);
+    return () => {
+      tween.progress(1).kill();
+    };
+  }, [visible]);
 
   const scrollToCard = useCallback((id: string) => {
     const el = cardRefs.current.get(id);
@@ -107,7 +148,7 @@ export default function FindFoodPage() {
       aria-label="Available food"
     >
       {visible.map((l) => (
-        <li key={l.id}>
+        <li key={l.id} data-flip-id={l.id}>
           <FoodCard
             listing={l}
             highlighted={activeId === l.id}
@@ -158,7 +199,10 @@ export default function FindFoodPage() {
             <input
               type="search"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                captureLayout();
+                setQuery(e.target.value);
+              }}
               placeholder={t.searchPlaceholder}
               className="field !rounded-full !pl-12"
             />
@@ -170,9 +214,22 @@ export default function FindFoodPage() {
                 type="button"
                 className="chip"
                 aria-pressed={filter === f.key}
-                onClick={() => setFilter(f.key)}
+                onClick={() => {
+                  if (f.key === filter) return;
+                  captureLayout();
+                  setFilter(f.key);
+                }}
               >
                 {f.label}
+                <span
+                  className={`inline-flex min-w-[1.6rem] h-6 px-1.5 items-center justify-center rounded-full text-xs font-bold ${
+                    filter === f.key ? 'bg-white/20 text-white' : 'bg-provecho-tint text-provecho-muted'
+                  }`}
+                >
+                  <span className="sr-only">(</span>
+                  {listings ? counts[f.key] : '–'}
+                  <span className="sr-only"> listings)</span>
+                </span>
               </button>
             ))}
           </div>

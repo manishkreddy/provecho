@@ -25,6 +25,7 @@ import {
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { FoodCard } from '@/components/FoodCard';
+import { Celebration } from '@/components/Celebration';
 import { apiRequest } from '@/services/api';
 import { supabase } from '@/services/supabase';
 import { prefersReducedMotion } from '@/lib/motion';
@@ -155,6 +156,18 @@ export default function DonateFoodPage() {
   const panelRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const direction = useRef(1);
+  const qtyRef = useRef<HTMLInputElement>(null);
+  const qtySeen = useRef(false);
+
+  // Little bounce on the quantity when a +/− button changes it.
+  useEffect(() => {
+    if (!qtySeen.current) {
+      qtySeen.current = true;
+      return;
+    }
+    if (!qtyRef.current || prefersReducedMotion() || document.activeElement === qtyRef.current) return;
+    gsap.fromTo(qtyRef.current, { scale: 1.18 }, { scale: 1, duration: 0.45, ease: 'back.out(3)', clearProps: 'transform' });
+  }, [form.quantity]);
   const firstRender = useRef(true);
 
   const set = <K extends keyof DraftForm>(key: K, value: DraftForm[K]) => setForm((f) => ({ ...f, [key]: value }));
@@ -368,6 +381,7 @@ export default function DonateFoodPage() {
       });
       localStorage.removeItem(DRAFT_KEY);
       setSubmitted({ photoSkipped: Boolean(photo && !imageUrl) });
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     } catch (err: any) {
       setSubmitError(
         err.message === 'Failed to fetch'
@@ -385,10 +399,11 @@ export default function DonateFoodPage() {
         <Navbar />
         <main id="main-content" className="flex-1 flex items-center justify-center px-4 py-16">
           <div className="max-w-md w-full card p-8 text-center space-y-5">
-            <div className="w-16 h-16 rounded-full bg-provecho-light text-provecho-primary mx-auto flex items-center justify-center">
-              <CheckCircle2 className="w-10 h-10" aria-hidden="true" />
-            </div>
+            <Celebration />
             <h1 className="text-[2rem] text-provecho-text">Thank you. Your food is listed.</h1>
+            <p className="inline-flex rounded-full bg-provecho-light text-provecho-primaryDark px-4 py-2 font-bold">
+              You shared {form.quantity} {UNITS.find((u) => u.value === form.unit)?.label.toLowerCase() ?? form.unit} of {form.title.trim()}
+            </p>
             <p className="text-provecho-muted">
               Verified food receivers nearby can now see it and send a request. You choose who collects it.
             </p>
@@ -552,6 +567,7 @@ export default function DonateFoodPage() {
                     min={1}
                     inputMode="numeric"
                     aria-label="Quantity"
+                    ref={qtyRef}
                     className="field !w-28 text-center text-2xl font-bold"
                     value={form.quantity}
                     onChange={(e) => set('quantity', Math.max(0, Number(e.target.value) || 0))}
