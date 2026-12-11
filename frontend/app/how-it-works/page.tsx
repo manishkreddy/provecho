@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ShieldCheck, Clock, Lock, Languages, Type, Map as MapIcon } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
@@ -13,7 +13,10 @@ const HOUR = 3600_000;
 
 export default function HowItWorksPage() {
   const [stage, setStage] = useState(2);
-  const now = Date.now();
+  // Demo clock times are filled in after mount: this page is pre-rendered at build time, and
+  // rendering Date.now() on the server made the HTML disagree with the browser (hydration error).
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => setNow(Date.now()), []);
   const actions = ['Request This Food', 'Approve Request', 'Confirm Pickup', 'Confirm Handover'];
 
   return (
@@ -49,7 +52,7 @@ export default function HowItWorksPage() {
             title="Vegetable Pulao & Dal Tadka • 35 meal portions"
             isDemo
             stage={stage}
-            timestamps={[0, 1, 2, 3, 4].map((i) => (i <= stage ? new Date(now - (4 - i) * 0.5 * HOUR).toISOString() : null))}
+            timestamps={[0, 1, 2, 3, 4].map((i) => (i <= stage && now !== null ? new Date(now - (4 - i) * 0.5 * HOUR).toISOString() : null))}
             nextAction={
               stage < 4
                 ? { label: actions[stage], onClick: () => setStage((s) => Math.min(4, s + 1)) }

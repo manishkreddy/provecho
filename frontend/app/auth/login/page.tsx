@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Mail, UserCheck, AlertCircle, ArrowRight, ShieldCheck } from 'lucide-react';
+import { Mail, UserCheck, AlertCircle, ArrowRight, ShieldCheck, Loader2 } from 'lucide-react';
+import { FormAlert } from '@/components/FormAlert';
 import { OtpInput } from '@/components/OtpInput';
 import { BrandMark } from '@/components/BrandMark';
 import { Navbar } from '@/components/Navbar';
@@ -21,6 +22,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [emailError, setEmailError] = useState<string | null>(null);
 
   // After a successful sign-in (by code or by the emailed link), send the user
   // to onboarding or to their dashboard.
@@ -75,6 +77,12 @@ export default function LoginPage() {
   const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) {
+      setEmailError(email.trim() ? 'That does not look like an email address. Check for typos, e.g. name@example.com.' : 'Enter your email address.');
+      document.getElementById('email')?.focus();
+      return;
+    }
+    setEmailError(null);
     if (!supabase) {
       setError('Supabase Auth is not configured. Please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.');
       return;
@@ -174,20 +182,12 @@ export default function LoginPage() {
             </div>
           )}
 
-          {error && (
-            <div role="alert" className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm">
-              {error}
-            </div>
-          )}
+          {error && <FormAlert tone="error">{error}</FormAlert>}
 
-          {info && !error && (
-            <div role="status" className="p-3.5 rounded-xl bg-provecho-light border border-emerald-200 text-provecho-primary text-sm">
-              {info}
-            </div>
-          )}
+          {info && !error && <FormAlert tone="success">{info}</FormAlert>}
 
           {step === 'email' && (
-            <form onSubmit={handleSendOtp} className="space-y-4">
+            <form onSubmit={handleSendOtp} className="space-y-4" noValidate>
               <div>
                 <label htmlFor="email" className="block text-sm font-semibold mb-1.5">
                   Email Address
@@ -199,11 +199,24 @@ export default function LoginPage() {
                     type="email"
                     required
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (emailError) setEmailError(null);
+                    }}
                     placeholder="you@example.com"
+                    autoComplete="email"
+                    inputMode="email"
+                    aria-invalid={emailError ? true : undefined}
+                    aria-describedby={emailError ? 'email-error' : undefined}
                     className="field !pl-11"
                   />
                 </div>
+                {emailError && (
+                  <p id="email-error" className="mt-1.5 flex items-center gap-1.5 text-sm font-medium text-red-700">
+                    <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    {emailError}
+                  </p>
+                )}
               </div>
               <button
                 type="submit"
@@ -211,7 +224,7 @@ export default function LoginPage() {
                 className="btn-primary w-full"
               >
                 <span>{loading ? 'Sending Code...' : 'Send Verification Code'}</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                {loading ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <ArrowRight className="w-4 h-4" aria-hidden="true" />}
               </button>
             </form>
           )}
@@ -234,6 +247,7 @@ export default function LoginPage() {
                 disabled={loading}
                 className="btn-primary w-full"
               >
+                {loading && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
                 {loading ? 'Verifying...' : 'Verify & Continue'}
               </button>
 
@@ -310,7 +324,7 @@ export default function LoginPage() {
                 disabled={loading}
                 className="btn-primary w-full"
               >
-                <UserCheck className="w-5 h-5" aria-hidden="true" />
+                {loading ? <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" /> : <UserCheck className="w-5 h-5" aria-hidden="true" />}
                 <span>{loading ? 'Saving...' : 'Save & Open Dashboard'}</span>
               </button>
             </form>

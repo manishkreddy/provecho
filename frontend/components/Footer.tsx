@@ -1,8 +1,15 @@
+'use client';
+
 import React from 'react';
 import Link from 'next/link';
 import { BrandMark } from './BrandMark';
+import { CopyButton } from './CopyButton';
+import { LastUpdated } from './LastUpdated';
+import { useApp } from './AppContext';
+import { openPrivacyChoices } from '@/lib/consent';
 
 export function Footer() {
+  const { t } = useApp();
   return (
     <footer className="bg-provecho-primaryDark text-white mt-20 rounded-t-[40px]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-1 md:grid-cols-4 gap-8">
@@ -31,22 +38,31 @@ export function Footer() {
           <h3 className="font-semibold text-white mb-3">Safety & Trust</h3>
           <ul className="space-y-2 text-sm text-[#CFE3D6]">
             <li><Link href="/how-it-works" className="hover:text-white underline-offset-4 hover:underline">Food Safety Guidelines</Link></li>
-            <li><Link href="/#faq" className="hover:text-white underline-offset-4 hover:underline">Organization Verification</Link></li>
-            <li><Link href="/#faq" className="hover:text-white underline-offset-4 hover:underline">Help & FAQ</Link></li>
+            <li><a href="/#faq-verification" className="hover:text-white underline-offset-4 hover:underline">Organization Verification</a></li>
+            <li><a href="/#faq" className="hover:text-white underline-offset-4 hover:underline">Help & FAQ</a></li>
           </ul>
         </div>
 
         <div>
           <h3 className="font-semibold text-white mb-3">Legal & Contact</h3>
           <ul className="space-y-2 text-sm text-[#CFE3D6]">
-            <li><span>support@provecho.org</span></li>
-            <li><Link href="/#faq" className="hover:text-white underline-offset-4 hover:underline">Privacy Policy</Link></li>
-            <li><Link href="/#faq" className="hover:text-white underline-offset-4 hover:underline">Terms of Service</Link></li>
+            <li className="flex items-center gap-2">
+              <a href="mailto:support@provecho.org" className="hover:text-white underline-offset-4 hover:underline">support@provecho.org</a>
+              <CopyButton text="support@provecho.org" label={`${t.copy}: support@provecho.org`} compact className="copy-btn-on-dark" />
+            </li>
+            <li><a href="/#faq-privacy" className="hover:text-white underline-offset-4 hover:underline">Privacy Policy</a></li>
+            <li><a href="/#faq" className="hover:text-white underline-offset-4 hover:underline">Terms of Service</a></li>
+            <li>
+              <button type="button" onClick={openPrivacyChoices} className="hover:text-white underline-offset-4 hover:underline text-left">
+                {t.privacyChoices}
+              </button>
+            </li>
           </ul>
         </div>
       </div>
-      <div className="border-t border-white/15 py-5 text-center text-xs text-[#CFE3D6]">
-        © {new Date().getFullYear()} Provecho. Built with accessibility and food safety first.
+      <div className="border-t border-white/15 py-5 px-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-center text-xs text-[#CFE3D6]">
+        <span>© {new Date().getFullYear()} Provecho. Built with accessibility and food safety first.</span>
+        <LastUpdated />
       </div>
     </footer>
   );
