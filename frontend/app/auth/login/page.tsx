@@ -22,6 +22,50 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
+  // After a successful sign-in (by code or by the emailed link), send the user
+  // to onboarding or to their dashboard.
+  const finishSignIn = async () => {
+    const me = await apiRequest<{ needsOnboarding: boolean; user?: { role: string } }>('/auth/me');
+    if (me.needsOnboarding) {
+      setStep('onboarding');
+    } else {
+      router.push(`/dashboard/${me.user?.role || 'donor'}`);
+    }
+  };
+
+  // Supabase's default email only contains a sign-in link (the 6-digit code
+  // needs a custom template, which needs custom SMTP). When the user clicks
+  // that link they land back here, and supabase-js reads the session from the
+  // URL. Pick it up and continue the sign-in.
+  useEffect(() => {
+    if (!supabase) return;
+    let handled = false;
+    const continueFromLink = async () => {
+      if (handled) return;
+      handled = true;
+      setLoading(true);
+      setError(null);
+      try {
+        await finishSignIn();
+      } catch (err: any) {
+        setError(err.message || 'Signed in, but could not load your profile. Please try again.');
+      } finally {
+        setLoading(false);
+      }
+    };
+    const fromLink = typeof window !== 'undefined' && /access_token=|[?&]code=/.test(window.location.href);
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_IN' && session && fromLink) continueFromLink();
+    });
+    if (fromLink) {
+      supabase.auth.getSession().then(({ data }) => {
+        if (data.session) continueFromLink();
+      });
+    }
+    return () => sub.subscription.unsubscribe();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     if (countdown <= 0) return;
     const timer = setTimeout(() => setCountdown((c) => c - 1), 1000);
@@ -39,13 +83,16 @@ export default function LoginPage() {
     try {
       const { error: authErr } = await supabase.auth.signInWithOtp({
         email: email.trim(),
-        options: { shouldCreateUser: true },
+        options: {
+          shouldCreateUser: true,
+          emailRedirectTo: `${window.location.origin}/auth/login`,
+        },
       });
       if (authErr) throw authErr;
       setStep('otp');
       setOtp('');
       setCountdown(60);
-      setInfo('We sent a 6-digit verification code to your email address.');
+      setInfo('Check your email. Click the sign-in link, or enter the 6-digit code if your email shows one.');
     } catch (err: any) {
       setError(err.message || 'Could not send verification code. Please check your email.');
     } finally {
@@ -70,13 +117,7 @@ export default function LoginPage() {
         type: 'email',
       });
       if (verifyErr) throw verifyErr;
-
-      const me = await apiRequest<{ needsOnboarding: boolean; user?: { role: string } }>('/auth/me');
-      if (me.needsOnboarding) {
-        setStep('onboarding');
-      } else {
-        router.push(`/dashboard/${me.user?.role || 'donor'}`);
-      }
+      await finishSignIn();
     } catch (err: any) {
       setError(err.message || 'Invalid or expired code. Please try again.');
     } finally {
@@ -115,7 +156,7 @@ export default function LoginPage() {
             </h1>
             <p className="text-sm text-provecho-muted">
               {step === 'email' && 'No password needed. We will send a one-time code to your email.'}
-              {step === 'otp' && `Check ${email} for your 6-digit code.`}
+              {step === 'otp' && `Check ${email}. Click the sign-in link in the email, or type the 6-digit code here.`}
               {step === 'onboarding' && 'Tell us how you would like to use Provecho.'}
             </p>
           </div>
