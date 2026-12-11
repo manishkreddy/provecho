@@ -173,8 +173,7 @@ function CookieBanner({ onChoice }: { onChoice: (c: Consent) => void }) {
         <button type="button" className="btn-secondary !py-2 !px-4 text-sm" onClick={() => onChoice('essential')}>
           {t.cookieEssential}
         </button>
-        {/* Plain <a> so a same-page hash change fires `hashchange` and FaqSection opens the answer. */}
-        <a href="/#faq-privacy" className="inline-flex items-center min-h-[3rem] px-1 text-sm font-semibold text-provecho-primary underline underline-offset-4">
+        <a href="/cookies" className="inline-flex items-center min-h-[3rem] px-1 text-sm font-semibold text-provecho-primary underline underline-offset-4">
           {t.cookieMore}
         </a>
       </div>

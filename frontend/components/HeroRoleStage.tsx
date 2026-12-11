@@ -132,7 +132,7 @@ export function HeroRoleStage() {
               <span className="block font-bold leading-snug">{title}</span>
               <span
                 className={`block text-[0.85rem] mt-1 leading-snug ${
-                  active && tone === 'forest' ? 'text-white/85' : 'text-provecho-muted'
+                  active && tone === 'forest' ? 'text-white' : 'text-provecho-muted'
                 }`}
               >
                 {desc}

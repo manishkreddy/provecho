@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Mail, UserCheck, AlertCircle, ArrowRight, ShieldCheck, Loader2 } from 'lucide-react';
 import { FormAlert } from '@/components/FormAlert';
@@ -23,6 +24,8 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
+  const [agreed, setAgreed] = useState(false);
+  const [agreeError, setAgreeError] = useState(false);
 
   // After a successful sign-in (by code or by the emailed link), send the user
   // to onboarding or to their dashboard.
@@ -136,6 +139,11 @@ export default function LoginPage() {
   const handleCompleteOnboarding = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (!agreed) {
+      setAgreeError(true);
+      document.getElementById('agree')?.focus();
+      return;
+    }
     setLoading(true);
     try {
       await apiRequest('/auth/sync', {
@@ -226,6 +234,13 @@ export default function LoginPage() {
                 <span>{loading ? 'Sending Code...' : 'Send Verification Code'}</span>
                 {loading ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <ArrowRight className="w-4 h-4" aria-hidden="true" />}
               </button>
+              <p className="text-xs text-provecho-muted leading-relaxed">
+                We use your email only to send your sign-in code and to identify your account. See our{' '}
+                <Link href="/privacy" className="font-semibold text-provecho-primary underline underline-offset-2">
+                  Privacy Policy
+                </Link>
+                .
+              </p>
             </form>
           )}
 
@@ -318,6 +333,42 @@ export default function LoginPage() {
                   </label>
                 ))}
               </fieldset>
+
+              <div>
+                <label className="flex items-start gap-3 text-sm leading-relaxed cursor-pointer">
+                  <input
+                    id="agree"
+                    type="checkbox"
+                    checked={agreed}
+                    onChange={(e) => {
+                      setAgreed(e.target.checked);
+                      if (e.target.checked) setAgreeError(false);
+                    }}
+                    aria-invalid={agreeError ? true : undefined}
+                    aria-describedby={agreeError ? 'agree-error' : undefined}
+                    className="mt-0.5 w-5 h-5 accent-[#176B45] shrink-0"
+                  />
+                  <span>
+                    I am 18 or older. I agree to the{' '}
+                    <Link href="/terms" target="_blank" rel="noopener" className="font-semibold text-provecho-primary underline underline-offset-2">
+                      Terms of Use
+                      <span className="sr-only"> (opens in a new tab)</span>
+                    </Link>{' '}
+                    and consent to Provecho using my email, name and role to run my account, as the{' '}
+                    <Link href="/privacy" target="_blank" rel="noopener" className="font-semibold text-provecho-primary underline underline-offset-2">
+                      Privacy Policy
+                      <span className="sr-only"> (opens in a new tab)</span>
+                    </Link>{' '}
+                    explains. I can withdraw this consent at any time.
+                  </span>
+                </label>
+                {agreeError && (
+                  <p id="agree-error" className="mt-1.5 flex items-center gap-1.5 text-sm font-medium text-red-700">
+                    <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    Please tick the box to agree before you continue.
+                  </p>
+                )}
+              </div>
 
               <button
                 type="submit"

@@ -32,7 +32,7 @@ function LanguageSwitcher() {
           type="button"
           lang={l.code}
           aria-pressed={lang === l.code}
-          aria-label={l.name}
+          aria-label={l.label === l.name ? l.name : `${l.label} (${l.name})`}
           onClick={() => setLang(l.code)}
           className="seg-btn"
         >
@@ -52,7 +52,7 @@ function FontControls() {
           key={s.scale}
           type="button"
           aria-pressed={fontScale === s.scale}
-          aria-label={s.aria}
+          aria-label={`${s.label}: ${s.aria}`}
           onClick={() => setFontScale(s.scale)}
           className="seg-btn"
         >
