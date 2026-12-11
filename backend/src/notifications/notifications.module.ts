@@ -18,7 +18,7 @@ import { Queue, Job } from 'bullmq';
 import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
 import { DatabaseService } from '../common/database.service';
 import { SupabaseJwtGuard } from '../common/supabase-jwt.guard';
-import { InventoryModule, InventoryService } from '../inventory/inventory.module';
+import { InventoryModule, InventoryService, expireListings } from '../inventory/inventory.module';
 import { REDIS_URL } from '../common/redis-config';
 import { PushService } from './push.service';
 
@@ -44,11 +44,7 @@ export class ProvechoJobsProcessor extends WorkerHost {
   async process(job: Job) {
     if (job.name === 'expire-listings-and-reservations') {
       await this.inventoryService.releaseExpiredReservations();
-      await this.db.query(
-        `UPDATE food_listings
-         SET status = 'expired', updated_at = NOW()
-         WHERE status IN ('active', 'partially_claimed') AND safe_until <= NOW()`,
-      );
+      await expireListings(this.db);
     } else if (job.name === 'expiring-soon-alerts') {
       const { rows } = await this.db.query<{ user_id: string; title: string; body: string; action_url: string }>(
         `INSERT INTO notifications (user_id, type, title, body, action_url)

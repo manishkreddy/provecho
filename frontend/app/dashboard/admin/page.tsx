@@ -56,7 +56,10 @@ export default function AdminDashboardPage() {
       });
       setResult({
         tone: 'success',
-        text: status === 'verified' ? `${org.name} is now verified and can request food.` : `${org.name} was rejected.`,
+        text:
+          status === 'verified'
+            ? `${org.name} is now verified${org.owner_role === 'donor' ? ' and gets the verified donor badge' : ' and can request food'}.`
+            : `${org.name} was rejected.`,
       });
       await loadAdmin();
     } catch (err: any) {
@@ -74,7 +77,7 @@ export default function AdminDashboardPage() {
           <div>
             <h1 className="text-3xl font-semibold text-provecho-text">Administration Console</h1>
             <p className="text-sm text-provecho-muted mt-1">
-              Verify Food Receiver organizations, monitor city-wise activity, and review safety reports.
+              Verify donor and receiver organizations, monitor city-wise activity, and review safety reports.
             </p>
           </div>
           <span className="px-3 py-1 rounded-full bg-provecho-light text-provecho-primary text-xs font-bold">
@@ -135,7 +138,7 @@ export default function AdminDashboardPage() {
                 <AlertTriangle className="w-4 h-4 text-provecho-accent" aria-hidden="true" />
               </div>
               <p className="text-3xl font-extrabold">{overview.listings.expired_donations}</p>
-              <p className="text-xs text-provecho-muted">Auto-monitored by BullMQ</p>
+              <p className="text-xs text-provecho-muted">Expired automatically every minute</p>
             </div>
           </section>
         )}
@@ -152,10 +155,20 @@ export default function AdminDashboardPage() {
               {pendingOrgs.map((org) => (
                 <div key={org.id} className="py-4 flex flex-wrap items-center justify-between gap-4">
                   <div>
-                    <p className="font-bold">{org.name}</p>
-                    <p className="text-sm text-provecho-muted">
-                      {org.type} • {org.city} ({org.owner_email})
+                    <p className="font-bold flex flex-wrap items-center gap-2">
+                      {org.name}
+                      <span className="rounded-full bg-provecho-tint border border-provecho-border px-2 py-0.5 text-xs font-semibold capitalize">
+                        {org.owner_role === 'donor' ? 'Donor' : 'Receiver'}
+                      </span>
                     </p>
+                    <p className="text-sm text-provecho-muted capitalize">
+                      {String(org.donor_subtype || org.type).replace(/_/g, ' ')} • {org.approximate_area}, {org.city} ({org.owner_email})
+                    </p>
+                    <p className="text-sm text-provecho-muted">
+                      {org.fssai_number ? `FSSAI ${org.fssai_number}` : 'No FSSAI number given'}
+                      {org.registration_number ? ` • Reg. ${org.registration_number}` : ''}
+                    </p>
+                    <p className="text-sm text-provecho-muted">Address: {org.exact_address}</p>
                   </div>
                   <div className="flex items-center gap-2">
                     <button
@@ -216,8 +229,12 @@ export default function AdminDashboardPage() {
         title={pending?.status === 'rejected' ? `Reject ${pending?.org.name}?` : `Approve ${pending?.org.name ?? ''}?`}
         body={
           pending?.status === 'rejected'
-            ? 'They will not be able to request food. They would need to apply again to be reviewed.'
-            : 'They will be marked as a verified receiver and can start requesting food from donors.'
+            ? pending?.org.owner_role === 'donor'
+              ? 'They will not be able to publish donations until they update their details and are reviewed again.'
+              : 'They will not be able to request food. They would need to apply again to be reviewed.'
+            : pending?.org.owner_role === 'donor'
+              ? 'They will get the verified donor badge and no limit on open donations. Check the FSSAI number first.'
+              : 'They will be marked as a verified receiver and can start requesting food from donors.'
         }
         confirmLabel={pending?.status === 'rejected' ? 'Reject organization' : 'Approve organization'}
         onConfirm={() => (pending ? handleVerify(pending) : undefined)}

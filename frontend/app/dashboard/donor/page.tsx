@@ -2,13 +2,29 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { PlusCircle, Check, X, Package, HeartHandshake, Clock } from 'lucide-react';
+import { PlusCircle, Check, X, Package, HeartHandshake, Clock, Pencil, UserCog } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { apiRequest } from '@/services/api';
 import { PickupTracker, trackerStageFor } from '@/components/PickupTracker';
 import { DEMO_NGOS } from '@/lib/demoNgos';
 import { DonorSafetyReviews } from '@/components/DonorSafetyReviews';
+import { EditDonation } from '@/components/EditDonation';
+import { VerifiedDonorBadge } from '@/components/DonorBadge';
+import { TRUST_TEXT, donorCategoryLabel } from '@/lib/donors';
+
+const STATUS_LABEL: Record<string, string> = {
+  draft: 'Draft',
+  active: 'Open',
+  partially_claimed: 'Partly requested',
+  claimed: 'Fully requested',
+  completed: 'Completed',
+  expired: 'Expired',
+  cancelled: 'Cancelled',
+  removed: 'Removed',
+  suspended: 'Paused for safety check',
+};
+const EDITABLE = ['draft', 'active', 'partially_claimed'];
 
 const MIN = 60_000;
 
@@ -40,6 +56,8 @@ export default function DonorDashboardPage() {
   const [claims, setClaims] = useState<any[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [demo, setDemo] = useState(false);
+  const [me, setMe] = useState<any>(null);
+  const [editing, setEditing] = useState<any>(null);
 
   const loadData = async () => {
     try {
@@ -49,6 +67,7 @@ export default function DonorDashboardPage() {
       ]);
       setListings(myListings);
       setClaims(myClaims);
+      apiRequest<any>('/donors/me').then(setMe).catch(() => setMe(null));
     } catch {
       setNotice('Sign in as a donor to manage your real donations. Below are sample requests from fictional receivers (Demo Data) so you can try accepting one.');
       setDemo(true);
@@ -105,6 +124,45 @@ export default function DonorDashboardPage() {
           </div>
         )}
 
+        {!demo && me && me.trust === 'profile_incomplete' && (
+          <div role="status" className="p-5 rounded-3xl bg-provecho-accentTint text-provecho-accentText flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="font-bold">Finish your donor profile to publish food</p>
+              <p className="text-sm">Tell receivers who you are: a restaurant, caterer, hostel, hotel, household or other donor.</p>
+            </div>
+            <Link href="/dashboard/donor/profile" className="btn-primary">Set up profile</Link>
+          </div>
+        )}
+
+        {!demo && me && me.trust !== 'profile_incomplete' && (
+          <section aria-label="Your donor profile" className="card p-5 flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1">
+              <p className="font-bold text-lg flex flex-wrap items-center gap-2">
+                {me.display_name}
+                {me.trust === 'verified' ? (
+                  <VerifiedDonorBadge />
+                ) : (
+                  <span className="rounded-full bg-provecho-tint border border-provecho-border px-2.5 py-1 text-xs font-semibold">
+                    {TRUST_TEXT[me.trust as keyof typeof TRUST_TEXT]?.label}
+                  </span>
+                )}
+              </p>
+              <p className="text-sm text-provecho-muted">
+                {donorCategoryLabel(me.donor_category)} • {me.public_area}
+                {me.active_listing_limit ? ` • up to ${me.active_listing_limit} open donations at a time` : ''}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {me.is_public && (
+                <Link href={`/donors/${me.id}`} className="btn-secondary !py-2.5">Public profile</Link>
+              )}
+              <Link href="/dashboard/donor/profile" className="btn-secondary !py-2.5">
+                <UserCog className="w-4 h-4" aria-hidden="true" /> Edit profile
+              </Link>
+            </div>
+          </section>
+        )}
+
         {!demo && <DonorSafetyReviews />}
 
         {/* Impact Summary */}
@@ -114,7 +172,7 @@ export default function DonorDashboardPage() {
               <Package className="w-6 h-6" aria-hidden="true" />
             </div>
             <div>
-              <p className="text-2xl font-extrabold">{listings.filter((l) => l.status === 'active').length}</p>
+              <p className="text-2xl font-extrabold">{listings.filter((l) => l.is_claimable).length}</p>
               <p className="text-xs text-provecho-muted font-medium">Active Donations</p>
             </div>
           </div>
@@ -132,7 +190,7 @@ export default function DonorDashboardPage() {
               <HeartHandshake className="w-6 h-6" aria-hidden="true" />
             </div>
             <div>
-              <p className="text-2xl font-extrabold">{listings.filter((l) => l.status === 'completed').length}</p>
+              <p className="text-2xl font-extrabold">{me ? me.completed_donations : listings.filter((l) => l.completed_requests > 0).length}</p>
               <p className="text-xs text-provecho-muted font-medium">Completed Donations</p>
             </div>
           </div>
@@ -196,7 +254,46 @@ export default function DonorDashboardPage() {
             </div>
           )}
         </section>
+        {!demo && (
+          <section className="bg-white rounded-3xl border border-emerald-100 p-6 space-y-4">
+            <h2 className="text-xl font-bold">Your donations</h2>
+            {listings.length === 0 ? (
+              <p className="text-sm text-provecho-muted py-4">
+                Nothing yet. <Link href="/donate" className="font-semibold underline">Donate food</Link> to get started.
+              </p>
+            ) : (
+              <ul className="divide-y divide-emerald-100">
+                {listings.map((l) => (
+                  <li key={l.id} className="py-4 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="font-bold">{l.title}</p>
+                      <p className="text-sm text-provecho-muted">
+                        {l.category_name} • {Number(l.total_quantity)} {l.quantity_unit}
+                        {l.quantity_delivered > 0 ? ` • ${l.quantity_delivered} collected` : ''} •{' '}
+                        {new Date(l.created_at).toLocaleDateString('en-IN')}
+                      </p>
+                      <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-provecho-light text-provecho-primary">
+                        {l.status === 'active' && !l.is_claimable ? 'Past pickup time' : STATUS_LABEL[l.status] ?? l.status}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {l.status !== 'draft' && (
+                        <Link href={`/food/${l.id}`} className="btn-secondary !py-2 text-sm">View</Link>
+                      )}
+                      {EDITABLE.includes(l.status) && (
+                        <button type="button" className="btn-secondary !py-2 text-sm" onClick={() => setEditing(l)}>
+                          <Pencil className="w-4 h-4" aria-hidden="true" /> Edit
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
       </main>
+      <EditDonation listing={editing} onClose={() => setEditing(null)} onSaved={loadData} />
       <Footer />
     </div>
   );

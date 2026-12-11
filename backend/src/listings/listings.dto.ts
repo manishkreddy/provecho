@@ -4,6 +4,7 @@ import {
   IsBoolean,
   IsDateString,
   IsIn,
+  IsInt,
   IsNumber,
   IsOptional,
   IsString,
@@ -13,6 +14,12 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+
+export const FOOD_FORMS = ['cooked', 'raw', 'packaged'] as const;
+export const PACKING_STYLES = ['individually_packed', 'bulk_packed', 'loose'] as const;
+export const DIET_TYPES = ['vegetarian', 'vegan', 'contains_egg', 'non_vegetarian'] as const;
+/** Bump when the wording of the donor's food safety declaration changes. */
+export const CURRENT_DECLARATION_VERSION = '2026-12';
 
 export class CreateListingDto {
   @IsUUID()
@@ -114,4 +121,69 @@ export class CreateListingDto {
   @IsOptional()
   @IsUUID()
   sameBatchAsListingId?: string;
+
+  /** Cooked, raw or packaged. Required to publish. */
+  @IsOptional()
+  @IsIn(FOOD_FORMS)
+  foodForm?: (typeof FOOD_FORMS)[number];
+
+  @IsOptional()
+  @IsIn(PACKING_STYLES)
+  packingStyle?: (typeof PACKING_STYLES)[number];
+
+  /** Vegetarian, vegan, contains egg or non-vegetarian. Required to publish. */
+  @IsOptional()
+  @IsIn(DIET_TYPES)
+  dietType?: (typeof DIET_TYPES)[number];
+
+  /** Rough number of people it can feed, when the unit isn't portions. */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(100000)
+  servingsEstimate?: number;
+
+  @IsOptional()
+  @IsDateString()
+  pickupWindowStart?: string;
+
+  @IsOptional()
+  @IsDateString()
+  pickupWindowEnd?: string;
+
+  /** Which wording of the food safety declaration the donor ticked. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  declarationVersion?: string;
+}
+
+/**
+ * What a donor can change after publishing. Safety facts can only be made stricter:
+ * the safe-to-eat time can move earlier (never later) and allergens can be added (never removed).
+ */
+export class UpdateListingDto {
+  @IsOptional() @IsString() @MaxLength(160) title?: string;
+  @IsOptional() @IsString() @MaxLength(1200) description?: string;
+  @IsOptional() @IsString() @MaxLength(1000) pickupInstructions?: string;
+  @IsOptional() @IsDateString() pickupWindowStart?: string;
+  @IsOptional() @IsDateString() pickupWindowEnd?: string;
+  @IsOptional() @IsDateString() safeUntil?: string;
+  @IsOptional() @IsIn(PACKING_STYLES) packingStyle?: (typeof PACKING_STYLES)[number];
+  @IsOptional() @IsInt() @Min(1) @Max(100000) servingsEstimate?: number;
+  @IsOptional() @IsString() @MaxLength(200) packagingCondition?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  @MaxLength(40, { each: true })
+  allergens?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsUrl({ protocols: ['https'], require_protocol: true }, { each: true })
+  @MaxLength(1000, { each: true })
+  imageUrls?: string[];
 }

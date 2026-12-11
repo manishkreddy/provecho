@@ -1,8 +1,8 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, Req, UseGuards, Module } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards, Module } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { SupabaseJwtGuard } from '../common/supabase-jwt.guard';
 import { Roles, RolesGuard } from '../common/roles.guard';
-import { CreateListingDto } from './listings.dto';
+import { CreateListingDto, UpdateListingDto } from './listings.dto';
 import { ListingsService } from './listings.service';
 import { MatchingModule } from '../matching/matching.module';
 
@@ -66,6 +66,14 @@ export class ListingsController {
   @Roles('donor')
   createListing(@Req() req: any, @Body() dto: CreateListingDto) {
     return this.listingsService.createListing(req.user.id, dto);
+  }
+
+  @Patch(':id')
+  @ApiBearerAuth()
+  @UseGuards(SupabaseJwtGuard, RolesGuard)
+  @Roles('donor')
+  updateListing(@Req() req: any, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateListingDto) {
+    return this.listingsService.updateListing(req.user.id, id, dto);
   }
 }
 

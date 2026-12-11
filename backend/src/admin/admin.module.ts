@@ -47,9 +47,11 @@ export class AdminController {
   @Roles('admin')
   async getPendingOrganizations() {
     const { rows } = await this.db.query(
-      `SELECT o.*, u.email AS owner_email, u.full_name AS owner_name
+      `SELECT o.*, u.email AS owner_email, u.full_name AS owner_name, u.role AS owner_role,
+              dp.donor_category, dp.donor_subtype, dp.display_name AS donor_display_name
        FROM organizations o
        JOIN users u ON u.id = o.owner_user_id
+       LEFT JOIN donor_profiles dp ON dp.user_id = o.owner_user_id
        WHERE o.verification_status = 'pending'
        ORDER BY o.created_at ASC`,
     );
@@ -76,8 +78,10 @@ export class AdminController {
         const org = rows[0];
         await client.query(
           `INSERT INTO notifications (user_id, type, title, body, action_url)
-           VALUES ($1, 'verification_update', 'Organization verification ' || $2,
-                   'Your organization "' || $3 || '" status is now: ' || $2, '/dashboard/receiver')`,
+           SELECT $1, 'verification_update', 'Organization verification ' || $2::text,
+                  'Your organization "' || $3::text || '" status is now: ' || $2::text,
+                  CASE WHEN u.role = 'donor' THEN '/dashboard/donor/profile' ELSE '/dashboard/receiver' END
+           FROM users u WHERE u.id = $1`,
           [org.owner_user_id, dto.status, org.name],
         );
         await client.query(

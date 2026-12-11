@@ -15,6 +15,11 @@ import {
   Croissant,
   Apple,
   Package,
+  Soup,
+  Cookie,
+  Carrot,
+  Milk,
+  UtensilsCrossed,
   Search,
   Flame,
   Thermometer,
@@ -30,7 +35,8 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { apiRequest } from '@/services/api';
 import { supabase } from '@/services/supabase';
 import { prefersReducedMotion } from '@/lib/motion';
-import { BENGALURU_CENTRE, Listing } from '@/lib/listings';
+import { ALLERGEN_OPTIONS, BENGALURU_CENTRE, Listing } from '@/lib/listings';
+import { DIET_TYPES, FOOD_FORMS, PACKING_STYLES } from '@/lib/donors';
 import { stripImageMetadata } from '@/lib/image';
 
 const LocationPicker = dynamic(() => import('@/components/LocationPicker').then((m) => m.LocationPicker), {
@@ -54,11 +60,26 @@ const STEP_TITLES = [
 const STEP_SHORT = ['Food', 'Amount', 'Freshness', 'Safety', 'Pickup', 'Photo', 'Review'];
 
 const CATEGORIES = [
-  { slug: 'cooked-meals', label: 'Cooked Meals', unit: 'portions', Icon: Utensils },
-  { slug: 'bakery-bread', label: 'Bakery & Bread', unit: 'packets', Icon: Croissant },
-  { slug: 'fresh-produce', label: 'Fresh Produce', unit: 'kg', Icon: Apple },
-  { slug: 'packaged-grains', label: 'Packaged Staples', unit: 'packets', Icon: Package },
+  { slug: 'cooked-meals', label: 'Meals', unit: 'portions', form: 'cooked', Icon: Utensils },
+  { slug: 'rice-dishes', label: 'Rice dishes', unit: 'portions', form: 'cooked', Icon: Soup },
+  { slug: 'snacks', label: 'Snacks & sweets', unit: 'packets', form: 'cooked', Icon: Cookie },
+  { slug: 'bakery-bread', label: 'Bakery', unit: 'packets', form: 'packaged', Icon: Croissant },
+  { slug: 'fruits', label: 'Fruits', unit: 'kg', form: 'raw', Icon: Apple },
+  { slug: 'vegetables', label: 'Vegetables', unit: 'kg', form: 'raw', Icon: Carrot },
+  { slug: 'dairy-beverages', label: 'Dairy', unit: 'liters', form: 'packaged', Icon: Milk },
+  { slug: 'packaged-grains', label: 'Packaged food', unit: 'packets', form: 'packaged', Icon: Package },
+  { slug: 'other-food', label: 'Other', unit: 'portions', form: '', Icon: UtensilsCrossed },
 ] as const;
+
+/** Bump with the backend's CURRENT_DECLARATION_VERSION when the wording below changes. */
+const DECLARATION_VERSION = '2026-12';
+
+const PACKAGING = [
+  { value: 'sealed_food_grade', label: 'Sealed food-grade containers' },
+  { value: 'covered_container', label: 'Covered containers' },
+  { value: 'original_retail_pack', label: 'Original shop packaging' },
+  { value: 'open_bulk', label: 'Open vessels (bring containers)' },
+];
 
 const UNITS = [
   { value: 'portions', label: 'Meal portions' },
@@ -72,6 +93,7 @@ const PREPARED = [
   { key: 'now', label: 'Prepared just now', hoursAgo: 0 },
   { key: '1h', label: '1 hour ago', hoursAgo: 1 },
   { key: '2h', label: '2 hours ago', hoursAgo: 2 },
+  { key: 'custom', label: 'Other time', hoursAgo: 0 },
 ] as const;
 
 const SAFE = [
@@ -86,12 +108,7 @@ const STORAGE = [
   { value: 'refrigerated', label: 'Refrigerated', Icon: Snowflake },
 ];
 
-const ALLERGENS = [
-  { value: 'nuts', label: 'Nuts' },
-  { value: 'dairy', label: 'Dairy' },
-  { value: 'gluten', label: 'Gluten' },
-  { value: 'soy', label: 'Soy' },
-];
+const ALLERGENS = ALLERGEN_OPTIONS;
 
 interface DraftForm {
   title: string;
@@ -99,10 +116,20 @@ interface DraftForm {
   categorySlug: string;
   quantity: number;
   unit: string;
-  preparedKey: 'now' | '1h' | '2h';
+  preparedKey: 'now' | '1h' | '2h' | 'custom';
+  customPreparedAt: string;
   safeKey: '3h' | '6h' | 'custom';
   customSafeUntil: string;
-  vegetarian: boolean;
+  /** Legacy drafts only; replaced by dietType. */
+  vegetarian?: boolean;
+  dietType: string;
+  foodForm: string;
+  packingStyle: string;
+  packaging: string;
+  servings: number | '';
+  pickupKey: 'until_safe' | 'custom';
+  pickupStart: string;
+  pickupEnd: string;
   storage: string;
   allergens: string[];
   noAllergens: boolean;
@@ -122,9 +149,17 @@ const EMPTY: DraftForm = {
   quantity: 20,
   unit: 'portions',
   preparedKey: 'now',
+  customPreparedAt: '',
   safeKey: '3h',
   customSafeUntil: '',
-  vegetarian: false,
+  dietType: '',
+  foodForm: 'cooked',
+  packingStyle: '',
+  packaging: 'sealed_food_grade',
+  servings: '',
+  pickupKey: 'until_safe',
+  pickupStart: '',
+  pickupEnd: '',
   storage: '',
   allergens: [],
   noAllergens: false,
@@ -154,6 +189,9 @@ export default function DonateFoodPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState<{ photoSkipped: boolean } | null>(null);
   const [categoryIds, setCategoryIds] = useState<Record<string, string>>({});
+  const [donor, setDonor] = useState<any>(null);
+  const donorName: string | null = donor?.display_name ?? null;
+  const donorVerified = donor?.trust === 'verified';
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<any[]>([]);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -181,7 +219,10 @@ export default function DonateFoodPage() {
       const raw = localStorage.getItem(DRAFT_KEY);
       if (raw) {
         const saved = JSON.parse(raw);
-        setForm({ ...EMPTY, ...saved.form });
+        const restored = { ...EMPTY, ...saved.form };
+        if (saved.form?.vegetarian && !restored.dietType) restored.dietType = 'vegetarian';
+        if (restored.categorySlug === 'fresh-produce') restored.categorySlug = 'vegetables';
+        setForm(restored);
         if (saved.step) setStep(Math.min(Math.max(1, saved.step), TOTAL_STEPS));
         setNotice('We restored your saved draft.');
       }
@@ -191,6 +232,7 @@ export default function DonateFoodPage() {
     apiRequest<any[]>('/listings/categories')
       .then((rows) => setCategoryIds(Object.fromEntries(rows.map((r) => [r.slug, r.id]))))
       .catch(() => {});
+    apiRequest<any>('/donors/me').then(setDonor).catch(() => setDonor(null));
   }, []);
 
   // Animate step changes and move focus to the new step heading.
@@ -212,9 +254,18 @@ export default function DonateFoodPage() {
   }, [step]);
 
   const preparedAt = useMemo(() => {
+    if (form.preparedKey === 'custom') return form.customPreparedAt ? new Date(form.customPreparedAt) : new Date(NaN);
     const h = PREPARED.find((p) => p.key === form.preparedKey)?.hoursAgo ?? 0;
     return new Date(startedAt - h * HOUR);
-  }, [form.preparedKey, startedAt]);
+  }, [form.preparedKey, form.customPreparedAt, startedAt]);
+
+  const pickupWindow = useMemo(() => {
+    if (form.pickupKey !== 'custom') return { start: null as Date | null, end: null as Date | null };
+    return {
+      start: form.pickupStart ? new Date(form.pickupStart) : null,
+      end: form.pickupEnd ? new Date(form.pickupEnd) : null,
+    };
+  }, [form.pickupKey, form.pickupStart, form.pickupEnd]);
 
   const safeUntil = useMemo(() => {
     if (form.safeKey === 'custom') return form.customSafeUntil ? new Date(form.customSafeUntil) : null;
@@ -227,15 +278,27 @@ export default function DonateFoodPage() {
       case 1:
         return form.title.trim().length < 3 ? 'Please tell us the name of the food.' : null;
       case 2:
+        if (!form.foodForm) return 'Please say whether the food is cooked, raw or packaged.';
         return form.quantity < 1 ? 'Please add how much food there is.' : null;
       case 3:
+        if (Number.isNaN(preparedAt.getTime())) return 'Please choose when the food was prepared.';
+        if (preparedAt.getTime() > Date.now() + 5 * 60_000) return 'The preparation time can’t be in the future.';
         if (!safeUntil || Number.isNaN(safeUntil.getTime())) return 'Please choose until when the food is safe to eat.';
         if (safeUntil.getTime() <= Date.now()) return 'The safe-to-eat time must be later than now.';
+        if (safeUntil.getTime() <= preparedAt.getTime()) return 'The safe-to-eat time must be after it was prepared.';
+        if (form.pickupKey === 'custom') {
+          const { start, end } = pickupWindow;
+          if (!end) return 'Please choose until when the food can be picked up.';
+          if (start && end.getTime() <= start.getTime()) return 'The pickup time must end after it starts.';
+          if (end.getTime() > safeUntil.getTime()) return 'Pickup must finish by the safe-to-eat time.';
+          if (end.getTime() <= Date.now()) return 'The pickup time must end later than now.';
+        }
         return null;
       case 4:
+        if (!form.dietType) return 'Please choose vegetarian, vegan, contains egg or non-vegetarian.';
         if (!form.storage) return 'Please choose how the food is stored.';
         if (!form.noAllergens && form.allergens.length === 0)
-          return 'Please choose any allergens, or "No Known Allergens".';
+          return 'Please choose any allergens, or "None of these".';
         return null;
       case 5:
         if (!form.exactAddress.trim()) return 'Please add the pickup address.';
@@ -324,7 +387,11 @@ export default function DonateFoodPage() {
     safeUntil: (safeUntil ?? new Date(Date.now() + 3 * HOUR)).toISOString(),
     categoryName: CATEGORIES.find((c) => c.slug === form.categorySlug)?.label ?? '',
     imageUrl: photo?.url,
-    dietaryTags: form.vegetarian ? ['vegetarian'] : [],
+    dietaryTags: [],
+    dietType: form.dietType || null,
+    foodForm: form.foodForm || null,
+    donorOrgName: donorName ?? undefined,
+    donorVerified: donorVerified,
     allergens: form.noAllergens ? [] : form.allergens,
     storageMethod: form.storage || undefined,
   };
@@ -378,11 +445,18 @@ export default function DonateFoodPage() {
           latitude: form.lat,
           longitude: form.lng,
           imageUrls: imageUrl ? [imageUrl] : [],
-          dietaryTags: form.vegetarian ? ['vegetarian'] : [],
+          dietaryTags: [],
+          dietType: form.dietType,
+          foodForm: form.foodForm,
+          packingStyle: form.packingStyle || undefined,
+          servingsEstimate: form.unit !== 'portions' && form.servings ? Number(form.servings) : undefined,
+          pickupWindowStart: pickupWindow.start?.toISOString(),
+          pickupWindowEnd: pickupWindow.end?.toISOString(),
           storageMethod: form.storage,
           allergens: form.noAllergens ? [] : form.allergens,
-          packagingCondition: 'sealed_food_grade',
+          packagingCondition: form.packaging,
           donorSafetyConfirmed: true,
+          declarationVersion: DECLARATION_VERSION,
           isDraft: false,
         }),
       });
@@ -393,7 +467,7 @@ export default function DonateFoodPage() {
       setSubmitError(
         err.message === 'Failed to fetch'
           ? 'We could not reach Provecho. Check your connection and try again. Your draft is still here.'
-          : /paused on your account/.test(err.message || '')
+          : /paused on your account|donor profile|open donations|could not be verified/.test(err.message || '')
             ? err.message
             : `${err.message || 'Could not publish.'} You need to be signed in as a donor to publish.`,
       );
@@ -488,6 +562,13 @@ export default function DonateFoodPage() {
           })}
         </ol>
 
+        {donor?.trust === 'profile_incomplete' && (
+          <div role="status" className="mb-4 rounded-2xl bg-provecho-accentTint text-provecho-accentText px-4 py-3 text-sm">
+            <strong>Before you publish:</strong> finish your{' '}
+            <Link href="/dashboard/donor/profile" className="font-semibold underline">donor profile</Link> so receivers know
+            who is sharing the food. You can fill this form in first; it is saved on this device.
+          </div>
+        )}
         {notice && (
           <p role="status" className="mb-5 flex items-center justify-between gap-3 rounded-2xl bg-provecho-light text-provecho-primaryDark px-4 py-3 text-sm font-medium">
             {notice}
@@ -538,8 +619,8 @@ export default function DonateFoodPage() {
             <div className="space-y-6">
               <fieldset>
                 <legend className="font-semibold mb-3">Type of food</legend>
-                <div className="grid grid-cols-2 gap-3">
-                  {CATEGORIES.map(({ slug, label, unit, Icon }) => {
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {CATEGORIES.map(({ slug, label, unit, form: foodForm, Icon }) => {
                     const active = form.categorySlug === slug;
                     return (
                       <button
@@ -547,7 +628,7 @@ export default function DonateFoodPage() {
                         type="button"
                         role="radio"
                         aria-checked={active}
-                        onClick={() => setForm((f) => ({ ...f, categorySlug: slug, unit }))}
+                        onClick={() => setForm((f) => ({ ...f, categorySlug: slug, unit, foodForm: foodForm || f.foodForm }))}
                         className={`rounded-[20px] p-4 min-h-[6rem] text-left border-2 flex flex-col gap-2 transition-colors ${
                           active
                             ? 'border-provecho-primary bg-provecho-light'
@@ -561,6 +642,16 @@ export default function DonateFoodPage() {
                       </button>
                     );
                   })}
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend className="font-semibold mb-3">Is it cooked, raw or packaged?</legend>
+                <div className="flex flex-wrap gap-2">
+                  {FOOD_FORMS.map((f) => (
+                    <button key={f.value} type="button" role="radio" aria-checked={form.foodForm === f.value} className="chip" onClick={() => set('foodForm', f.value)}>
+                      {f.label}
+                    </button>
+                  ))}
                 </div>
               </fieldset>
               <div>
@@ -598,6 +689,22 @@ export default function DonateFoodPage() {
                   </select>
                 </div>
               </div>
+              {form.unit !== 'portions' && (
+                <div>
+                  <label htmlFor="servings" className="block font-semibold mb-2">
+                    About how many people can it feed? <span className="font-normal text-provecho-muted">(optional)</span>
+                  </label>
+                  <input
+                    id="servings"
+                    type="number"
+                    min={1}
+                    inputMode="numeric"
+                    className="field !w-36"
+                    value={form.servings}
+                    onChange={(e) => set('servings', e.target.value === '' ? '' : Math.max(1, Math.floor(Number(e.target.value) || 1)))}
+                  />
+                </div>
+              )}
             </div>
           )}
 
@@ -607,11 +714,36 @@ export default function DonateFoodPage() {
                 <legend className="font-semibold mb-3">When was it prepared?</legend>
                 <div className="flex flex-wrap gap-2">
                   {PREPARED.map((p) => (
-                    <button key={p.key} type="button" role="radio" aria-checked={form.preparedKey === p.key} className="chip" onClick={() => set('preparedKey', p.key)}>
+                    <button
+                      key={p.key}
+                      type="button"
+                      role="radio"
+                      aria-checked={form.preparedKey === p.key}
+                      className="chip"
+                      onClick={() => {
+                        set('preparedKey', p.key);
+                        if (p.key === 'custom' && !form.customPreparedAt) set('customPreparedAt', toLocalInput(new Date(Date.now() - 3 * HOUR)));
+                      }}
+                    >
                       {p.label}
                     </button>
                   ))}
                 </div>
+                {form.preparedKey === 'custom' && (
+                  <div className="mt-4">
+                    <label htmlFor="preparedAt" className="block font-semibold mb-2">
+                      Prepared at
+                    </label>
+                    <input
+                      id="preparedAt"
+                      type="datetime-local"
+                      className="field !w-auto"
+                      value={form.customPreparedAt}
+                      max={toLocalInput(new Date())}
+                      onChange={(e) => set('customPreparedAt', e.target.value)}
+                    />
+                  </div>
+                )}
               </fieldset>
               <fieldset>
                 <legend className="font-semibold mb-3">How long is it safe to eat?</legend>
@@ -652,11 +784,60 @@ export default function DonateFoodPage() {
                   Receivers will see: “Safe to eat until {safeLabel}”
                 </p>
               )}
+              <fieldset>
+                <legend className="font-semibold mb-3">When can it be picked up?</legend>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" role="radio" aria-checked={form.pickupKey === 'until_safe'} className="chip" onClick={() => set('pickupKey', 'until_safe')}>
+                    Any time until then
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={form.pickupKey === 'custom'}
+                    className="chip"
+                    onClick={() => {
+                      setForm((f) => ({
+                        ...f,
+                        pickupKey: 'custom',
+                        pickupStart: f.pickupStart || toLocalInput(new Date()),
+                        pickupEnd: f.pickupEnd || (safeUntil && !Number.isNaN(safeUntil.getTime()) ? toLocalInput(safeUntil) : ''),
+                      }));
+                    }}
+                  >
+                    Set a pickup window
+                  </button>
+                </div>
+                {form.pickupKey === 'custom' && (
+                  <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label htmlFor="pickupStart" className="block font-semibold mb-2">From</label>
+                      <input id="pickupStart" type="datetime-local" className="field" value={form.pickupStart} onChange={(e) => set('pickupStart', e.target.value)} />
+                    </div>
+                    <div>
+                      <label htmlFor="pickupEnd" className="block font-semibold mb-2">Until</label>
+                      <input id="pickupEnd" type="datetime-local" className="field" value={form.pickupEnd} onChange={(e) => set('pickupEnd', e.target.value)} />
+                    </div>
+                    <p className="sm:col-span-2 text-sm text-provecho-muted">
+                      Requests close when the pickup window ends, even if the food is still safe.
+                    </p>
+                  </div>
+                )}
+              </fieldset>
             </div>
           )}
 
           {step === 4 && (
             <div className="space-y-6">
+              <fieldset>
+                <legend className="font-semibold mb-3">Vegetarian or not?</legend>
+                <div className="flex flex-wrap gap-2">
+                  {DIET_TYPES.map((d) => (
+                    <button key={d.value} type="button" role="radio" aria-checked={form.dietType === d.value} className="chip" onClick={() => set('dietType', d.value)}>
+                      {d.label}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
               <fieldset>
                 <legend className="font-semibold mb-3">How is it stored?</legend>
                 <div className="flex flex-wrap gap-2">
@@ -697,14 +878,34 @@ export default function DonateFoodPage() {
                     className="chip"
                     onClick={() => setForm((f) => ({ ...f, noAllergens: !f.noAllergens, allergens: [] }))}
                   >
-                    No Known Allergens
+                    None of these
                   </button>
                 </div>
+                <p className="mt-2 text-sm text-provecho-muted">
+                  Receivers will see “No allergens declared”, never “allergen-free”. If you are not sure, choose the allergens it may contain.
+                </p>
               </fieldset>
-              <button type="button" aria-pressed={form.vegetarian} className="chip" onClick={() => set('vegetarian', !form.vegetarian)}>
-                {form.vegetarian ? <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> : null}
-                This food is vegetarian
-              </button>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="packaging" className="block font-semibold mb-2">Packaging</label>
+                  <select id="packaging" className="field" value={form.packaging} onChange={(e) => set('packaging', e.target.value)}>
+                    {PACKAGING.map((p) => (
+                      <option key={p.value} value={p.value}>{p.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="packing" className="block font-semibold mb-2">
+                    Packed as <span className="font-normal text-provecho-muted">(optional)</span>
+                  </label>
+                  <select id="packing" className="field" value={form.packingStyle} onChange={(e) => set('packingStyle', e.target.value)}>
+                    <option value="">Not sure</option>
+                    {PACKING_STYLES.map((p) => (
+                      <option key={p.value} value={p.value}>{p.label}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
             </div>
           )}
 
@@ -832,8 +1033,9 @@ export default function DonateFoodPage() {
                   onChange={(e) => set('safetyConfirmed', e.target.checked)}
                 />
                 <span>
-                  <strong>I confirm this food is safe to eat.</strong> It was prepared and stored hygienically, and the
-                  details above are correct.
+                  <strong>I confirm this food is safe to eat.</strong> It was prepared, stored and handled hygienically,
+                  it has not been served on plates or partly eaten, it is within its safe-to-eat time, and the details
+                  above (including allergens) are correct to the best of my knowledge.
                 </span>
               </label>
               <p className="text-sm text-provecho-muted leading-relaxed">
