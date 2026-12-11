@@ -50,8 +50,10 @@ export function Footer() {
               <a href="mailto:support@provecho.org" className="hover:text-white underline-offset-4 hover:underline">support@provecho.org</a>
               <CopyButton text="support@provecho.org" label={`${t.copy}: support@provecho.org`} compact className="copy-btn-on-dark" />
             </li>
-            <li><a href="/#faq-privacy" className="hover:text-white underline-offset-4 hover:underline">Privacy Policy</a></li>
-            <li><a href="/#faq" className="hover:text-white underline-offset-4 hover:underline">Terms of Service</a></li>
+            <li><Link href="/privacy" className="hover:text-white underline-offset-4 hover:underline">Privacy Policy</Link></li>
+            <li><Link href="/terms" className="hover:text-white underline-offset-4 hover:underline">Terms of Use</Link></li>
+            <li><Link href="/cookies" className="hover:text-white underline-offset-4 hover:underline">Cookie &amp; Storage Policy</Link></li>
+            <li><Link href="/refunds" className="hover:text-white underline-offset-4 hover:underline">Payments &amp; Refunds</Link></li>
             <li>
               <button type="button" onClick={openPrivacyChoices} className="hover:text-white underline-offset-4 hover:underline text-left">
                 {t.privacyChoices}

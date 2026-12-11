@@ -31,6 +31,7 @@ import { apiRequest } from '@/services/api';
 import { supabase } from '@/services/supabase';
 import { prefersReducedMotion } from '@/lib/motion';
 import { BENGALURU_CENTRE, Listing } from '@/lib/listings';
+import { stripImageMetadata } from '@/lib/image';
 
 const LocationPicker = dynamic(() => import('@/components/LocationPicker').then((m) => m.LocationPicker), {
   ssr: false,
@@ -331,9 +332,13 @@ export default function DonateFoodPage() {
   const uploadPhoto = async (): Promise<string | null> => {
     if (!photo || !supabase) return null;
     try {
-      const ext = photo.file.name.split('.').pop() || 'jpg';
-      const path = `listings/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-      const { error } = await supabase.storage.from('food-photos').upload(path, photo.file, { upsert: false });
+      // Never upload the original: it can hold the camera's GPS position (the donor's exact address).
+      const clean = await stripImageMetadata(photo.file);
+      if (!clean) return null;
+      const path = `listings/${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`;
+      const { error } = await supabase.storage
+        .from('food-photos')
+        .upload(path, clean, { upsert: false, contentType: 'image/jpeg' });
       if (error) return null;
       return supabase.storage.from('food-photos').getPublicUrl(path).data.publicUrl;
     } catch {
@@ -727,6 +732,7 @@ export default function DonateFoodPage() {
                       }
                     }}
                     placeholder="Restaurant, landmark or street"
+                    aria-describedby="addrSearch-note"
                   />
                   <button type="button" className="btn-primary !px-5 shrink-0" onClick={searchAddress} disabled={searching}>
                     {searching ? <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" /> : <Search className="w-5 h-5" aria-hidden="true" />}
@@ -734,6 +740,9 @@ export default function DonateFoodPage() {
                     <span className="sr-only sm:hidden">Search</span>
                   </button>
                 </div>
+                <p id="addrSearch-note" className="mt-1.5 text-xs text-provecho-muted">
+                  Search uses OpenStreetMap, so what you type here is sent to its Nominatim service.
+                </p>
                 {results.length > 0 && (
                   <ul className="mt-2 rounded-2xl border border-provecho-border bg-white divide-y divide-provecho-border overflow-hidden" aria-label="Matching places">
                     {results.map((r) => (
@@ -795,6 +804,10 @@ export default function DonateFoodPage() {
                   onChange={(e) => onPhoto(e.target.files?.[0])}
                 />
               </label>
+              <p className="text-sm text-provecho-muted leading-relaxed">
+                Photos are public. Show only the food: no people, faces, house numbers, vehicle plates or documents.
+                Before upload we remove hidden data such as the location your camera saved in the photo.
+              </p>
               {photo && (
                 <button type="button" className="btn-secondary" onClick={() => setConfirmRemovePhoto(true)}>
                   Remove photo
@@ -821,6 +834,18 @@ export default function DonateFoodPage() {
                   details above are correct.
                 </span>
               </label>
+              <p className="text-sm text-provecho-muted leading-relaxed">
+                By publishing, you agree to the{' '}
+                <Link href="/terms#donors" className="font-semibold text-provecho-primary underline underline-offset-2">
+                  Terms of Use for donors
+                </Link>
+                . Everything above becomes public except your exact address and pickup instructions, which only the
+                receiver you approve (and their volunteer) will see. See the{' '}
+                <Link href="/privacy#sharing" className="font-semibold text-provecho-primary underline underline-offset-2">
+                  Privacy Policy
+                </Link>
+                .
+              </p>
               {submitError && (
                 <p role="alert" className="rounded-2xl bg-red-50 border border-red-200 text-red-800 px-4 py-3 text-sm">
                   {submitError}

@@ -224,7 +224,7 @@ export default function FindFoodPage() {
                 {f.label}
                 <span
                   className={`inline-flex min-w-[1.6rem] h-6 px-1.5 items-center justify-center rounded-full text-xs font-bold ${
-                    filter === f.key ? 'bg-white/20 text-white' : 'bg-provecho-tint text-provecho-muted'
+                    filter === f.key ? 'bg-provecho-primaryDark text-white' : 'bg-provecho-tint text-provecho-muted'
                   }`}
                 >
                   <span className="sr-only">(</span>
