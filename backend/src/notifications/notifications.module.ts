@@ -1,4 +1,17 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Req, UseGuards, Injectable, Module, OnModuleInit } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Logger,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Req,
+  UseGuards,
+  Injectable,
+  Module,
+  OnModuleInit,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { InjectQueue, Processor, WorkerHost, BullModule } from '@nestjs/bullmq';
 import { Queue, Job } from 'bullmq';
@@ -6,6 +19,7 @@ import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
 import { DatabaseService } from '../common/database.service';
 import { SupabaseJwtGuard } from '../common/supabase-jwt.guard';
 import { InventoryModule, InventoryService } from '../inventory/inventory.module';
+import { REDIS_URL } from '../common/redis-config';
 
 class UpdatePrefsDto {
   @IsOptional() @IsBoolean() inAppEnabled?: boolean;
@@ -54,10 +68,28 @@ export class ProvechoJobsProcessor extends WorkerHost {
 
 @Injectable()
 export class NotificationsScheduler implements OnModuleInit {
+  private readonly logger = new Logger(NotificationsScheduler.name);
+  private lastErrorLoggedAt = 0;
+
   constructor(@InjectQueue('provecho-jobs') private readonly queue: Queue) {}
 
-  async onModuleInit() {
-    if (!process.env.REDIS_URL) return;
+  onModuleInit() {
+    if (!REDIS_URL) return;
+    // Log Redis problems (at most once a minute) instead of crashing on an unhandled 'error' event.
+    this.queue.on('error', (err) => {
+      if (Date.now() - this.lastErrorLoggedAt > 60_000) {
+        this.lastErrorLoggedAt = Date.now();
+        this.logger.warn(`Background jobs: Redis error: ${err.message}`);
+      }
+    });
+    // Don't await: if Redis is slow or unreachable, the API must still start and
+    // serve requests. Scheduling happens as soon as Redis answers.
+    void this.scheduleRecurringJobs()
+      .then(() => this.logger.log('Background jobs scheduled'))
+      .catch((err) => this.logger.warn(`Background jobs not scheduled: ${err?.message ?? err}`));
+  }
+
+  private async scheduleRecurringJobs() {
     await this.queue.add(
       'expire-listings-and-reservations',
       {},
@@ -134,11 +166,11 @@ export class NotificationsController {
   }
 }
 
-const bullImports = process.env.REDIS_URL
+const bullImports = REDIS_URL
   ? [InventoryModule, BullModule.registerQueue({ name: 'provecho-jobs' })]
   : [InventoryModule];
 
-const bullProviders = process.env.REDIS_URL
+const bullProviders = REDIS_URL
   ? [ProvechoJobsProcessor, NotificationsScheduler]
   : [];
 
