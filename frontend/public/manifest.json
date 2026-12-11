@@ -1,0 +1,21 @@
+{
+  "name": "Provecho — Surplus Food Redistribution",
+  "short_name": "Provecho",
+  "description": "Bringing Surplus Food to Every Table. Connect surplus food with verified communities.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8FAF7",
+  "theme_color": "#176B45",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

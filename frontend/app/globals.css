@@ -1,0 +1,47 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --base-font-size: 16px;
+}
+
+html {
+  font-size: var(--base-font-size);
+  scroll-behavior: smooth;
+}
+
+html.text-scale-lg {
+  --base-font-size: 18px;
+}
+
+html.text-scale-xl {
+  --base-font-size: 20px;
+}
+
+body {
+  background-color: #F8FAF7;
+  color: #202A24;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* WCAG 2.2 AA Accessible Focus Indicators */
+*:focus-visible {
+  outline: 3px solid #F4A340;
+  outline-offset: 2px;
+}
+
+/* Respect Reduced Motion Preferences */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.touch-target {
+  min-height: 44px;
+  min-width: 44px;
+}

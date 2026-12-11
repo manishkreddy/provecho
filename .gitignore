@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+
+# Build outputs
+.next/
+dist/
+out/
+
+# Environment & local secrets
+.env
+.env.local
+.env.*.local
+
+# Vercel
+.vercel/
+
+# OS & IDE
+.DS_Store
+Thumbs.db

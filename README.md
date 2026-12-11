@@ -1,2 +1,109 @@
-# provecho
-Provecho: Bringing Surplus Food to Every Table
+# Provecho — Bringing Surplus Food to Every Table
+
+Provecho is a production-oriented, accessible, multi-role food donation and redistribution platform connecting surplus food donors (individuals, restaurants, hotels, caterers, event organizers, cafeterias) with verified food receivers (NGOs, shelters, orphanages, old-age homes, community kitchens) and volunteers.
+
+---
+
+## Key Features
+
+- **Human-Centered & Accessible UI (WCAG 2.2 AA)**: Large touch targets (44×44px+), high contrast deep-forest green & warm off-white palette, keyboard navigation, screen-reader landmarks, reduced-motion support, font-size control, and multi-language switcher (**English**, **Kannada**, **Hindi**).
+- **Passwordless Email OTP Authentication**: Powered by Supabase Auth (no SMS/WhatsApp OTP, no OTPs exposed in client/logs) with JWT verification and strict Role-Based Access Control (RBAC).
+- **Atomic Inventory & Claims**: PostgreSQL row-level locking (`SELECT ... FOR UPDATE`), idempotency keys, reservation expiry, and automatic claim release prevent over-claiming.
+- **Geospatial Search & Matching Engine**: PostGIS `GEOGRAPHY(POINT, 4326)` queries with weighted receiver ranking (`0.40 × Urgency + 0.25 × Distance + 0.20 × Capacity + 0.15 × Fairness`).
+- **Background Jobs & Realtime**: Redis + BullMQ workers for food expiry, claim timeouts, no-show handling, and notification retries, paired with Supabase Realtime & optional Firebase Cloud Messaging push notifications.
+- **Optional Python ML Service**: FastAPI service scaffold for future demand forecasting, spoilage-risk estimation, and OR-Tools route optimization (only activated once real labelled data is collected).
+
+---
+
+## Project Structure
+
+```text
+provecho/
+├── frontend/               # Next.js (App Router), TypeScript, Tailwind CSS, Leaflet, PWA
+│   ├── app/                # Pages: Landing, Auth, Donor, Receiver, Volunteer, Admin, Food Details, Donate
+│   ├── components/         # Accessible UI components, Navbar, Language/Font controls, Map/List views
+│   ├── services/           # API client, Supabase client, i18n dictionary
+│   ├── hooks/              # Auth, Realtime, Accessibility hooks
+│   └── public/             # PWA manifest, icons, service worker
+├── backend/                # NestJS modular monolith (TypeScript)
+│   └── src/
+│       ├── auth/           # Supabase JWT guard & RBAC decorators
+│       ├── users/          # User profiles & role management
+│       ├── organizations/  # Organization onboarding & verification workflow
+│       ├── listings/       # Food listings, safety details, geospatial search
+│       ├── inventory/      # Atomic reservations & quantity tracking
+│       ├── matching/       # Weighted PostGIS receiver matching engine
+│       ├── claims/         # Idempotent claim lifecycle
+│       ├── pickups/        # Volunteer & direct pickup tracking
+│       ├── notifications/  # Internal notification centre + FCM push + BullMQ
+│       ├── analytics/      # City-wise & platform impact metrics
+│       ├── admin/          # Verification approvals, moderation, audit logs
+│       └── common/         # Guards, filters, rate-limiting, Supabase/DB services
+├── ml-service/             # Optional FastAPI + scikit-learn + XGBoost + OR-Tools service
+├── database/
+│   ├── migrations/         # PostgreSQL + PostGIS SQL migrations (18 core tables + RLS)
+│   └── seed/               # Clearly labelled demonstration seed data
+├── docs/
+│   ├── architecture/       # System architecture & data-flow diagrams
+│   └── api/                # OpenAPI / Swagger overview
+└── tests/                  # Unit, integration, concurrency, and accessibility tests
+```
+
+---
+
+## Quick Start (Local Development)
+
+### Prerequisites
+- **Node.js 20+** and **npm** (or **pnpm**)
+- **Docker** (for local PostgreSQL + PostGIS and Redis) OR **Supabase** + **Upstash/Managed Redis**
+- **Python 3.11+** (optional, for `ml-service`)
+
+### 1. Environment Variables
+Copy `.env.example` to `.env` in the root, `frontend/.env.local`, and `backend/.env`:
+```bash
+cp .env.example .env
+```
+Fill in your Supabase URL, Anon Key, Service Role Key, JWT Secret, Database URL, and Redis URL.
+
+### 2. Start Local Infrastructure (Optional Docker)
+```bash
+docker compose up -d
+```
+Run database migrations in `database/migrations/` against your PostgreSQL + PostGIS instance:
+```bash
+psql "$DATABASE_URL" -f database/migrations/001_initial_schema.sql
+psql "$DATABASE_URL" -f database/migrations/002_rls_and_functions.sql
+psql "$DATABASE_URL" -f database/seed/001_demo_data.sql
+```
+
+### 3. Start the Backend (NestJS)
+```bash
+cd backend
+npm install
+npm run start:dev
+```
+Swagger API docs will be available at `http://localhost:4000/api/docs`.
+
+### 4. Start the Frontend (Next.js)
+```bash
+cd frontend
+npm install
+npm run dev
+```
+Open `http://localhost:3000`.
+
+### 5. Start the Optional ML Service (FastAPI)
+```bash
+cd ml-service
+pip install -r requirements.txt
+uvicorn api.main:app --reload --port 8000
+```
+
+---
+
+## Deployment Guide
+
+- **Frontend**: Deploy `frontend/` to **Vercel** (set `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`).
+- **Backend & BullMQ Worker**: Deploy `backend/` to **Render** as a Web Service (with `DATABASE_URL`, `REDIS_URL`, `SUPABASE_JWT_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`).
+- **Database, Auth & Storage**: **Supabase** managed PostgreSQL (with `postgis` extension enabled), Supabase Auth (Email OTP enabled), and Supabase Storage buckets (`food-images`, `verification-docs`).
+- **Future Scaling**: Migrate cleanly to AWS ECS Fargate, Amazon RDS PostgreSQL, Amazon S3, Amazon ElastiCache, and CloudFront without rewriting business logic.
