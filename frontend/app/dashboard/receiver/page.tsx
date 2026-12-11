@@ -110,6 +110,14 @@ export default function ReceiverDashboardPage() {
                         : undefined
                     }
                   />
+                  {['accepted', 'completed'].includes(claim.status) && (
+                    <Link
+                      href={`/food/${claim.listing_id}?report=1`}
+                      className="inline-flex items-center text-sm font-semibold text-red-700 hover:underline underline-offset-4 touch-target"
+                    >
+                      Report a food safety issue with this food
+                    </Link>
+                  )}
                 </li>
               );
             })}

@@ -8,6 +8,8 @@ import { apiRequest } from '@/services/api';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { FormAlert } from '@/components/FormAlert';
 import { SkeletonBlock } from '@/components/Skeletons';
+import { AdminIncidents } from '@/components/admin/AdminIncidents';
+import { AdminVolunteers } from '@/components/admin/AdminVolunteers';
 
 type Decision = { org: any; status: 'verified' | 'rejected' };
 
@@ -17,6 +19,8 @@ export default function AdminDashboardPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState<Decision | null>(null);
   const [result, setResult] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  // True once the admin endpoints answered, i.e. a real admin is signed in (not the demo preview).
+  const [live, setLive] = useState(false);
 
   const loadAdmin = async () => {
     try {
@@ -26,6 +30,7 @@ export default function AdminDashboardPage() {
       ]);
       setOverview(ov);
       setPendingOrgs(orgs);
+      setLive(true);
     } catch {
       setNotice('Sign in with an Administrator account for live moderation. Showing clearly labelled Demo Data.');
       setOverview({
@@ -135,6 +140,8 @@ export default function AdminDashboardPage() {
           </section>
         )}
 
+        {live && <AdminIncidents />}
+
         {/* Pending Organization Verifications */}
         <section className="bg-white rounded-3xl border border-emerald-100 p-6 space-y-4">
           <h2 className="text-xl font-bold">Pending Organization Verifications</h2>
@@ -173,6 +180,8 @@ export default function AdminDashboardPage() {
             </div>
           )}
         </section>
+
+        {live && <AdminVolunteers />}
 
         {/* City-wise Activity */}
         {overview?.cityStats && (

@@ -65,7 +65,8 @@ export class PickupsController {
     const { rows } = await this.db.query(
       `SELECT
          p.id, p.claim_id, p.status, p.scheduled_pickup_time, p.picked_up_at, p.delivered_at,
-         fl.title AS food_title, fl.approximate_area,
+         (p.volunteer_user_id = $1) AS is_mine,
+         fl.id AS listing_id, fl.title AS food_title, fl.approximate_area,
          -- Exact address only for the volunteer who has taken the task, not for open tasks.
          CASE WHEN p.volunteer_user_id = $1 THEN fl.exact_pickup_address ELSE NULL END AS exact_pickup_address,
          CASE WHEN p.volunteer_user_id = $1 THEN fl.pickup_instructions ELSE NULL END AS pickup_instructions,
