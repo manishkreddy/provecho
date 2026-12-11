@@ -10,7 +10,7 @@ import { Footer } from '@/components/Footer';
 import { FoodCard } from '@/components/FoodCard';
 import { useApp } from '@/components/AppContext';
 import { apiRequest } from '@/services/api';
-import { BENGALURU_CENTRE, Listing, demoListings, distanceKm, hoursLeft, mapApiListing } from '@/lib/listings';
+import { BENGALURU_CENTRE, Listing, demoListings, distanceKm, hoursLeft, mapApiListing, withDemoFallback } from '@/lib/listings';
 import { prefersReducedMotion } from '@/lib/motion';
 
 const FoodMap = dynamic(() => import('@/components/FoodMap').then((m) => m.FoodMap), {
@@ -56,9 +56,9 @@ export default function FindFoodPage() {
   useEffect(() => {
     apiRequest<{ items: any[] }>('/listings/nearby?limit=50')
       .then((res) => {
-        const items = (res.items || []).map(mapApiListing);
-        if (items.length === 0) throw new Error('empty');
+        const { items, demoOnly } = withDemoFallback((res.items || []).map(mapApiListing));
         setListings(items);
+        setUsingDemo(demoOnly);
       })
       .catch(() => {
         setListings(demoListings());

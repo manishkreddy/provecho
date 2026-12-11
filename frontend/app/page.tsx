@@ -11,9 +11,10 @@ import { FoodCard } from '@/components/FoodCard';
 import { BotanicalLayer } from '@/components/BotanicalLayer';
 import { HeroRoleStage } from '@/components/HeroRoleStage';
 import { RoleWalkthrough } from '@/components/RoleWalkthrough';
+import { NgoCarousel } from '@/components/NgoCarousel';
 import { useApp } from '@/components/AppContext';
 import { apiRequest } from '@/services/api';
-import { Listing, demoListings, mapApiListing, quantityLabel, formatTimeLeft } from '@/lib/listings';
+import { Listing, demoListings, mapApiListing, quantityLabel, formatTimeLeft, withDemoFallback } from '@/lib/listings';
 import { prefersReducedMotion } from '@/lib/motion';
 
 const FoodMap = dynamic(() => import('@/components/FoodMap').then((m) => m.FoodMap), {
@@ -30,10 +31,7 @@ export default function LandingPage() {
 
   useEffect(() => {
     apiRequest<{ items: any[] }>('/listings/nearby?limit=8')
-      .then((res) => {
-        const items = (res.items || []).map(mapApiListing);
-        setNearby(items.length ? items : demoListings());
-      })
+      .then((res) => setNearby(withDemoFallback((res.items || []).map(mapApiListing)).items))
       .catch(() => setNearby(demoListings()));
   }, []);
 
@@ -136,6 +134,8 @@ export default function LandingPage() {
           </ul>
         </section>
 
+        <NgoCarousel />
+
         {/* MAP PREVIEW */}
         <section className="w-full max-w-[1400px] mx-auto px-[4%] py-12" aria-labelledby="map-title">
           <div data-reveal className="card overflow-hidden grid grid-cols-1 lg:grid-cols-[minmax(320px,420px)_1fr]">
@@ -180,7 +180,7 @@ export default function LandingPage() {
             </div>
             <div className="h-[340px] lg:h-auto lg:min-h-[460px] p-3 lg:pl-0">
               <FoodMap
-                listings={nearby.slice(0, 5)}
+                listings={nearby.slice(0, 10)}
                 activeId={activeId}
                 onPinHover={setActiveId}
                 onPinClick={(id) => setActiveId(id)}

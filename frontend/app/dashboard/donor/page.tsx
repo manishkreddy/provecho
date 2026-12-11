@@ -7,11 +7,38 @@ import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { apiRequest } from '@/services/api';
 import { PickupTracker, trackerStageFor } from '@/components/PickupTracker';
+import { DEMO_NGOS } from '@/lib/demoNgos';
+
+const MIN = 60_000;
+
+/** Sample incoming requests from fictional receivers, shown only when signed out. */
+function demoClaims() {
+  const now = Date.now();
+  const rows: [number, number, string, string][] = [
+    [0, 20, 'portions', 'Vegetable Pulao & Dal Tadka'],
+    [1, 40, 'portions', 'Vegetable Pulao & Dal Tadka'],
+    [4, 15, 'portions', 'Paneer Butter Masala & Jeera Rice'],
+    [2, 10, 'packets', 'Whole Wheat Bread Loaves'],
+  ];
+  return rows.map(([ngo, qty, unit, title], i) => ({
+    id: `demo-claim-${i}`,
+    receiver_org_name: DEMO_NGOS[ngo].name,
+    receiver_area: DEMO_NGOS[ngo].area,
+    requested_quantity: qty,
+    quantity_unit: unit,
+    listing_title: title,
+    status: i === 3 ? 'accepted' : 'pending',
+    created_at: new Date(now - (i + 1) * 12 * MIN).toISOString(),
+    accepted_at: i === 3 ? new Date(now - 20 * MIN).toISOString() : null,
+    is_demo: true,
+  }));
+}
 
 export default function DonorDashboardPage() {
   const [listings, setListings] = useState<any[]>([]);
   const [claims, setClaims] = useState<any[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  const [demo, setDemo] = useState(false);
 
   const loadData = async () => {
     try {
@@ -22,7 +49,9 @@ export default function DonorDashboardPage() {
       setListings(myListings);
       setClaims(myClaims);
     } catch {
-      setNotice('Sign in as a Donor to manage live donations. Showing demonstration layout.');
+      setNotice('Sign in as a donor to manage your real donations. Below are sample requests from fictional receivers (Demo Data) so you can try accepting one.');
+      setDemo(true);
+      setClaims(demoClaims());
     }
   };
 
@@ -31,6 +60,16 @@ export default function DonorDashboardPage() {
   }, []);
 
   const handleDecision = async (claimId: string, action: 'accept' | 'reject') => {
+    if (demo) {
+      setClaims((cs) =>
+        cs.map((c) =>
+          c.id === claimId
+            ? { ...c, status: action === 'accept' ? 'accepted' : 'rejected', accepted_at: action === 'accept' ? new Date().toISOString() : null }
+            : c,
+        ),
+      );
+      return;
+    }
     try {
       await apiRequest(`/claims/${claimId}/${action}`, { method: 'PATCH', body: JSON.stringify({}) });
       loadData();
@@ -107,7 +146,14 @@ export default function DonorDashboardPage() {
                 <div key={claim.id} className="py-4 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
-                    <p className="font-bold text-provecho-text">{claim.receiver_org_name}</p>
+                    <p className="font-bold text-provecho-text flex flex-wrap items-center gap-2">
+                      {claim.receiver_org_name}
+                      {claim.is_demo && (
+                        <span className="rounded-full bg-provecho-tint text-provecho-muted border border-provecho-border px-2 py-0.5 text-xs font-semibold">
+                          Demo Data
+                        </span>
+                      )}
+                    </p>
                     <p className="text-sm text-provecho-muted">
                       Requested <strong>{claim.requested_quantity} {claim.quantity_unit}</strong> of {claim.listing_title}
                     </p>
