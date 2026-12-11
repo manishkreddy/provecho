@@ -44,9 +44,24 @@ class ToggleAvailabilityDto {
 export class PickupsController {
   constructor(private readonly db: DatabaseService) {}
 
+  /** The volunteer's own profile, including whether an admin has approved them yet. */
+  @Get('volunteer/me')
+  @Roles('volunteer')
+  async getVolunteerProfile(@Req() req: any) {
+    const { rows } = await this.db.query(
+      `SELECT verification_status, rejection_reason, is_available, city, service_radius_km, vehicle_type,
+              completed_tasks_count
+       FROM volunteers WHERE user_id = $1`,
+      [req.user.id],
+    );
+    return rows[0] ?? { verification_status: 'pending' };
+  }
+
   @Get('volunteer/tasks')
   @Roles('volunteer')
   async getVolunteerTasks(@Req() req: any) {
+    // Volunteers waiting for approval see no open tasks (and so no pickup areas or receivers).
+    const verified = await this.isVerifiedVolunteer(req.user.id);
     const { rows } = await this.db.query(
       `SELECT
          p.id, p.claim_id, p.status, p.scheduled_pickup_time, p.picked_up_at, p.delivered_at,
@@ -61,9 +76,10 @@ export class PickupsController {
        JOIN food_listings fl ON fl.id = c.listing_id
        JOIN organizations o ON o.id = c.receiver_org_id
        WHERE p.volunteer_user_id = $1
-          OR (p.volunteer_user_id IS NULL AND p.status = 'confirmed' AND c.status = 'accepted')
+          OR ($2 AND p.volunteer_user_id IS NULL AND p.status = 'confirmed' AND c.status = 'accepted'
+              AND fl.status <> 'suspended')
        ORDER BY p.created_at DESC`,
-      [req.user.id],
+      [req.user.id, verified],
     );
     return rows;
   }
@@ -81,12 +97,16 @@ export class PickupsController {
   @Patch(':id/accept-task')
   @Roles('volunteer')
   async acceptVolunteerTask(@Req() req: any, @Param('id', ParseUUIDPipe) pickupId: string) {
+    if (!(await this.isVerifiedVolunteer(req.user.id))) {
+      throw new ForbiddenException('Your volunteer account is waiting for approval. You can take pickups once it is approved.');
+    }
     const { rows } = await this.db.query(
       `UPDATE pickups p
        SET volunteer_user_id = $2, is_direct_collection = FALSE, status = 'volunteer_assigned', updated_at = NOW()
-       FROM claims c
+       FROM claims c, food_listings fl
        WHERE p.id = $1 AND p.volunteer_user_id IS NULL AND p.status = 'confirmed'
          AND c.id = p.claim_id AND c.status = 'accepted'
+         AND fl.id = c.listing_id AND fl.status <> 'suspended'
        RETURNING p.*`,
       [pickupId, req.user.id],
     );
@@ -94,6 +114,14 @@ export class PickupsController {
       throw new BadRequestException('Task is already assigned or unavailable');
     }
     return rows[0];
+  }
+
+  private async isVerifiedVolunteer(userId: string): Promise<boolean> {
+    const { rows } = await this.db.query<{ verification_status: string }>(
+      `SELECT verification_status FROM volunteers WHERE user_id = $1`,
+      [userId],
+    );
+    return rows[0]?.verification_status === 'verified';
   }
 
   @Patch(':id/status')
@@ -162,7 +190,8 @@ export class PickupsController {
             `UPDATE food_listings
              SET reserved_quantity = GREATEST(0, reserved_quantity - $2),
                  collected_quantity = collected_quantity + $2,
-                 status = CASE WHEN available_quantity = 0 AND (reserved_quantity - $2) <= 0 THEN 'completed'::listing_status ELSE status END,
+                 status = CASE WHEN status <> 'suspended' AND available_quantity = 0 AND (reserved_quantity - $2) <= 0
+                               THEN 'completed'::listing_status ELSE status END,
                  updated_at = NOW()
              WHERE id = $1`,
             [cl.listing_id, cl.requested_quantity],

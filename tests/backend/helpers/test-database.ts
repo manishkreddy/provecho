@@ -82,7 +82,7 @@ export async function createTestDatabase(): Promise<TestDatabase> {
 
 const BENGALURU = 'ST_SetSRID(ST_MakePoint(77.6408, 12.9784), 4326)::geography';
 
-export async function insertUser(pool: Pool, role: 'donor' | 'receiver'): Promise<string> {
+export async function insertUser(pool: Pool, role: 'donor' | 'receiver' | 'volunteer' | 'admin'): Promise<string> {
   const id = randomUUID();
   await pool.query(
     `INSERT INTO users (id, auth_user_id, email, full_name, role)

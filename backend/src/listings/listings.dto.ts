@@ -109,4 +109,9 @@ export class CreateListingDto {
   @IsOptional()
   @IsBoolean()
   isDraft?: boolean;
+
+  /** Put this listing in the same preparation batch as one of the donor's earlier listings. */
+  @IsOptional()
+  @IsUUID()
+  sameBatchAsListingId?: string;
 }
