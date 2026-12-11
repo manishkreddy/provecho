@@ -102,6 +102,7 @@ export function Navbar(_props: { variant?: 'light' | 'hero' }) {
     { href: '/', label: t.navHome },
     { href: '/find-food', label: t.navFindFood },
     { href: '/donate', label: t.navDonateFood },
+    { href: '/donors', label: t.navDonors },
     { href: '/how-it-works', label: t.navHowItWorks },
   ];
   const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));

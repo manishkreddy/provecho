@@ -1,5 +1,6 @@
-import { Injectable, Module } from '@nestjs/common';
+import { Injectable, Logger, Module, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { DatabaseService } from '../common/database.service';
+import { REDIS_URL } from '../common/redis-config';
 
 @Injectable()
 export class InventoryService {
@@ -61,8 +62,63 @@ export class InventoryService {
   }
 }
 
+/**
+ * Marks open donations as expired once their safe-to-eat time or pickup window has passed,
+ * so they can't stay requestable. Returns how many were expired.
+ */
+export async function expireListings(db: DatabaseService): Promise<number> {
+  const { rowCount } = await db.query(
+    `UPDATE food_listings
+     SET status = 'expired', updated_at = NOW()
+     WHERE status IN ('active', 'partially_claimed')
+       AND (safe_until <= NOW() OR (pickup_window_end IS NOT NULL AND pickup_window_end <= NOW()))`,
+  );
+  return rowCount ?? 0;
+}
+
+/**
+ * Without Redis there is no job queue, so run the expiry check in-process every minute.
+ * (With Redis, NotificationsModule schedules the same work as a repeating job.)
+ */
+@Injectable()
+export class InProcessExpiryJob implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(InProcessExpiryJob.name);
+  private timer: NodeJS.Timeout | null = null;
+  private running = false;
+
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly inventory: InventoryService,
+  ) {}
+
+  onModuleInit() {
+    if (REDIS_URL || process.env.NODE_ENV === 'test' || process.env.DISABLE_EXPIRY_JOB === 'true') return;
+    this.timer = setInterval(() => void this.tick(), 60_000);
+    this.timer.unref();
+    void this.tick();
+    this.logger.log('Expiry check running in-process every minute (no Redis configured)');
+  }
+
+  onModuleDestroy() {
+    if (this.timer) clearInterval(this.timer);
+  }
+
+  async tick() {
+    if (this.running) return;
+    this.running = true;
+    try {
+      await this.inventory.releaseExpiredReservations();
+      await expireListings(this.db);
+    } catch (err: any) {
+      this.logger.warn(`Expiry check failed: ${err?.message ?? err}`);
+    } finally {
+      this.running = false;
+    }
+  }
+}
+
 @Module({
-  providers: [InventoryService],
+  providers: [InventoryService, InProcessExpiryJob],
   exports: [InventoryService],
 })
 export class InventoryModule {}

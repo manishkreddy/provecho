@@ -2,7 +2,8 @@
 
 import React, { forwardRef, useState } from 'react';
 import Link from 'next/link';
-import { Clock, MapPin, Package, Leaf, Snowflake, Flame, AlertTriangle, Utensils } from 'lucide-react';
+import { Clock, MapPin, Package, Leaf, Snowflake, Flame, AlertTriangle, Utensils, BadgeCheck } from 'lucide-react';
+import { DIET_TYPES, donorCategoryLabel, labelFor } from '@/lib/donors';
 import { useApp } from './AppContext';
 import {
   Listing,
@@ -37,7 +38,11 @@ export const FoodCard = forwardRef<HTMLElement, FoodCardProps>(function FoodCard
   const urgent = left <= 2;
   const Heading = headingLevel;
   const storage = storageLabel(listing.storageMethod);
-  const isVeg = listing.dietaryTags.some((d) => d === 'vegetarian' || d === 'vegan');
+  const isVeg = listing.dietType
+    ? listing.dietType === 'vegetarian' || listing.dietType === 'vegan'
+    : listing.dietaryTags.some((d) => d === 'vegetarian' || d === 'vegan');
+  const dietLabel = labelFor(DIET_TYPES, listing.dietType) ?? (isVeg ? 'Vegetarian' : null);
+  const donorName = listing.donorOrgName || (listing.donorCategory ? `a ${donorCategoryLabel(listing.donorCategory).toLowerCase()}` : null);
 
   return (
     <article
@@ -112,16 +117,21 @@ export const FoodCard = forwardRef<HTMLElement, FoodCardProps>(function FoodCard
             <Package className="w-4 h-4" aria-hidden="true" />
             {quantityLabel(listing.availableQuantity, listing.quantityUnit)}
           </span>
-          {listing.donorOrgName && (
-            <span className="text-sm text-provecho-muted">from {listing.donorOrgName}</span>
+          {donorName && (
+            <span className="inline-flex items-center gap-1 text-sm text-provecho-muted">
+              from {donorName}
+              {listing.donorVerified && (
+                <BadgeCheck className="w-4 h-4 text-provecho-primary" aria-label="Verified donor" role="img" />
+              )}
+            </span>
           )}
         </div>
       </div>
 
       <ul className="flex flex-wrap gap-1.5" aria-label="Safety and dietary details">
-        {isVeg && (
-          <li className="tag !bg-provecho-light !text-provecho-primaryDark !border-provecho-light">
-            <Leaf className="w-3.5 h-3.5" aria-hidden="true" /> Vegetarian
+        {dietLabel && (
+          <li className={isVeg ? 'tag !bg-provecho-light !text-provecho-primaryDark !border-provecho-light' : 'tag'}>
+            {isVeg && <Leaf className="w-3.5 h-3.5" aria-hidden="true" />} {dietLabel}
           </li>
         )}
         {storage && (
@@ -139,7 +149,7 @@ export const FoodCard = forwardRef<HTMLElement, FoodCardProps>(function FoodCard
             {allergenLabel(a)}
           </li>
         ))}
-        {listing.allergens.length === 0 && <li className="tag">No Known Allergens</li>}
+        {listing.allergens.length === 0 && <li className="tag">No allergens declared</li>}
       </ul>
 
       <p className="flex items-center gap-1.5 text-sm font-medium text-provecho-muted">

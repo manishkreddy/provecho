@@ -22,6 +22,29 @@ import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { apiRequest } from '@/services/api';
 import { ReportSafetyIssue } from '@/components/ReportSafetyIssue';
+import { DIET_TYPES, FOOD_FORMS, PACKING_STYLES, donorCategoryLabel, labelFor } from '@/lib/donors';
+import { allergenLabel } from '@/lib/listings';
+
+const PACKAGING_LABEL: Record<string, string> = {
+  sealed_food_grade: 'Sealed food-grade containers',
+  covered_container: 'Covered containers',
+  original_retail_pack: 'Original shop packaging',
+  open_bulk: 'Open vessels (bring containers)',
+};
+
+/** Why a listing can't be requested, in plain words (null if it can). */
+function unavailableReason(l: any): string | null {
+  if (l.is_demo && l.is_claimable === undefined) return null;
+  if (l.status === 'suspended') return null; // has its own alert
+  if (l.is_claimable === false || l.is_claimable === undefined) {
+    if (['completed', 'claimed'].includes(l.status)) return 'All of this food has already been requested.';
+    if (new Date(l.safe_until).getTime() <= Date.now()) return 'This food has passed its safe-to-eat time, so it can no longer be requested.';
+    if (l.pickup_window_end && new Date(l.pickup_window_end).getTime() <= Date.now()) return 'The pickup time for this food has ended.';
+    if (Number(l.available_quantity) <= 0) return 'All of this food has already been requested.';
+    if (l.is_claimable === false) return 'This donation is no longer available.';
+  }
+  return null;
+}
 
 export default function FoodDetailsPage() {
   const params = useParams<{ id: string }>();
@@ -150,7 +173,7 @@ export default function FoodDetailsPage() {
                 <span className="px-3 py-1 rounded-full bg-provecho-light text-provecho-primary text-xs font-bold">
                   {listing.category_name}
                 </span>
-                {listing.donor_verification_status === 'verified' && (
+                {(listing.donor_verified || listing.donor_verification_status === 'verified') && (
                   <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-semibold flex items-center gap-1">
                     <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Verified Donor</span>
@@ -159,17 +182,53 @@ export default function FoodDetailsPage() {
               </div>
 
               <h1 className="text-2xl sm:text-3xl font-semibold text-provecho-text">{listing.title}</h1>
+              {(listing.donor_org_name || listing.donor_category) && (
+                <p className="text-sm">
+                  Shared by{' '}
+                  {listing.donor_profile_id ? (
+                    <Link href={`/donors/${listing.donor_profile_id}`} className="font-semibold text-provecho-primary underline underline-offset-2">
+                      {listing.donor_org_name}
+                    </Link>
+                  ) : (
+                    <strong>{listing.donor_org_name || `a ${donorCategoryLabel(listing.donor_category).toLowerCase()}`}</strong>
+                  )}
+                  {listing.donor_org_name && listing.donor_category ? (
+                    <span className="text-provecho-muted"> • {donorCategoryLabel(listing.donor_category)}</span>
+                  ) : null}
+                </p>
+              )}
               <p className="text-sm text-provecho-muted leading-relaxed">{listing.description}</p>
 
               <dl className="grid grid-cols-1 gap-3 pt-2 text-sm">
                 <div className="flex items-center gap-2.5">
                   <Package className="w-5 h-5 text-provecho-primary" aria-hidden="true" />
-                  <dd><strong>{listing.available_quantity} {listing.quantity_unit}</strong> available</dd>
+                  <dd>
+                    <strong>{listing.available_quantity} {listing.quantity_unit}</strong> available
+                    {listing.servings_estimate ? ` (feeds about ${listing.servings_estimate})` : ''}
+                  </dd>
                 </div>
+                {listing.prepared_at && (
+                  <div className="flex items-center gap-2.5">
+                    <Clock className="w-5 h-5 text-provecho-primary" aria-hidden="true" />
+                    <dd>Prepared: <strong>{new Date(listing.prepared_at).toLocaleString()}</strong></dd>
+                  </div>
+                )}
                 <div className="flex items-center gap-2.5">
                   <Clock className="w-5 h-5 text-provecho-accent" aria-hidden="true" />
                   <dd>Safe to eat until: <strong>{new Date(listing.safe_until).toLocaleString()}</strong></dd>
                 </div>
+                {(listing.pickup_window_start || listing.pickup_window_end) && (
+                  <div className="flex items-center gap-2.5">
+                    <Clock className="w-5 h-5 text-provecho-primary" aria-hidden="true" />
+                    <dd>
+                      Pickup:{' '}
+                      <strong>
+                        {listing.pickup_window_start ? `from ${new Date(listing.pickup_window_start).toLocaleString()} ` : ''}
+                        {listing.pickup_window_end ? `until ${new Date(listing.pickup_window_end).toLocaleString()}` : ''}
+                      </strong>
+                    </dd>
+                  </div>
+                )}
                 <div className="flex items-center gap-2.5">
                   <MapPin className="w-5 h-5 text-provecho-primary" aria-hidden="true" />
                   <dd>Approximate location: <strong>{listing.approximate_area}</strong> (Exact address unlocked after approval)</dd>
@@ -182,11 +241,30 @@ export default function FoodDetailsPage() {
                   <Thermometer className="w-4 h-4 text-amber-700" aria-hidden="true" />
                   <span>Food Safety & Allergens</span>
                 </p>
+                {(listing.diet_type || listing.food_form) && (
+                  <p>
+                    {labelFor(DIET_TYPES, listing.diet_type) && <strong>{labelFor(DIET_TYPES, listing.diet_type)}</strong>}
+                    {listing.diet_type && listing.food_form ? ' • ' : ''}
+                    {labelFor(FOOD_FORMS, listing.food_form)}
+                  </p>
+                )}
                 <p>Storage: <strong className="capitalize">{String(listing.storage_method || 'standard').replace('_', ' ')}</strong></p>
+                {(listing.packaging_condition || listing.packing_style) && (
+                  <p>
+                    Packaging: <strong>{PACKAGING_LABEL[listing.packaging_condition] ?? listing.packaging_condition}</strong>
+                    {listing.packing_style ? ` • ${labelFor(PACKING_STYLES, listing.packing_style)}` : ''}
+                  </p>
+                )}
                 <p>
                   <AlertTriangle className="w-3.5 h-3.5 inline mr-1 text-amber-700" aria-hidden="true" />
-                  Allergens: <strong>{listing.allergens?.length ? listing.allergens.join(', ') : 'None declared'}</strong>
+                  Allergens:{' '}
+                  <strong>
+                    {listing.allergens?.length
+                      ? listing.allergens.map((a: string) => allergenLabel(a).replace(/^Contains /, '')).join(', ')
+                      : 'None declared by the donor'}
+                  </strong>
                 </p>
+                <p>Ask the donor if you need to be sure about an allergy: Provecho can&apos;t check this.</p>
               </div>
               {!listing.is_demo && (
                 <ReportSafetyIssue
@@ -216,7 +294,14 @@ export default function FoodDetailsPage() {
                 </FormAlert>
               )}
 
-              {!statusMsg && listing.status !== 'suspended' && (
+              {unavailableReason(listing) && (
+                <FormAlert tone="info" title="No longer available">
+                  {unavailableReason(listing)}{' '}
+                  <Link href="/find-food" className="font-semibold underline underline-offset-4">Find other food nearby</Link>
+                </FormAlert>
+              )}
+
+              {!statusMsg && listing.status !== 'suspended' && !unavailableReason(listing) && (
               <div className="flex flex-wrap items-center gap-3">
                 <label htmlFor="reqQty" className="text-sm font-semibold whitespace-nowrap">
                   Quantity ({listing.quantity_unit}):
