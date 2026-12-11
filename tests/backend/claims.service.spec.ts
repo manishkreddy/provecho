@@ -46,13 +46,24 @@ describe('ClaimsService.createClaim', () => {
     expect(params).toEqual(['listing-1', 'u1', 'o1', 3, 'key-1', null]);
   });
 
-  it('turns database errors into a 400 with the database message', async () => {
+  it('passes on messages raised by the claim function as a 400', async () => {
     const { db } = mockDb({ queryResults: [{ rows: [{ id: 'o1', verification_status: 'verified' }] }] });
-    db.query.mockRejectedValueOnce(new Error('Requested quantity (3) exceeds available quantity (1)'));
+    db.query.mockRejectedValueOnce(
+      Object.assign(new Error('Requested quantity (3) exceeds available quantity (1)'), { code: 'P0001' }),
+    );
 
     const err = await new ClaimsService(db).createClaim('u1', dto).catch((e) => e);
     expect(err).toBeInstanceOf(BadRequestException);
     expect(err.message).toMatch(/exceeds available quantity/);
+  });
+
+  it('hides other database errors behind a generic 400', async () => {
+    const { db } = mockDb({ queryResults: [{ rows: [{ id: 'o1', verification_status: 'verified' }] }] });
+    db.query.mockRejectedValueOnce(Object.assign(new Error('relation "secret" does not exist'), { code: '42P01' }));
+
+    const err = await new ClaimsService(db).createClaim('u1', dto).catch((e) => e);
+    expect(err).toBeInstanceOf(BadRequestException);
+    expect(err.message).not.toMatch(/secret/);
   });
 });
 
