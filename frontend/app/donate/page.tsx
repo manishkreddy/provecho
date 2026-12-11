@@ -26,6 +26,7 @@ import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { FoodCard } from '@/components/FoodCard';
 import { Celebration } from '@/components/Celebration';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { apiRequest } from '@/services/api';
 import { supabase } from '@/services/supabase';
 import { prefersReducedMotion } from '@/lib/motion';
@@ -145,6 +146,7 @@ export default function DonateFoodPage() {
   const [form, setForm] = useState<DraftForm>(EMPTY);
   const [startedAt, setStartedAt] = useState(() => Date.now());
   const [photo, setPhoto] = useState<{ file: File; url: string } | null>(null);
+  const [confirmRemovePhoto, setConfirmRemovePhoto] = useState(false);
   const [stepError, setStepError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -794,14 +796,7 @@ export default function DonateFoodPage() {
                 />
               </label>
               {photo && (
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={() => {
-                    URL.revokeObjectURL(photo.url);
-                    setPhoto(null);
-                  }}
-                >
+                <button type="button" className="btn-secondary" onClick={() => setConfirmRemovePhoto(true)}>
                   Remove photo
                 </button>
               )}
@@ -863,6 +858,19 @@ export default function DonateFoodPage() {
           </div>
         </div>
       </main>
+      <ConfirmDialog
+        open={confirmRemovePhoto}
+        tone="danger"
+        title="Remove this photo?"
+        body="Receivers will see a plain placeholder instead. You can add a new photo before publishing."
+        confirmLabel="Remove photo"
+        onConfirm={() => {
+          if (photo) URL.revokeObjectURL(photo.url);
+          setPhoto(null);
+          setConfirmRemovePhoto(false);
+        }}
+        onCancel={() => setConfirmRemovePhoto(false)}
+      />
       <Footer />
     </div>
   );

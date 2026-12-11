@@ -3,6 +3,7 @@ import localFont from 'next/font/local';
 import './globals.css';
 import { AppProvider } from '@/components/AppContext';
 import { ScrollReveal } from '@/components/ScrollReveal';
+import { SiteChrome } from '@/components/SiteChrome';
 
 // Fonts are self-hosted (SIL OFL, see app/fonts) so builds never depend on Google Fonts.
 const fraunces = localFont({
@@ -50,18 +51,29 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#176B45',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#176B45' },
+    { media: '(prefers-color-scheme: dark)', color: '#0F1712' },
+  ],
   width: 'device-width',
   initialScale: 1,
 };
 
+// Runs before first paint so a dark-mode visitor never sees a white flash.
+// Keep the key in sync with THEME_KEY in components/AppContext.tsx.
+const themeScript = `(function(){try{var t=localStorage.getItem('provecho:theme');var d=t?t==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;if(d)document.documentElement.classList.add('dark')}catch(e){}})()`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${fraunces.variable} ${jakarta.variable}`}>
+    <html lang="en" className={`${fraunces.variable} ${jakarta.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body className="font-sans min-h-screen flex flex-col">
         <AppProvider>
           {children}
           <ScrollReveal />
+          <SiteChrome />
         </AppProvider>
       </body>
     </html>

@@ -4,7 +4,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { gsap } from 'gsap';
 import Link from 'next/link';
-import { Plus, Soup, Check, ShieldCheck, Clock, Lock, HelpCircle, ArrowRight, MapPin } from 'lucide-react';
+import { Plus, Soup, Check, ShieldCheck, Clock, Lock, ArrowRight, MapPin } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { FoodCard } from '@/components/FoodCard';
@@ -12,6 +12,8 @@ import { BotanicalLayer } from '@/components/BotanicalLayer';
 import { HeroRoleStage } from '@/components/HeroRoleStage';
 import { RoleWalkthrough } from '@/components/RoleWalkthrough';
 import { NgoCarousel } from '@/components/NgoCarousel';
+import { FaqSection } from '@/components/FaqSection';
+import { FoodCardSkeleton } from '@/components/Skeletons';
 import { useApp } from '@/components/AppContext';
 import { apiRequest } from '@/services/api';
 import { Listing, demoListings, mapApiListing, quantityLabel, formatTimeLeft, withDemoFallback } from '@/lib/listings';
@@ -26,13 +28,15 @@ export default function LandingPage() {
   const { t } = useApp();
   const [nearby, setNearby] = useState<Listing[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [loadingNearby, setLoadingNearby] = useState(true);
   const heroRef = useRef<HTMLDivElement>(null);
   const featured = nearby.slice(0, 3);
 
   useEffect(() => {
     apiRequest<{ items: any[] }>('/listings/nearby?limit=8')
       .then((res) => setNearby(withDemoFallback((res.items || []).map(mapApiListing)).items))
-      .catch(() => setNearby(demoListings()));
+      .catch(() => setNearby(demoListings()))
+      .finally(() => setLoadingNearby(false));
   }, []);
 
   // Hero entrance: headline rises word by word, then the rest follows.
@@ -125,7 +129,13 @@ export default function LandingPage() {
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
           </div>
-          <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+          <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6" aria-busy={loadingNearby}>
+            {loadingNearby &&
+              [0, 1, 2].map((i) => (
+                <li key={i} aria-hidden="true">
+                  <FoodCardSkeleton />
+                </li>
+              ))}
             {featured.map((l) => (
               <li key={l.id} data-reveal>
                 <FoodCard listing={l} />
@@ -178,7 +188,7 @@ export default function LandingPage() {
                 Open the full map
               </Link>
             </div>
-            <div className="h-[340px] lg:h-auto lg:min-h-[460px] p-3 lg:pl-0">
+            <div className="no-print h-[340px] lg:h-auto lg:min-h-[460px] p-3 lg:pl-0">
               <FoodMap
                 listings={nearby.slice(0, 10)}
                 activeId={activeId}
@@ -218,39 +228,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* FAQ */}
-        <section id="faq" className="max-w-3xl mx-auto px-[4%] py-12" aria-labelledby="faq-title">
-          <h2 data-reveal id="faq-title" className="flex items-center gap-3 text-[clamp(1.6rem,2.6vw,2.2rem)] text-provecho-text mb-6">
-            <HelpCircle className="w-7 h-7 text-provecho-primary" aria-hidden="true" />
-            Common questions
-          </h2>
-          <div className="space-y-3">
-            {[
-              {
-                q: 'Who can donate food on Provecho?',
-                a: 'Individuals, restaurants, hotels, caterers, wedding organisers, and college or office cafeterias can donate safe surplus food.',
-              },
-              {
-                q: 'How are food receivers verified?',
-                a: 'NGOs, shelters, orphanages and community kitchens share their registration details when they join. Our team checks them before they can request food.',
-              },
-              {
-                q: 'Do I need a volunteer for every pickup?',
-                a: 'No. Verified receivers with transport can collect directly from the donor, or ask a nearby volunteer to help.',
-              },
-            ].map((faq) => (
-              <details key={faq.q} data-reveal className="card px-6 py-4 group">
-                <summary className="min-h-[3rem] font-bold text-provecho-text cursor-pointer list-none flex items-center justify-between gap-4">
-                  <span>{faq.q}</span>
-                  <span className="text-provecho-primary font-bold text-2xl transition-transform group-open:rotate-45" aria-hidden="true">
-                    +
-                  </span>
-                </summary>
-                <p className="pb-2 text-provecho-muted leading-relaxed">{faq.a}</p>
-              </details>
-            ))}
-          </div>
-        </section>
+        <FaqSection />
       </main>
 
       <Footer />

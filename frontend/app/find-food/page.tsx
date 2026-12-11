@@ -8,6 +8,7 @@ import { List, Map as MapIcon, Search, Info } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { FoodCard } from '@/components/FoodCard';
+import { FoodCardSkeleton } from '@/components/Skeletons';
 import { useApp } from '@/components/AppContext';
 import { apiRequest } from '@/services/api';
 import { BENGALURU_CENTRE, Listing, demoListings, distanceKm, hoursLeft, mapApiListing, withDemoFallback } from '@/lib/listings';
@@ -258,7 +259,7 @@ export default function FindFoodPage() {
         {listings === null ? (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6" aria-hidden="true">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="card h-[460px] animate-pulse bg-white" />
+              <FoodCardSkeleton key={i} />
             ))}
           </div>
         ) : visible.length === 0 ? (

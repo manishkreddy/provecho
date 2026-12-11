@@ -1,12 +1,14 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Menu, X } from 'lucide-react';
 import { useApp, FontScale } from './AppContext';
 import { BrandMark } from './BrandMark';
 import { LanguageCode } from '@/services/i18n';
+import { ThemeToggle } from './ThemeToggle';
+import { SiteSearch } from './SiteSearch';
 
 const LANGS: { code: LanguageCode; label: string; name: string }[] = [
   { code: 'en', label: 'EN', name: 'English' },
@@ -71,7 +73,22 @@ export function Navbar(_props: { variant?: 'light' | 'hero' }) {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+
   useEffect(() => setOpen(false), [pathname]);
+
+  // Escape closes the mobile menu and puts focus back on its button.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
 
   // Shrink the header once the page is scrolled.
   useEffect(() => {
@@ -120,8 +137,10 @@ export function Navbar(_props: { variant?: 'light' | 'hero' }) {
           </nav>
 
           <div className="hidden xl:flex items-center gap-2">
+            <SiteSearch />
             <LanguageSwitcher />
             <FontControls />
+            <ThemeToggle />
             <Link href="/login" className="btn-primary !py-2.5 !px-5">
               {t.navSignIn}
             </Link>
@@ -131,12 +150,14 @@ export function Navbar(_props: { variant?: 'light' | 'hero' }) {
             <Link href="/login" className="btn-primary !py-2.5 !px-5 hidden sm:inline-flex">
               {t.navSignIn}
             </Link>
+            <SiteSearch />
             <button
+              ref={menuButtonRef}
               type="button"
               onClick={() => setOpen((o) => !o)}
               aria-expanded={open}
               aria-controls="mobile-menu"
-              aria-label={open ? 'Close menu' : 'Open menu'}
+              aria-label={open ? t.menuClose : t.menuOpen}
               className="touch-target rounded-full flex items-center justify-center bg-provecho-tint text-provecho-text"
             >
               {open ? <X className="w-6 h-6" aria-hidden="true" /> : <Menu className="w-6 h-6" aria-hidden="true" />}
@@ -147,7 +168,7 @@ export function Navbar(_props: { variant?: 'light' | 'hero' }) {
         {open && (
           <div
             id="mobile-menu"
-            className="xl:hidden mt-2 rounded-[28px] bg-white/95 backdrop-blur-xl border border-provecho-border shadow-xl p-4 space-y-4"
+            className="xl:hidden mt-2 rounded-[28px] bg-white/95 backdrop-blur-xl border border-provecho-border shadow-xl p-4 space-y-4 motion-safe:animate-[pv-rise_0.22s_ease-out]"
           >
             <nav className="grid gap-1" aria-label="Primary Navigation">
               {links.map((l) => (
@@ -164,6 +185,7 @@ export function Navbar(_props: { variant?: 'light' | 'hero' }) {
             <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-provecho-border">
               <LanguageSwitcher />
               <FontControls />
+              <ThemeToggle />
             </div>
             <Link href="/login" className="btn-primary w-full sm:hidden">
               {t.navSignIn}
