@@ -73,6 +73,7 @@ Run database migrations in `database/migrations/` against your PostgreSQL + Post
 ```bash
 psql "$DATABASE_URL" -f database/migrations/001_initial_schema.sql
 psql "$DATABASE_URL" -f database/migrations/002_rls_and_functions.sql
+psql "$DATABASE_URL" -f database/migrations/003_idempotent_claim_retries.sql
 psql "$DATABASE_URL" -f database/seed/001_demo_data.sql
 ```
 
@@ -82,7 +83,7 @@ cd backend
 npm install
 npm run start:dev
 ```
-Swagger API docs will be available at `http://localhost:4000/api/docs`.
+Swagger API docs will be available at `http://localhost:4000/api/docs` (they are switched off in production unless `ENABLE_API_DOCS=true`).
 
 ### 4. Start the Frontend (Next.js)
 ```bash
@@ -122,11 +123,24 @@ pip install -r requirements-dev.txt
 python -m unittest
 ```
 
+### 6. Run the Tests
+```bash
+cd backend
+npm run typecheck
+# Claim-flow integration tests need a Postgres + PostGIS server; they create and
+# drop their own database on it. Without TEST_DATABASE_URL they are skipped.
+TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres npm test
+```
+CI (`.github/workflows/ci.yml`) runs the backend type check and tests against a PostGIS service, the frontend production build, the ML service tests, and the repo invariant checks on every pull request.
+
 ---
 
 ## Deployment Guide
 
-- **Frontend**: Deploy `frontend/` to **Vercel** (set `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`).
-- **Backend & BullMQ Worker**: Deploy `backend/` to **Render** as a Web Service (with `DATABASE_URL`, `REDIS_URL`, `SUPABASE_JWT_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`).
+Step-by-step instructions for putting the site online (Supabase, Render, Vercel, optional Upstash Redis) are in **[docs/deployment.md](docs/deployment.md)**. In short:
+
+
+- **Frontend**: Deploy `frontend/` to **Vercel** (Root Directory `frontend`; set `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`).
+- **Backend & BullMQ Worker**: Deploy `backend/` to **Render** as a Web Service using `render.yaml` (with `DATABASE_URL`, `SUPABASE_URL`, `FRONTEND_URL`, optional `REDIS_URL` and `SUPABASE_JWT_SECRET`).
 - **Database, Auth & Storage**: **Supabase** managed PostgreSQL (with `postgis` extension enabled), Supabase Auth (Email OTP enabled), and Supabase Storage buckets (`food-images`, `verification-docs`).
 - **Future Scaling**: Migrate cleanly to AWS ECS Fargate, Amazon RDS PostgreSQL, Amazon S3, Amazon ElastiCache, and CloudFront without rewriting business logic.

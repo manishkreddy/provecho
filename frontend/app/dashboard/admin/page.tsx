@@ -5,11 +5,22 @@ import { ShieldCheck, Users, BarChart3, AlertTriangle, Check, X } from 'lucide-r
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { apiRequest } from '@/services/api';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { FormAlert } from '@/components/FormAlert';
+import { SkeletonBlock } from '@/components/Skeletons';
+import { AdminIncidents } from '@/components/admin/AdminIncidents';
+import { AdminVolunteers } from '@/components/admin/AdminVolunteers';
+
+type Decision = { org: any; status: 'verified' | 'rejected' };
 
 export default function AdminDashboardPage() {
   const [overview, setOverview] = useState<any>(null);
   const [pendingOrgs, setPendingOrgs] = useState<any[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  const [pending, setPending] = useState<Decision | null>(null);
+  const [result, setResult] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  // True once the admin endpoints answered, i.e. a real admin is signed in (not the demo preview).
+  const [live, setLive] = useState(false);
 
   const loadAdmin = async () => {
     try {
@@ -19,6 +30,7 @@ export default function AdminDashboardPage() {
       ]);
       setOverview(ov);
       setPendingOrgs(orgs);
+      setLive(true);
     } catch {
       setNotice('Sign in with an Administrator account for live moderation. Showing clearly labelled Demo Data.');
       setOverview({
@@ -34,12 +46,24 @@ export default function AdminDashboardPage() {
     loadAdmin();
   }, []);
 
-  const handleVerify = async (orgId: string, status: 'verified' | 'rejected') => {
-    await apiRequest(`/admin/organizations/${orgId}/verify`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status }),
-    });
-    loadAdmin();
+  // Runs only after the admin confirms in the dialog.
+  const handleVerify = async ({ org, status }: Decision) => {
+    setResult(null);
+    try {
+      await apiRequest(`/admin/organizations/${org.id}/verify`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      });
+      setResult({
+        tone: 'success',
+        text: status === 'verified' ? `${org.name} is now verified and can request food.` : `${org.name} was rejected.`,
+      });
+      await loadAdmin();
+    } catch (err: any) {
+      setResult({ tone: 'error', text: err?.message || 'Could not save that decision. Please try again.' });
+    } finally {
+      setPending(null);
+    }
   };
 
   return (
@@ -48,7 +72,7 @@ export default function AdminDashboardPage() {
       <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-extrabold text-provecho-text">Administration Console</h1>
+            <h1 className="text-3xl font-semibold text-provecho-text">Administration Console</h1>
             <p className="text-sm text-provecho-muted mt-1">
               Verify Food Receiver organizations, monitor city-wise activity, and review safety reports.
             </p>
@@ -62,6 +86,16 @@ export default function AdminDashboardPage() {
           <div role="status" className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-sm">
             {notice}
           </div>
+        )}
+
+        {result && <FormAlert tone={result.tone}>{result.text}</FormAlert>}
+
+        {!overview && (
+          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" aria-busy="true" aria-label="Loading figures">
+            {[0, 1, 2, 3].map((i) => (
+              <SkeletonBlock key={i} className="h-32" />
+            ))}
+          </section>
         )}
 
         {/* KPI Grid (Inspired by Reference Image 5) */}
@@ -106,6 +140,8 @@ export default function AdminDashboardPage() {
           </section>
         )}
 
+        {live && <AdminIncidents />}
+
         {/* Pending Organization Verifications */}
         <section className="bg-white rounded-3xl border border-emerald-100 p-6 space-y-4">
           <h2 className="text-xl font-bold">Pending Organization Verifications</h2>
@@ -124,16 +160,16 @@ export default function AdminDashboardPage() {
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => handleVerify(org.id, 'verified')}
-                      className="touch-target px-4 py-2 rounded-xl bg-provecho-primary text-white text-sm font-semibold flex items-center gap-1.5"
+                      onClick={() => setPending({ org, status: 'verified' })}
+                      className="touch-target px-4 py-2 rounded-xl bg-provecho-primary text-white text-sm font-semibold flex items-center gap-1.5 hover:bg-provecho-primaryDark transition-colors"
                     >
                       <Check className="w-4 h-4" aria-hidden="true" />
                       <span>Approve</span>
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleVerify(org.id, 'rejected')}
-                      className="touch-target px-4 py-2 rounded-xl border border-red-200 text-red-700 text-sm font-semibold flex items-center gap-1.5"
+                      onClick={() => setPending({ org, status: 'rejected' })}
+                      className="touch-target px-4 py-2 rounded-xl border border-red-200 text-red-700 text-sm font-semibold flex items-center gap-1.5 hover:bg-red-50 transition-colors"
                     >
                       <X className="w-4 h-4" aria-hidden="true" />
                       <span>Reject</span>
@@ -144,6 +180,8 @@ export default function AdminDashboardPage() {
             </div>
           )}
         </section>
+
+        {live && <AdminVolunteers />}
 
         {/* City-wise Activity */}
         {overview?.cityStats && (
@@ -172,6 +210,19 @@ export default function AdminDashboardPage() {
           </section>
         )}
       </main>
+      <ConfirmDialog
+        open={pending !== null}
+        tone={pending?.status === 'rejected' ? 'danger' : 'primary'}
+        title={pending?.status === 'rejected' ? `Reject ${pending?.org.name}?` : `Approve ${pending?.org.name ?? ''}?`}
+        body={
+          pending?.status === 'rejected'
+            ? 'They will not be able to request food. They would need to apply again to be reviewed.'
+            : 'They will be marked as a verified receiver and can start requesting food from donors.'
+        }
+        confirmLabel={pending?.status === 'rejected' ? 'Reject organization' : 'Approve organization'}
+        onConfirm={() => (pending ? handleVerify(pending) : undefined)}
+        onCancel={() => setPending(null)}
+      />
       <Footer />
     </div>
   );

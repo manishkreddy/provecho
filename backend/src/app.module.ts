@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Controller, Get, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { BullModule } from '@nestjs/bullmq';
@@ -15,17 +15,33 @@ import { PickupsModule } from './pickups/pickups.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { AdminModule } from './admin/admin.module';
+import { IncidentsModule } from './incidents/incidents.module';
+import { REDIS_URL } from './common/redis-config';
+
+const redisImports = REDIS_URL
+  ? [
+      BullModule.forRoot({
+        connection: { url: REDIS_URL },
+      }),
+      BullModule.registerQueue({ name: 'provecho-jobs' }),
+    ]
+  : [];
+
+/** Liveness probe used by Render's health check (GET /api/v1/health). */
+@Controller('health')
+export class HealthController {
+  @Get()
+  check() {
+    return { status: 'ok', time: new Date().toISOString() };
+  }
+}
 
 @Module({
+  controllers: [HealthController],
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     ThrottlerModule.forRoot([{ ttl: 60000, limit: 60 }]),
-    BullModule.forRoot({
-      connection: {
-        url: process.env.REDIS_URL || 'redis://localhost:6379',
-      },
-    }),
-    BullModule.registerQueue({ name: 'provecho-jobs' }),
+    ...redisImports,
     CommonModule,
     AuthModule,
     UsersModule,
@@ -38,6 +54,7 @@ import { AdminModule } from './admin/admin.module';
     NotificationsModule,
     AnalyticsModule,
     AdminModule,
+    IncidentsModule,
   ],
   providers: [
     {

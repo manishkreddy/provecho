@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Req,
@@ -13,7 +14,7 @@ import {
   Module,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { IsNumber, IsOptional, IsString, IsUUID, Min } from 'class-validator';
+import { IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 import { DatabaseService } from '../common/database.service';
 import { SupabaseJwtGuard } from '../common/supabase-jwt.guard';
 import { Roles, RolesGuard } from '../common/roles.guard';
@@ -24,19 +25,23 @@ class CreateClaimDto {
 
   @IsNumber()
   @Min(1)
+  @Max(100000)
   requestedQuantity!: number;
 
   @IsString()
+  @MaxLength(100)
   idempotencyKey!: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(1000)
   notes?: string;
 }
 
 class DecisionDto {
   @IsOptional()
   @IsString()
+  @MaxLength(1000)
   reason?: string;
 }
 
@@ -71,7 +76,12 @@ export class ClaimsService {
       );
       return rows[0];
     } catch (err: any) {
-      throw new BadRequestException(err?.message || 'Unable to claim food');
+      // P0001 = a message our own claim function raised on purpose (e.g. "exceeds available
+      // quantity"). Anything else is an internal database error, which we don't echo back.
+      if (err?.code === 'P0001' && typeof err.message === 'string') {
+        throw new BadRequestException(err.message);
+      }
+      throw new BadRequestException('Unable to claim food right now. Please try again.');
     }
   }
 
@@ -127,8 +137,9 @@ export class ClaimsService {
         donor_user_id: string;
         receiver_user_id: string;
         status: string;
+        listing_status: string;
       }>(
-        `SELECT c.id, c.listing_id, fl.donor_user_id, c.receiver_user_id, c.status
+        `SELECT c.id, c.listing_id, fl.donor_user_id, c.receiver_user_id, c.status, fl.status AS listing_status
          FROM claims c
          JOIN food_listings fl ON fl.id = c.listing_id
          WHERE c.id = $1 FOR UPDATE OF c`,
@@ -139,6 +150,9 @@ export class ClaimsService {
       const claim = rows[0];
       if (claim.donor_user_id !== donorUserId) throw new ForbiddenException('Not your listing');
       if (claim.status !== 'pending') throw new BadRequestException('Claim is not pending');
+      if (claim.listing_status === 'suspended') {
+        throw new BadRequestException('This donation is paused for a food safety check');
+      }
 
       await client.query(
         `UPDATE claims SET status = 'accepted', accepted_at = NOW(), updated_at = NOW() WHERE id = $1`,
@@ -205,7 +219,12 @@ export class ClaimsService {
         `UPDATE food_listings
          SET available_quantity = available_quantity + $2,
              reserved_quantity = GREATEST(0, reserved_quantity - $2),
-             status = CASE WHEN safe_until <= NOW() THEN 'expired'::listing_status ELSE 'active'::listing_status END,
+             -- Leave paused, removed or finished listings as they are.
+             status = CASE
+               WHEN status NOT IN ('active', 'partially_claimed', 'claimed') THEN status
+               WHEN safe_until <= NOW() THEN 'expired'::listing_status
+               ELSE 'active'::listing_status
+             END,
              updated_at = NOW()
          WHERE id = $1`,
         [claim.listing_id, claim.requested_quantity],
@@ -236,19 +255,19 @@ export class ClaimsController {
 
   @Patch(':id/accept')
   @Roles('donor')
-  accept(@Req() req: any, @Param('id') id: string) {
+  accept(@Req() req: any, @Param('id', ParseUUIDPipe) id: string) {
     return this.claimsService.acceptClaim(req.user.id, id);
   }
 
   @Patch(':id/reject')
   @Roles('donor')
-  reject(@Req() req: any, @Param('id') id: string, @Body() dto: DecisionDto) {
+  reject(@Req() req: any, @Param('id', ParseUUIDPipe) id: string, @Body() dto: DecisionDto) {
     return this.claimsService.rejectOrCancelClaim(req.user.id, id, 'rejected', dto.reason);
   }
 
   @Patch(':id/cancel')
   @Roles('receiver')
-  cancel(@Req() req: any, @Param('id') id: string, @Body() dto: DecisionDto) {
+  cancel(@Req() req: any, @Param('id', ParseUUIDPipe) id: string, @Body() dto: DecisionDto) {
     return this.claimsService.rejectOrCancelClaim(req.user.id, id, 'cancelled', dto.reason);
   }
 }

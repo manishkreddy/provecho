@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../common/database.service';
 import { CreateListingDto } from './listings.dto';
 
@@ -16,6 +16,7 @@ export class ListingsService {
 
   /**
    * Public & Receiver geospatial search.
+   * Pickup instructions are also withheld; receivers see them once their claim is accepted.
    * NEVER returns exact_pickup_address; only returns approximate_area and rounded coordinates.
    */
   async searchNearby(params: {
@@ -28,8 +29,8 @@ export class ListingsService {
     page?: number;
     limit?: number;
   }) {
-    const page = Math.max(1, params.page ?? 1);
-    const limit = Math.min(50, Math.max(1, params.limit ?? 12));
+    const page = Math.max(1, Math.floor(params.page ?? 1));
+    const limit = Math.min(50, Math.max(1, Math.floor(params.limit ?? 12)));
     const offset = (page - 1) * limit;
     const radiusMeters = (params.radiusKm ?? 25) * 1000;
 
@@ -102,7 +103,7 @@ export class ListingsService {
          fl.id, fl.title, fl.description, fl.total_quantity, fl.available_quantity,
          fl.reserved_quantity, fl.collected_quantity, fl.quantity_unit,
          fl.prepared_at, fl.safe_until, fl.city, fl.approximate_area,
-         fl.pickup_instructions, fl.image_urls, fl.dietary_tags, fl.status, fl.is_demo,
+         fl.image_urls, fl.dietary_tags, fl.status, fl.is_demo,
          fc.slug AS category_slug, fc.name_en AS category_name,
          fsd.storage_method, fsd.temperature_celsius, fsd.allergens,
          fsd.packaging_condition, fsd.donor_safety_confirmed, fsd.safety_notes,
@@ -111,7 +112,8 @@ export class ListingsService {
        JOIN food_categories fc ON fc.id = fl.category_id
        LEFT JOIN food_safety_details fsd ON fsd.listing_id = fl.id
        LEFT JOIN organizations o ON o.id = fl.organization_id
-       WHERE fl.id = $1`,
+       WHERE fl.id = $1
+         AND fl.status NOT IN ('draft', 'cancelled', 'removed')`,
       [id],
     );
 
@@ -130,6 +132,30 @@ export class ListingsService {
     }
 
     return this.db.withTransaction(async (client) => {
+      // A donor under review after a food safety report can't publish new food (drafts are fine).
+      const { rows: donorRows } = await client.query<{ posting_restricted_at: string | null }>(
+        `SELECT posting_restricted_at FROM users WHERE id = $1`,
+        [donorUserId],
+      );
+      if (!dto.isDraft && donorRows[0]?.posting_restricted_at) {
+        throw new ForbiddenException(
+          'New donations are paused on your account while a food safety report is reviewed. You can still save drafts.',
+        );
+      }
+
+      let batchId: string | null = null;
+      if (dto.sameBatchAsListingId) {
+        const { rows: batchRows } = await client.query<{ batch_id: string; status: string }>(
+          `SELECT batch_id, status FROM food_listings WHERE id = $1 AND donor_user_id = $2`,
+          [dto.sameBatchAsListingId, donorUserId],
+        );
+        if (!batchRows[0]) throw new BadRequestException('That earlier donation was not found');
+        if (batchRows[0].status === 'suspended') {
+          throw new BadRequestException('That batch is paused for a food safety check');
+        }
+        batchId = batchRows[0].batch_id;
+      }
+
       const orgRes = await client.query(
         `SELECT id FROM organizations WHERE owner_user_id = $1 LIMIT 1`,
         [donorUserId],
@@ -142,12 +168,13 @@ export class ListingsService {
           donor_user_id, organization_id, category_id, title, description,
           total_quantity, available_quantity, quantity_unit,
           prepared_at, safe_until, city, approximate_area, exact_pickup_address,
-          pickup_instructions, location, image_urls, dietary_tags, status
+          pickup_instructions, location, image_urls, dietary_tags, status, batch_id
         ) VALUES (
           $1, $2, $3, $4, $5, $6, $6, $7, $8, $9, $10, $11, $12, $13,
-          ST_SetSRID(ST_MakePoint($14, $15), 4326)::geography, $16, $17, $18::listing_status
+          ST_SetSRID(ST_MakePoint($14, $15), 4326)::geography, $16, $17, $18::listing_status,
+          COALESCE($19::uuid, uuid_generate_v4())
         )
-        RETURNING id, title, available_quantity, quantity_unit, status, safe_until, approximate_area`,
+        RETURNING id, title, available_quantity, quantity_unit, status, safe_until, approximate_area, batch_id`,
         [
           donorUserId,
           organizationId,
@@ -167,6 +194,7 @@ export class ListingsService {
           dto.imageUrls ?? [],
           dto.dietaryTags ?? [],
           status,
+          batchId,
         ],
       );
 
