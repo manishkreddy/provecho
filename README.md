@@ -82,7 +82,7 @@ cd backend
 npm install
 npm run start:dev
 ```
-Swagger API docs will be available at `http://localhost:4000/api/docs`.
+Swagger API docs will be available at `http://localhost:4000/api/docs` (they are switched off in production unless `ENABLE_API_DOCS=true`).
 
 ### 4. Start the Frontend (Next.js)
 ```bash

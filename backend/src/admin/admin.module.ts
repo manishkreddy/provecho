@@ -1,6 +1,6 @@
-import { Body, Controller, Get, Param, Patch, Post, Req, UseGuards, Module } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Req, UseGuards, Module, NotFoundException } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { IsBoolean, IsIn, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import { DatabaseService } from '../common/database.service';
 import { SupabaseJwtGuard } from '../common/supabase-jwt.guard';
 import { Roles, RolesGuard } from '../common/roles.guard';
@@ -11,6 +11,7 @@ class VerifyOrgDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(1000)
   rejectionReason?: string;
 }
 
@@ -20,9 +21,9 @@ class SuspendUserDto {
 }
 
 class CreateReportDto {
-  @IsOptional() @IsString() listingId?: string;
-  @IsString() reason!: string;
-  @IsOptional() @IsString() details?: string;
+  @IsOptional() @IsUUID() listingId?: string;
+  @IsString() @MaxLength(200) reason!: string;
+  @IsOptional() @IsString() @MaxLength(2000) details?: string;
 }
 
 @ApiTags('admin')
@@ -47,7 +48,7 @@ export class AdminController {
 
   @Patch('organizations/:id/verify')
   @Roles('admin')
-  async verifyOrganization(@Req() req: any, @Param('id') orgId: string, @Body() dto: VerifyOrgDto) {
+  async verifyOrganization(@Req() req: any, @Param('id', ParseUUIDPipe) orgId: string, @Body() dto: VerifyOrgDto) {
     return this.db.withTransaction(async (client) => {
       const { rows } = await client.query(
         `UPDATE organizations
@@ -75,6 +76,7 @@ export class AdminController {
           [req.user.id, orgId, JSON.stringify({ status: dto.status, reason: dto.rejectionReason })],
         );
       }
+      if (rows.length === 0) throw new NotFoundException('Organization not found');
       return rows[0];
     });
   }
@@ -91,11 +93,15 @@ export class AdminController {
 
   @Patch('users/:id/suspend')
   @Roles('admin')
-  async suspendUser(@Req() req: any, @Param('id') userId: string, @Body() dto: SuspendUserDto) {
+  async suspendUser(@Req() req: any, @Param('id', ParseUUIDPipe) userId: string, @Body() dto: SuspendUserDto) {
+    if (userId === req.user.id) {
+      throw new BadRequestException('You cannot suspend your own account');
+    }
     const { rows } = await this.db.query(
       `UPDATE users SET is_suspended = $2, updated_at = NOW() WHERE id = $1 RETURNING id, email, is_suspended`,
       [userId, dto.isSuspended],
     );
+    if (rows.length === 0) throw new NotFoundException('User not found');
     await this.db.query(
       `INSERT INTO audit_logs (actor_user_id, action, target_table, target_id, metadata)
        VALUES ($1, $2, 'users', $3, '{}'::jsonb)`,

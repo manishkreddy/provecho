@@ -16,6 +16,7 @@ export class ListingsService {
 
   /**
    * Public & Receiver geospatial search.
+   * Pickup instructions are also withheld; receivers see them once their claim is accepted.
    * NEVER returns exact_pickup_address; only returns approximate_area and rounded coordinates.
    */
   async searchNearby(params: {
@@ -28,8 +29,8 @@ export class ListingsService {
     page?: number;
     limit?: number;
   }) {
-    const page = Math.max(1, params.page ?? 1);
-    const limit = Math.min(50, Math.max(1, params.limit ?? 12));
+    const page = Math.max(1, Math.floor(params.page ?? 1));
+    const limit = Math.min(50, Math.max(1, Math.floor(params.limit ?? 12)));
     const offset = (page - 1) * limit;
     const radiusMeters = (params.radiusKm ?? 25) * 1000;
 
@@ -102,7 +103,7 @@ export class ListingsService {
          fl.id, fl.title, fl.description, fl.total_quantity, fl.available_quantity,
          fl.reserved_quantity, fl.collected_quantity, fl.quantity_unit,
          fl.prepared_at, fl.safe_until, fl.city, fl.approximate_area,
-         fl.pickup_instructions, fl.image_urls, fl.dietary_tags, fl.status, fl.is_demo,
+         fl.image_urls, fl.dietary_tags, fl.status, fl.is_demo,
          fc.slug AS category_slug, fc.name_en AS category_name,
          fsd.storage_method, fsd.temperature_celsius, fsd.allergens,
          fsd.packaging_condition, fsd.donor_safety_confirmed, fsd.safety_notes,
@@ -111,7 +112,8 @@ export class ListingsService {
        JOIN food_categories fc ON fc.id = fl.category_id
        LEFT JOIN food_safety_details fsd ON fsd.listing_id = fl.id
        LEFT JOIN organizations o ON o.id = fl.organization_id
-       WHERE fl.id = $1`,
+       WHERE fl.id = $1
+         AND fl.status NOT IN ('draft', 'cancelled', 'removed')`,
       [id],
     );
 

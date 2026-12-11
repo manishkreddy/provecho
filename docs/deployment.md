@@ -5,7 +5,7 @@ Provecho runs as three pieces, each on a free tier:
 | Piece | Host | What it serves |
 |---|---|---|
 | Website (`frontend/`) | **Vercel** | The public site, sign-in, donate form, dashboards |
-| API (`backend/`) | **Render** | REST API at `/api/v1`, Swagger at `/api/docs` |
+| API (`backend/`) | **Render** | REST API at `/api/v1`. Swagger at `/api/docs` locally only (off in production unless `ENABLE_API_DOCS=true`) |
 | Database + Auth | **Supabase** | Postgres + PostGIS, email OTP sign-in |
 | Background jobs (optional) | **Upstash Redis** | Food expiry and claim timeouts via BullMQ |
 

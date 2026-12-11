@@ -1,11 +1,12 @@
 import { Body, Controller, Get, Post, Req, UseGuards, UnauthorizedException } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsIn, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 import { DatabaseService } from '../common/database.service';
-import { SupabaseJwtGuard } from '../common/supabase-jwt.guard';
+import { AllowWithoutProfile, SupabaseJwtGuard } from '../common/supabase-jwt.guard';
 
 class SyncProfileDto {
   @IsString()
+  @IsNotEmpty()
   @MaxLength(120)
   fullName!: string;
 
@@ -25,6 +26,7 @@ export class AuthController {
 
   @Get('me')
   @UseGuards(SupabaseJwtGuard)
+  @AllowWithoutProfile()
   async getMe(@Req() req: any) {
     if (!req.user) {
       return { needsOnboarding: true, claims: req.authClaims };
@@ -43,6 +45,7 @@ export class AuthController {
 
   @Post('sync')
   @UseGuards(SupabaseJwtGuard)
+  @AllowWithoutProfile()
   async syncProfile(@Req() req: any, @Body() dto: SyncProfileDto) {
     if (req.user) {
       return { user: req.user };

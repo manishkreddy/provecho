@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Req,
@@ -13,7 +14,7 @@ import {
   Module,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { IsNumber, IsOptional, IsString, IsUUID, Min } from 'class-validator';
+import { IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 import { DatabaseService } from '../common/database.service';
 import { SupabaseJwtGuard } from '../common/supabase-jwt.guard';
 import { Roles, RolesGuard } from '../common/roles.guard';
@@ -24,19 +25,23 @@ class CreateClaimDto {
 
   @IsNumber()
   @Min(1)
+  @Max(100000)
   requestedQuantity!: number;
 
   @IsString()
+  @MaxLength(100)
   idempotencyKey!: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(1000)
   notes?: string;
 }
 
 class DecisionDto {
   @IsOptional()
   @IsString()
+  @MaxLength(1000)
   reason?: string;
 }
 
@@ -71,7 +76,12 @@ export class ClaimsService {
       );
       return rows[0];
     } catch (err: any) {
-      throw new BadRequestException(err?.message || 'Unable to claim food');
+      // P0001 = a message our own claim function raised on purpose (e.g. "exceeds available
+      // quantity"). Anything else is an internal database error, which we don't echo back.
+      if (err?.code === 'P0001' && typeof err.message === 'string') {
+        throw new BadRequestException(err.message);
+      }
+      throw new BadRequestException('Unable to claim food right now. Please try again.');
     }
   }
 
@@ -236,19 +246,19 @@ export class ClaimsController {
 
   @Patch(':id/accept')
   @Roles('donor')
-  accept(@Req() req: any, @Param('id') id: string) {
+  accept(@Req() req: any, @Param('id', ParseUUIDPipe) id: string) {
     return this.claimsService.acceptClaim(req.user.id, id);
   }
 
   @Patch(':id/reject')
   @Roles('donor')
-  reject(@Req() req: any, @Param('id') id: string, @Body() dto: DecisionDto) {
+  reject(@Req() req: any, @Param('id', ParseUUIDPipe) id: string, @Body() dto: DecisionDto) {
     return this.claimsService.rejectOrCancelClaim(req.user.id, id, 'rejected', dto.reason);
   }
 
   @Patch(':id/cancel')
   @Roles('receiver')
-  cancel(@Req() req: any, @Param('id') id: string, @Body() dto: DecisionDto) {
+  cancel(@Req() req: any, @Param('id', ParseUUIDPipe) id: string, @Body() dto: DecisionDto) {
     return this.claimsService.rejectOrCancelClaim(req.user.id, id, 'cancelled', dto.reason);
   }
 }

@@ -1,6 +1,32 @@
 import { Body, Controller, Get, Post, Req, UseGuards, Module, BadRequestException } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { IsArray, IsBoolean, IsNumber, IsOptional, IsString, MaxLength, Min } from 'class-validator';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUrl,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
+
+const ORG_TYPES = [
+  'restaurant',
+  'hotel',
+  'caterer',
+  'event_organizer',
+  'cafeteria',
+  'ngo',
+  'orphanage',
+  'shelter',
+  'old_age_home',
+  'community_kitchen',
+  'other',
+];
 import { DatabaseService } from '../common/database.service';
 import { SupabaseJwtGuard } from '../common/supabase-jwt.guard';
 
@@ -9,36 +35,47 @@ class CreateOrganizationDto {
   @MaxLength(160)
   name!: string;
 
-  @IsString()
+  @IsIn(ORG_TYPES)
   type!: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(80)
   registrationNumber?: string;
 
   @IsString()
+  @MaxLength(80)
   city!: string;
 
   @IsString()
+  @MaxLength(120)
   approximateArea!: string;
 
   @IsString()
+  @MaxLength(500)
   exactAddress!: string;
 
   @IsNumber()
+  @Min(-90)
+  @Max(90)
   latitude!: number;
 
   @IsNumber()
+  @Min(-180)
+  @Max(180)
   longitude!: number;
 
   @IsOptional()
   @IsArray()
-  @IsString({ each: true })
+  @ArrayMaxSize(10)
+  @IsUrl({ protocols: ['https'], require_protocol: true }, { each: true })
+  @MaxLength(1000, { each: true })
   verificationDocUrls?: string[];
 
   @IsOptional()
   @IsNumber()
   @Min(1)
+  @Max(100000)
   dailyCapacityPortions?: number;
 
   @IsOptional()
