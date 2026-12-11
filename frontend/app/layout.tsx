@@ -1,20 +1,21 @@
 import type { Metadata, Viewport } from 'next';
-import { Fraunces, Plus_Jakarta_Sans } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 import { AppProvider } from '@/components/AppContext';
 import { ScrollReveal } from '@/components/ScrollReveal';
 
-const fraunces = Fraunces({
-  subsets: ['latin'],
+// Fonts are self-hosted (SIL OFL, see app/fonts) so builds never depend on Google Fonts.
+const fraunces = localFont({
+  src: './fonts/Fraunces-Variable.woff2',
   variable: '--font-fraunces',
-  axes: ['opsz', 'SOFT'],
+  weight: '100 900',
   display: 'swap',
 });
 
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+const jakarta = localFont({
+  src: './fonts/PlusJakartaSans-Variable.woff2',
   variable: '--font-jakarta',
+  weight: '200 800',
   display: 'swap',
 });
 
