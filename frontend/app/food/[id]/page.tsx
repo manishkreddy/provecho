@@ -88,7 +88,7 @@ export default function FoodDetailsPage() {
       <Navbar />
       <main id="main-content" className="flex-1 max-w-4xl w-full mx-auto px-4 py-8 space-y-6">
         <Link
-          href="/dashboard/receiver"
+          href="/find-food"
           className="inline-flex items-center gap-2 text-sm font-semibold text-provecho-primary hover:underline touch-target"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />
@@ -121,7 +121,7 @@ export default function FoodDetailsPage() {
                 )}
               </div>
 
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-provecho-text">{listing.title}</h1>
+              <h1 className="text-2xl sm:text-3xl font-semibold text-provecho-text">{listing.title}</h1>
               <p className="text-sm text-provecho-muted leading-relaxed">{listing.description}</p>
 
               <dl className="grid grid-cols-1 gap-3 pt-2 text-sm">

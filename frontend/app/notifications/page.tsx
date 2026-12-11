@@ -33,7 +33,7 @@ export default function NotificationsPage() {
       <Navbar />
       <main id="main-content" className="flex-1 max-w-3xl w-full mx-auto px-4 py-8 space-y-6">
         <div className="flex items-center justify-between gap-4">
-          <h1 className="text-3xl font-extrabold flex items-center gap-2.5">
+          <h1 className="text-3xl font-semibold flex items-center gap-2.5">
             <Bell className="w-7 h-7 text-provecho-primary" aria-hidden="true" />
             <span>Notification Centre</span>
           </h1>

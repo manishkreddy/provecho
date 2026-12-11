@@ -2,7 +2,9 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Mail, KeyRound, UserCheck, AlertCircle, ArrowRight } from 'lucide-react';
+import { Mail, UserCheck, AlertCircle, ArrowRight, ShieldCheck } from 'lucide-react';
+import { OtpInput } from '@/components/OtpInput';
+import { BrandMark } from '@/components/BrandMark';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { supabase, isSupabaseConfigured } from '@/services/supabase';
@@ -41,6 +43,7 @@ export default function LoginPage() {
       });
       if (authErr) throw authErr;
       setStep('otp');
+      setOtp('');
       setCountdown(60);
       setInfo('We sent a 6-digit verification code to your email address.');
     } catch (err: any) {
@@ -54,11 +57,16 @@ export default function LoginPage() {
     e.preventDefault();
     setError(null);
     if (!supabase) return;
+    const code = otp.replace(/\s/g, '');
+    if (code.length !== 6) {
+      setError('Please enter all 6 digits of the code from your email.');
+      return;
+    }
     setLoading(true);
     try {
       const { error: verifyErr } = await supabase.auth.verifyOtp({
         email: email.trim(),
-        token: otp.trim(),
+        token: code,
         type: 'email',
       });
       if (verifyErr) throw verifyErr;
@@ -96,10 +104,11 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
-      <main id="main-content" className="flex-1 flex items-center justify-center px-4 py-12">
-        <div className="w-full max-w-md bg-white rounded-3xl border border-emerald-100 shadow-sm p-6 sm:p-8 space-y-6">
-          <div className="text-center space-y-2">
-            <h1 className="text-2xl font-extrabold text-provecho-text">
+      <main id="main-content" className="flex-1 flex items-center justify-center px-4 py-14">
+        <div className="w-full max-w-md card shadow-[0_30px_60px_rgba(28,36,31,0.08)] p-6 sm:p-9 space-y-6">
+          <div className="text-center space-y-3">
+            <span className="inline-flex"><BrandMark size={44} /></span>
+            <h1 className="text-[2rem] text-provecho-text">
               {step === 'email' && 'Sign in to Provecho'}
               {step === 'otp' && 'Enter Email Verification Code'}
               {step === 'onboarding' && 'Complete Your Profile'}
@@ -151,14 +160,14 @@ export default function LoginPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="touch-target w-full pl-11 pr-4 py-3 rounded-xl border border-emerald-200 focus:border-provecho-primary"
+                    className="field !pl-11"
                   />
                 </div>
               </div>
               <button
                 type="submit"
                 disabled={loading}
-                className="touch-target w-full py-3.5 rounded-xl bg-provecho-primary text-white font-bold flex items-center justify-center gap-2 hover:bg-provecho-primaryDark transition disabled:opacity-60"
+                className="btn-primary w-full"
               >
                 <span>{loading ? 'Sending Code...' : 'Send Verification Code'}</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -168,38 +177,30 @@ export default function LoginPage() {
 
           {step === 'otp' && (
             <form onSubmit={handleVerifyOtp} className="space-y-4">
-              <div>
-                <label htmlFor="otp" className="block text-sm font-semibold mb-1.5">
-                  6-Digit Code
-                </label>
-                <div className="relative">
-                  <KeyRound className="w-5 h-5 text-provecho-muted absolute left-3.5 top-3.5" aria-hidden="true" />
-                  <input
-                    id="otp"
-                    type="text"
-                    inputMode="numeric"
-                    required
-                    value={otp}
-                    onChange={(e) => setOtp(e.target.value)}
-                    placeholder="123456"
-                    className="touch-target w-full pl-11 pr-4 py-3 rounded-xl border border-emerald-200 tracking-widest font-semibold"
-                  />
-                </div>
+              <div className="space-y-3">
+                <p id="otp-label" className="text-sm font-semibold">
+                  6-digit code
+                </p>
+                <OtpInput autoFocus value={otp} onChange={setOtp} labelledBy="otp-label" disabled={loading} invalid={Boolean(error)} />
+                <p className="flex items-center gap-1.5 text-xs text-provecho-muted">
+                  <ShieldCheck className="w-4 h-4 text-provecho-primary" aria-hidden="true" />
+                  We never show your code on screen. It only arrives in your inbox.
+                </p>
               </div>
 
               <button
                 type="submit"
                 disabled={loading}
-                className="touch-target w-full py-3.5 rounded-xl bg-provecho-primary text-white font-bold hover:bg-provecho-primaryDark transition disabled:opacity-60"
+                className="btn-primary w-full"
               >
                 {loading ? 'Verifying...' : 'Verify & Continue'}
               </button>
 
-              <div className="flex items-center justify-between text-xs text-provecho-muted pt-2">
+              <div className="flex items-center justify-between text-sm text-provecho-muted">
                 <button
                   type="button"
                   onClick={() => setStep('email')}
-                  className="underline hover:text-provecho-text"
+                  className="min-h-[3rem] px-1 underline hover:text-provecho-text"
                 >
                   Change email
                 </button>
@@ -207,7 +208,7 @@ export default function LoginPage() {
                   type="button"
                   disabled={countdown > 0}
                   onClick={handleSendOtp}
-                  className="font-semibold text-provecho-primary disabled:text-provecho-muted"
+                  className="min-h-[3rem] px-1 font-semibold text-provecho-primary disabled:text-provecho-muted"
                 >
                   {countdown > 0 ? `Resend code in ${countdown}s` : 'Resend code'}
                 </button>
@@ -228,7 +229,7 @@ export default function LoginPage() {
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="e.g. Green Leaf Kitchen"
-                  className="touch-target w-full px-4 py-3 rounded-xl border border-emerald-200"
+                  className="field"
                 />
               </div>
 
@@ -266,7 +267,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="touch-target w-full py-3.5 rounded-xl bg-provecho-primary text-white font-bold flex items-center justify-center gap-2 hover:bg-provecho-primaryDark transition"
+                className="btn-primary w-full"
               >
                 <UserCheck className="w-5 h-5" aria-hidden="true" />
                 <span>{loading ? 'Saving...' : 'Save & Open Dashboard'}</span>

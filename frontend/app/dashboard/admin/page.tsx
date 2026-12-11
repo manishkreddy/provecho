@@ -48,7 +48,7 @@ export default function AdminDashboardPage() {
       <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-extrabold text-provecho-text">Administration Console</h1>
+            <h1 className="text-3xl font-semibold text-provecho-text">Administration Console</h1>
             <p className="text-sm text-provecho-muted mt-1">
               Verify Food Receiver organizations, monitor city-wise activity, and review safety reports.
             </p>
