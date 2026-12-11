@@ -1,10 +1,20 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../common/database.service';
+import { MatchingService } from '../matching/matching.module';
+import { PushService } from '../notifications/push.service';
 import { CreateListingDto } from './listings.dto';
 
 @Injectable()
 export class ListingsService {
-  constructor(private readonly db: DatabaseService) {}
+  /** How many top-ranked receivers get a "new food nearby" alert per listing. */
+  static readonly MAX_MATCH_ALERTS = 20;
+  private readonly logger = new Logger(ListingsService.name);
+
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly matching: MatchingService,
+    private readonly push: PushService,
+  ) {}
 
   async getCategories() {
     const { rows } = await this.db.query(
@@ -129,7 +139,7 @@ export class ListingsService {
       throw new BadRequestException('Please confirm food safety guidelines before publishing');
     }
 
-    return this.db.withTransaction(async (client) => {
+    const listing = await this.db.withTransaction(async (client) => {
       const orgRes = await client.query(
         `SELECT id FROM organizations WHERE owner_user_id = $1 LIMIT 1`,
         [donorUserId],
@@ -194,6 +204,29 @@ export class ListingsService {
 
       return listing;
     });
+
+    if (listing.status === 'active') {
+      void this.alertMatchingReceivers(listing.id, listing.title, listing.approximate_area);
+    }
+    return listing;
+  }
+
+  /** Notifies the best-matching receivers that new food is available nearby. */
+  async alertMatchingReceivers(listingId: string, title: string, area: string) {
+    try {
+      const matches = await this.matching.findEligibleReceivers(listingId);
+      const receiverIds = matches.slice(0, ListingsService.MAX_MATCH_ALERTS).map((m) => m.receiverUserId);
+      await this.push.notifyUsers(receiverIds, {
+        type: 'new_nearby_food',
+        title: 'New food available nearby',
+        body: `"${title}" was just listed in ${area}.`,
+        actionUrl: `/food/${listingId}`,
+        category: 'nearby_food_alerts',
+        metadata: { listingId },
+      });
+    } catch (err: any) {
+      this.logger.warn(`Match alerts for listing ${listingId} failed: ${err?.message ?? err}`);
+    }
   }
 
   async getDonorListings(donorUserId: string) {

@@ -4,6 +4,7 @@ import { IsBoolean, IsIn, IsOptional, IsString } from 'class-validator';
 import { DatabaseService } from '../common/database.service';
 import { SupabaseJwtGuard } from '../common/supabase-jwt.guard';
 import { Roles, RolesGuard } from '../common/roles.guard';
+import { PushService } from '../notifications/push.service';
 
 class UpdatePickupStatusDto {
   @IsIn(['confirmed', 'volunteer_assigned', 'en_route', 'picked_up', 'delivered', 'no_show'])
@@ -24,7 +25,10 @@ class ToggleAvailabilityDto {
 @UseGuards(SupabaseJwtGuard, RolesGuard)
 @Controller('pickups')
 export class PickupsController {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly push: PushService,
+  ) {}
 
   @Get('volunteer/tasks')
   @Roles('volunteer')
@@ -69,7 +73,41 @@ export class PickupsController {
     if (rows.length === 0) {
       throw new BadRequestException('Task is already assigned or unavailable');
     }
+    void this.notifyVolunteerAssigned(rows[0].claim_id);
     return rows[0];
+  }
+
+  private async notifyVolunteerAssigned(claimId: string) {
+    try {
+      const { rows } = await this.db.query<{ receiver_user_id: string; donor_user_id: string; title: string }>(
+        `SELECT c.receiver_user_id, fl.donor_user_id, fl.title
+         FROM claims c JOIN food_listings fl ON fl.id = c.listing_id
+         WHERE c.id = $1`,
+        [claimId],
+      );
+      if (rows.length === 0) return;
+      const { receiver_user_id, donor_user_id, title } = rows[0];
+      const base = {
+        type: 'volunteer_assigned',
+        title: 'Volunteer assigned for pickup',
+        category: 'pickup_reminders' as const,
+        metadata: { claimId },
+      };
+      await Promise.all([
+        this.push.notifyUsers([receiver_user_id], {
+          ...base,
+          body: `A volunteer will deliver "${title}" to you.`,
+          actionUrl: '/dashboard/receiver',
+        }),
+        this.push.notifyUsers([donor_user_id], {
+          ...base,
+          body: `A volunteer is coming to collect "${title}".`,
+          actionUrl: '/dashboard/donor',
+        }),
+      ]);
+    } catch {
+      // Notification failures must never affect the pickup assignment.
+    }
   }
 
   @Patch(':id/status')

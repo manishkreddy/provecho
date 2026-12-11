@@ -17,6 +17,7 @@ import { IsNumber, IsOptional, IsString, IsUUID, Min } from 'class-validator';
 import { DatabaseService } from '../common/database.service';
 import { SupabaseJwtGuard } from '../common/supabase-jwt.guard';
 import { Roles, RolesGuard } from '../common/roles.guard';
+import { PushService } from '../notifications/push.service';
 
 class CreateClaimDto {
   @IsUUID()
@@ -42,7 +43,10 @@ class DecisionDto {
 
 @Injectable()
 export class ClaimsService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly push: PushService,
+  ) {}
 
   async createClaim(receiverUserId: string, dto: CreateClaimDto) {
     const { rows: orgRows } = await this.db.query<{ id: string; verification_status: string }>(
@@ -120,7 +124,7 @@ export class ClaimsService {
   }
 
   async acceptClaim(donorUserId: string, claimId: string) {
-    return this.db.withTransaction(async (client) => {
+    const { receiverUserId, ...result } = await this.db.withTransaction(async (client) => {
       const { rows } = await client.query<{
         id: string;
         listing_id: string;
@@ -159,8 +163,22 @@ export class ClaimsService {
         [claim.receiver_user_id],
       );
 
-      return { claimId, status: 'accepted' };
+      return { claimId, status: 'accepted' as const, receiverUserId: claim.receiver_user_id };
     });
+
+    // In-app row is written inside the transaction above; push only after commit.
+    void this.push.sendPush(
+      [receiverUserId],
+      {
+        type: 'request_accepted',
+        title: 'Food request accepted',
+        body: 'Your food request was accepted. Exact pickup details are now available.',
+        actionUrl: '/dashboard/receiver',
+      },
+      'claim_updates',
+    );
+
+    return result;
   }
 
   async rejectOrCancelClaim(actorUserId: string, claimId: string, action: 'rejected' | 'cancelled', reason?: string) {

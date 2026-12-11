@@ -13,6 +13,7 @@ import { MatchingModule } from './matching/matching.module';
 import { ClaimsModule } from './claims/claims.module';
 import { PickupsModule } from './pickups/pickups.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { PushModule } from './notifications/push.service';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { AdminModule } from './admin/admin.module';
 
@@ -27,6 +28,7 @@ import { AdminModule } from './admin/admin.module';
     }),
     BullModule.registerQueue({ name: 'provecho-jobs' }),
     CommonModule,
+    PushModule,
     AuthModule,
     UsersModule,
     OrganizationsModule,

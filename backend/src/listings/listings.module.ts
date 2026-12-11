@@ -4,6 +4,7 @@ import { SupabaseJwtGuard } from '../common/supabase-jwt.guard';
 import { Roles, RolesGuard } from '../common/roles.guard';
 import { CreateListingDto } from './listings.dto';
 import { ListingsService } from './listings.service';
+import { MatchingModule } from '../matching/matching.module';
 
 @ApiTags('listings')
 @Controller('listings')
@@ -61,6 +62,7 @@ export class ListingsController {
 }
 
 @Module({
+  imports: [MatchingModule],
   controllers: [ListingsController],
   providers: [ListingsService],
   exports: [ListingsService],

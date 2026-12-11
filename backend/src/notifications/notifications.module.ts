@@ -6,6 +6,7 @@ import { IsBoolean, IsOptional, IsString } from 'class-validator';
 import { DatabaseService } from '../common/database.service';
 import { SupabaseJwtGuard } from '../common/supabase-jwt.guard';
 import { InventoryModule, InventoryService } from '../inventory/inventory.module';
+import { PushService } from './push.service';
 
 class UpdatePrefsDto {
   @IsOptional() @IsBoolean() inAppEnabled?: boolean;
@@ -21,6 +22,7 @@ export class ProvechoJobsProcessor extends WorkerHost {
   constructor(
     private readonly db: DatabaseService,
     private readonly inventoryService: InventoryService,
+    private readonly push: PushService,
   ) {
     super();
   }
@@ -34,7 +36,7 @@ export class ProvechoJobsProcessor extends WorkerHost {
          WHERE status IN ('active', 'partially_claimed') AND safe_until <= NOW()`,
       );
     } else if (job.name === 'expiring-soon-alerts') {
-      await this.db.query(
+      const { rows } = await this.db.query<{ user_id: string; title: string; body: string; action_url: string }>(
         `INSERT INTO notifications (user_id, type, title, body, action_url)
          SELECT fl.donor_user_id, 'expiring_soon', 'Listing expiring soon',
                 'Your listing "' || fl.title || '" reaches its safe-to-eat deadline within 1 hour.',
@@ -46,7 +48,18 @@ export class ProvechoJobsProcessor extends WorkerHost {
              SELECT 1 FROM notifications n
              WHERE n.user_id = fl.donor_user_id AND n.type = 'expiring_soon'
                AND n.created_at > NOW() - INTERVAL '2 hours'
-           )`,
+           )
+         RETURNING user_id, title, body, action_url`,
+      );
+      // Expiry warnings go to donors and have no dedicated toggle, so only push_enabled gates them.
+      await Promise.all(
+        rows.map((r) =>
+          this.push.sendPush(
+            [r.user_id],
+            { type: 'expiring_soon', title: r.title, body: r.body, actionUrl: r.action_url },
+            null,
+          ),
+        ),
       );
     }
   }
