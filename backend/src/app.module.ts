@@ -15,11 +15,12 @@ import { PickupsModule } from './pickups/pickups.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { AdminModule } from './admin/admin.module';
+import { REDIS_URL } from './common/redis-config';
 
-const redisImports = process.env.REDIS_URL
+const redisImports = REDIS_URL
   ? [
       BullModule.forRoot({
-        connection: { url: process.env.REDIS_URL },
+        connection: { url: REDIS_URL },
       }),
       BullModule.registerQueue({ name: 'provecho-jobs' }),
     ]
