@@ -103,7 +103,10 @@ uvicorn api.main:app --reload --port 8000
 
 ## Deployment Guide
 
-- **Frontend**: Deploy `frontend/` to **Vercel** (set `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`).
-- **Backend & BullMQ Worker**: Deploy `backend/` to **Render** as a Web Service (with `DATABASE_URL`, `REDIS_URL`, `SUPABASE_JWT_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`).
+Step-by-step instructions for putting the site online (Supabase, Render, Vercel, optional Upstash Redis) are in **[docs/deployment.md](docs/deployment.md)**. In short:
+
+
+- **Frontend**: Deploy `frontend/` to **Vercel** (Root Directory `frontend`; set `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`).
+- **Backend & BullMQ Worker**: Deploy `backend/` to **Render** as a Web Service using `render.yaml` (with `DATABASE_URL`, `SUPABASE_URL`, `FRONTEND_URL`, optional `REDIS_URL` and `SUPABASE_JWT_SECRET`).
 - **Database, Auth & Storage**: **Supabase** managed PostgreSQL (with `postgis` extension enabled), Supabase Auth (Email OTP enabled), and Supabase Storage buckets (`food-images`, `verification-docs`).
 - **Future Scaling**: Migrate cleanly to AWS ECS Fargate, Amazon RDS PostgreSQL, Amazon S3, Amazon ElastiCache, and CloudFront without rewriting business logic.

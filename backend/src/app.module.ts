@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Controller, Get, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { BullModule } from '@nestjs/bullmq';
@@ -25,7 +25,17 @@ const redisImports = process.env.REDIS_URL
     ]
   : [];
 
+/** Liveness probe used by Render's health check (GET /api/v1/health). */
+@Controller('health')
+export class HealthController {
+  @Get()
+  check() {
+    return { status: 'ok', time: new Date().toISOString() };
+  }
+}
+
 @Module({
+  controllers: [HealthController],
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     ThrottlerModule.forRoot([{ ttl: 60000, limit: 60 }]),

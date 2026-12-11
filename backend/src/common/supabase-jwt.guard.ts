@@ -6,6 +6,7 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import * as jwt from 'jsonwebtoken';
+import { createPublicKey, KeyObject } from 'crypto';
 import { DatabaseService } from './database.service';
 
 export interface AuthenticatedUser {
@@ -29,15 +30,12 @@ export class SupabaseJwtGuard implements CanActivate {
     }
 
     const token = authHeader.slice(7);
-    const jwtSecret = process.env.SUPABASE_JWT_SECRET;
-    if (!jwtSecret) {
-      throw new UnauthorizedException('Server authentication is not configured');
-    }
 
     let decoded: jwt.JwtPayload;
     try {
-      decoded = jwt.verify(token, jwtSecret) as jwt.JwtPayload;
-    } catch {
+      decoded = await verifySupabaseToken(token);
+    } catch (err) {
+      if (err instanceof UnauthorizedException) throw err;
       throw new UnauthorizedException('Invalid or expired session token');
     }
 
@@ -82,4 +80,66 @@ export class SupabaseJwtGuard implements CanActivate {
 
     return true;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Token verification
+//
+// Newer Supabase projects sign access tokens with asymmetric keys (ES256/RS256)
+// published at <SUPABASE_URL>/auth/v1/.well-known/jwks.json. Older projects use
+// the shared HS256 "JWT secret". We accept either, depending on the token's alg.
+// ---------------------------------------------------------------------------
+
+const JWKS_CACHE_MS = 10 * 60 * 1000;
+let jwksCache: { fetchedAt: number; keys: Map<string, KeyObject> } | null = null;
+
+async function loadJwks(force = false): Promise<Map<string, KeyObject>> {
+  if (!force && jwksCache && Date.now() - jwksCache.fetchedAt < JWKS_CACHE_MS) {
+    return jwksCache.keys;
+  }
+  const baseUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '');
+  if (!baseUrl) {
+    throw new UnauthorizedException('Server authentication is not configured (SUPABASE_URL missing)');
+  }
+  const res = await fetch(`${baseUrl}/auth/v1/.well-known/jwks.json`);
+  if (!res.ok) {
+    throw new UnauthorizedException('Unable to load signing keys');
+  }
+  const body = (await res.json()) as { keys?: Array<Record<string, any>> };
+  const keys = new Map<string, KeyObject>();
+  for (const jwk of body.keys || []) {
+    if (!jwk.kid) continue;
+    keys.set(jwk.kid, createPublicKey({ key: jwk as any, format: 'jwk' }));
+  }
+  jwksCache = { fetchedAt: Date.now(), keys };
+  return keys;
+}
+
+export async function verifySupabaseToken(token: string): Promise<jwt.JwtPayload> {
+  const header = jwt.decode(token, { complete: true })?.header;
+  if (!header) {
+    throw new UnauthorizedException('Invalid or expired session token');
+  }
+
+  if (header.alg === 'HS256') {
+    const jwtSecret = process.env.SUPABASE_JWT_SECRET;
+    if (!jwtSecret) {
+      throw new UnauthorizedException('Server authentication is not configured');
+    }
+    return jwt.verify(token, jwtSecret, { algorithms: ['HS256'] }) as jwt.JwtPayload;
+  }
+
+  if (!header.kid || !['ES256', 'RS256'].includes(header.alg)) {
+    throw new UnauthorizedException('Unsupported token signature');
+  }
+  let keys = await loadJwks();
+  if (!keys.has(header.kid)) {
+    // Keys may have been rotated since we cached them.
+    keys = await loadJwks(true);
+  }
+  const key = keys.get(header.kid);
+  if (!key) {
+    throw new UnauthorizedException('Unknown signing key');
+  }
+  return jwt.verify(token, key, { algorithms: [header.alg as jwt.Algorithm] }) as jwt.JwtPayload;
 }

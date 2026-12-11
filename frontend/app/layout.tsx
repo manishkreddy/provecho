@@ -1,12 +1,41 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { AppProvider } from '@/components/AppContext';
 
+// Public URL of the site, e.g. https://provecho.vercel.app or a custom domain.
+// On Vercel, VERCEL_PROJECT_PRODUCTION_URL is set automatically as a fallback.
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : 'http://localhost:3000');
+
+const title = 'Provecho — Bringing Surplus Food to Every Table';
+const description =
+  'Connect surplus food with verified shelters, NGOs, and communities who need it. Quick, safe, and accessible food redistribution.';
+
 export const metadata: Metadata = {
-  title: 'Provecho — Bringing Surplus Food to Every Table',
-  description:
-    'Connect surplus food with verified shelters, NGOs, and communities who need it. Quick, safe, and accessible food redistribution.',
+  metadataBase: new URL(siteUrl),
+  title: { default: title, template: '%s · Provecho' },
+  description,
+  applicationName: 'Provecho',
   manifest: '/manifest.json',
+  openGraph: {
+    type: 'website',
+    siteName: 'Provecho',
+    title,
+    description,
+    url: '/',
+    locale: 'en_IN',
+    images: [{ url: '/icon-512.png', width: 512, height: 512, alt: 'Provecho' }],
+  },
+  twitter: { card: 'summary', title, description, images: ['/icon-512.png'] },
+};
+
+export const viewport: Viewport = {
+  themeColor: '#176B45',
+  width: 'device-width',
+  initialScale: 1,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

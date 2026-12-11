@@ -1,0 +1,88 @@
+# Deploying Provecho
+
+Provecho runs as three pieces, each on a free tier:
+
+| Piece | Host | What it serves |
+|---|---|---|
+| Website (`frontend/`) | **Vercel** | The public site, sign-in, donate form, dashboards |
+| API (`backend/`) | **Render** | REST API at `/api/v1`, Swagger at `/api/docs` |
+| Database + Auth | **Supabase** | Postgres + PostGIS, email OTP sign-in |
+| Background jobs (optional) | **Upstash Redis** | Food expiry and claim timeouts via BullMQ |
+
+The website works on its own (it falls back to demo data when the API is unreachable), so you can put it online first and add the API after.
+
+Do the steps in this order, because each one needs a URL from the one before.
+
+---
+
+## 1. Supabase (database and sign-in)
+
+The schema (`database/migrations/001`, `002`) and demo seed data are already in the `provecho` Supabase project. Apply any newer migration in `database/migrations/` with the SQL editor before deploying the code that needs it.
+
+Collect these from the Supabase dashboard:
+
+- **Project URL**: Project Settings → Data API, e.g. `https://<ref>.supabase.co`.
+- **Anon / publishable key**: Project Settings → API Keys.
+- **Session pooler connection string**: click **Connect** at the top of the dashboard → *Session pooler*. It looks like
+  `postgresql://postgres.<ref>:<password>@aws-0-ap-south-1.pooler.supabase.com:5432/postgres`.
+  Use this one, not the *Direct connection* (`db.<ref>.supabase.co`), because that host is IPv6-only and Render cannot reach it.
+- **JWT secret** (only if the project still uses the legacy HS256 secret): Project Settings → JWT Keys. Newer projects sign tokens with asymmetric keys, and the API verifies those automatically from `SUPABASE_URL`, so this is optional.
+
+Sign-in setup (Authentication):
+
+- **Sign In / Providers → Email**: enabled.
+- **Emails → Magic Link template**: make sure it includes `{{ .Token }}` so people receive the 6-digit code the login page asks for.
+- **URL Configuration**: set *Site URL* to the Vercel URL from step 3, and add it to *Redirect URLs*.
+- The built-in email sender is heavily rate-limited (a few emails per hour). Before real users sign up, add a custom SMTP provider under Authentication → Emails → SMTP settings (Resend, Brevo, etc. have free tiers).
+
+## 2. Redis (optional)
+
+Skip this to start. Without `REDIS_URL` the API runs fine but food expiry and claim timeouts are not processed automatically.
+
+To add it: create a free database at [upstash.com](https://upstash.com) (region `ap-south-1` Mumbai) and copy the `rediss://...` URL.
+
+## 3. Website on Vercel
+
+1. [vercel.com/new](https://vercel.com/new) → import `manishkreddy/provecho`.
+2. **Root Directory**: `frontend`. Framework is detected as Next.js.
+3. Environment variables:
+
+   | Name | Value |
+   |---|---|
+   | `NEXT_PUBLIC_SUPABASE_URL` | Supabase Project URL |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon / publishable key |
+   | `NEXT_PUBLIC_API_URL` | `https://<render-service>.onrender.com/api/v1` (fill in after step 4, then redeploy) |
+   | `NEXT_PUBLIC_SITE_URL` | The production URL, e.g. `https://provecho.vercel.app` or your own domain |
+
+4. Deploy. Every push to `main` redeploys production, and each pull request gets a preview URL.
+
+`NEXT_PUBLIC_*` values are baked in at build time, so redeploy after changing them.
+
+## 4. API on Render
+
+1. [dashboard.render.com](https://dashboard.render.com) → **New → Blueprint** → pick this repo. Render reads `render.yaml`.
+2. Fill in the values it asks for:
+
+   | Name | Value |
+   |---|---|
+   | `DATABASE_URL` | Supabase Session pooler string |
+   | `SUPABASE_URL` | Supabase Project URL |
+   | `SUPABASE_JWT_SECRET` | Legacy JWT secret, or leave empty |
+   | `FRONTEND_URL` | The Vercel production URL (several allowed, comma-separated, no trailing slash) |
+   | `REDIS_URL` | Upstash URL, or leave empty |
+
+3. Deploy, then open `https://<service>.onrender.com/api/v1/health`. It should return `{"status":"ok"}`.
+4. Put `https://<service>.onrender.com/api/v1` into Vercel's `NEXT_PUBLIC_API_URL` and redeploy the website.
+
+The free Render plan sleeps after 15 minutes without traffic, so the first request after a quiet period takes 30–60 seconds. Upgrade to the Starter plan when real users depend on it.
+
+## 5. Check it works
+
+- Open the site: the landing page loads and the language switcher works.
+- Sign in with your email: a 6-digit code arrives and logs you in.
+- Visit `/database`: it should say the API is connected and list table row counts.
+- Create a donation from `/donate` and see it appear on the receiver dashboard.
+
+## Custom domain (optional)
+
+Vercel → Project → Settings → Domains → add your domain and follow the DNS instructions. Then update `NEXT_PUBLIC_SITE_URL` in Vercel, `FRONTEND_URL` in Render, and the Site URL in Supabase to the new domain.
