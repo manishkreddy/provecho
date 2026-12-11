@@ -8,6 +8,7 @@ export class DatabaseService implements OnModuleDestroy {
   constructor() {
     this.pool = new Pool({
       connectionString: process.env.DATABASE_URL,
+      ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : undefined,
       max: 20,
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 5000,
