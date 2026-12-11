@@ -393,7 +393,9 @@ export default function DonateFoodPage() {
       setSubmitError(
         err.message === 'Failed to fetch'
           ? 'We could not reach Provecho. Check your connection and try again. Your draft is still here.'
-          : `${err.message || 'Could not publish.'} You need to be signed in as a donor to publish.`,
+          : /paused on your account/.test(err.message || '')
+            ? err.message
+            : `${err.message || 'Could not publish.'} You need to be signed in as a donor to publish.`,
       );
     } finally {
       setSubmitting(false);

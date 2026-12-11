@@ -374,6 +374,19 @@ BEGIN
         RAISE EXCEPTION 'Food listing not found';
     END IF;
 
+    -- 3b. Re-check idempotency now that we hold the listing lock. A concurrent
+    -- retry with the same key may have committed while we waited; return its
+    -- claim instead of failing on the unique idempotency_key constraint.
+    SELECT c.id, r.id INTO v_existing_claim_id, v_existing_res_id
+    FROM claims c
+    LEFT JOIN inventory_reservations r ON r.claim_id = c.id
+    WHERE c.idempotency_key = p_idempotency_key;
+
+    IF v_existing_claim_id IS NOT NULL THEN
+        RETURN QUERY SELECT v_existing_claim_id, v_existing_res_id, v_available;
+        RETURN;
+    END IF;
+
     IF v_status NOT IN ('active', 'partially_claimed') THEN
         RAISE EXCEPTION 'Food listing is no longer available (status: %)', v_status;
     END IF;

@@ -73,6 +73,7 @@ Run database migrations in `database/migrations/` against your PostgreSQL + Post
 ```bash
 psql "$DATABASE_URL" -f database/migrations/001_initial_schema.sql
 psql "$DATABASE_URL" -f database/migrations/002_rls_and_functions.sql
+psql "$DATABASE_URL" -f database/migrations/003_idempotent_claim_retries.sql
 psql "$DATABASE_URL" -f database/seed/001_demo_data.sql
 ```
 
@@ -98,6 +99,16 @@ cd ml-service
 pip install -r requirements.txt
 uvicorn api.main:app --reload --port 8000
 ```
+
+### 6. Run the Tests
+```bash
+cd backend
+npm run typecheck
+# Claim-flow integration tests need a Postgres + PostGIS server; they create and
+# drop their own database on it. Without TEST_DATABASE_URL they are skipped.
+TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres npm test
+```
+CI (`.github/workflows/ci.yml`) runs the backend type check and tests against a PostGIS service, the frontend production build, and the repo invariant checks on every pull request.
 
 ---
 

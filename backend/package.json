@@ -8,7 +8,8 @@
     "start": "node dist/main",
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main",
-    "test": "jest"
+    "test": "jest",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p ../tests/backend/tsconfig.json"
   },
   "dependencies": {
     "@nestjs/bullmq": "^11.0.5",

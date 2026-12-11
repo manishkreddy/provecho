@@ -21,6 +21,7 @@ import { useApp } from '@/components/AppContext';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { apiRequest } from '@/services/api';
+import { ReportSafetyIssue } from '@/components/ReportSafetyIssue';
 
 export default function FoodDetailsPage() {
   const params = useParams<{ id: string }>();
@@ -30,6 +31,11 @@ export default function FoodDetailsPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const { t } = useApp();
+  // Dashboards link here with ?report=1 to open the safety report form straight away.
+  const [openReport, setOpenReport] = useState(false);
+  useEffect(() => {
+    setOpenReport(new URLSearchParams(window.location.search).get('report') === '1');
+  }, []);
 
   useEffect(() => {
     apiRequest(`/listings/${params.id}`)
@@ -182,6 +188,14 @@ export default function FoodDetailsPage() {
                   Allergens: <strong>{listing.allergens?.length ? listing.allergens.join(', ') : 'None declared'}</strong>
                 </p>
               </div>
+              {!listing.is_demo && (
+                <ReportSafetyIssue
+                  key={openReport ? 'open' : 'closed'}
+                  listingId={listing.id}
+                  listingTitle={listing.title}
+                  defaultOpen={openReport}
+                />
+              )}
             </div>
 
             <div className="space-y-3 pt-4 border-t border-emerald-100">
@@ -195,7 +209,14 @@ export default function FoodDetailsPage() {
               )}
               {errorMsg && <FormAlert tone="error">{errorMsg}</FormAlert>}
 
-              {!statusMsg && (
+              {listing.status === 'suspended' && (
+                <FormAlert tone="error" title="Paused for a food safety check">
+                  This food can&apos;t be requested or collected while a safety report is reviewed. Please don&apos;t eat
+                  or hand out any of it.
+                </FormAlert>
+              )}
+
+              {!statusMsg && listing.status !== 'suspended' && (
               <div className="flex flex-wrap items-center gap-3">
                 <label htmlFor="reqQty" className="text-sm font-semibold whitespace-nowrap">
                   Quantity ({listing.quantity_unit}):
