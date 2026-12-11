@@ -1,11 +1,11 @@
 import { Body, Controller, Get, Param, Patch, Req, UseGuards, Injectable, Module, OnModuleInit } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
+import { InjectQueue, Processor, WorkerHost, BullModule } from '@nestjs/bullmq';
 import { Queue, Job } from 'bullmq';
 import { IsBoolean, IsOptional, IsString } from 'class-validator';
 import { DatabaseService } from '../common/database.service';
 import { SupabaseJwtGuard } from '../common/supabase-jwt.guard';
-import { InventoryService } from '../inventory/inventory.module';
+import { InventoryModule, InventoryService } from '../inventory/inventory.module';
 
 class UpdatePrefsDto {
   @IsOptional() @IsBoolean() inAppEnabled?: boolean;
@@ -135,6 +135,7 @@ export class NotificationsController {
 }
 
 @Module({
+  imports: [InventoryModule, BullModule.registerQueue({ name: 'provecho-jobs' })],
   controllers: [NotificationsController],
   providers: [ProvechoJobsProcessor, NotificationsScheduler],
 })
