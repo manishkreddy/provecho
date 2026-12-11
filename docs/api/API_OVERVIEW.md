@@ -14,3 +14,14 @@ Base URL: `/api/v1` (Interactive Swagger UI at `/api/docs`)
 - `PATCH /pickups/:id/status` — Update direct or volunteer pickup progress
 - `GET /notifications` & `PATCH /notifications/read-all` — Internal notification centre
 - `GET /analytics/admin-overview` & `PATCH /admin/organizations/:id/verify` — Protected admin endpoints
+
+### Food safety incidents and volunteer vetting (migration 005)
+
+- `POST /incidents` — Report a food safety issue (any signed-in user; max 5 an hour). Urgent reports from someone who handled or received the food pause the whole batch at once; others wait for an admin.
+- `GET /incidents/mine` — Reports I sent and their status
+- `GET /incidents/about-my-donations` & `POST /incidents/:id/donor-response` — Donor view (no reporter identity) and the donor's explanation
+- `GET /admin/incidents` & `GET /admin/incidents/:id` — Incident list and detail with batch trail, evidence snapshot and history
+- `PATCH /admin/incidents/:id` — Status, notes, findings; escalation needs authority + reference, resolving needs an outcome
+- `POST /admin/incidents/:id/suspend-batch` — Pause the batch, cancel uncollected requests, alert receivers
+- `PATCH /admin/users/:id/posting` — Pause or restore a donor's ability to publish
+- `GET /pickups/volunteer/me`, `GET /admin/volunteers`, `PATCH /admin/volunteers/:userId/verify` — Volunteers must be approved before they see open tasks or take a pickup

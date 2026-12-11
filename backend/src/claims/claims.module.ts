@@ -141,8 +141,9 @@ export class ClaimsService {
         donor_user_id: string;
         receiver_user_id: string;
         status: string;
+        listing_status: string;
       }>(
-        `SELECT c.id, c.listing_id, fl.donor_user_id, c.receiver_user_id, c.status
+        `SELECT c.id, c.listing_id, fl.donor_user_id, c.receiver_user_id, c.status, fl.status AS listing_status
          FROM claims c
          JOIN food_listings fl ON fl.id = c.listing_id
          WHERE c.id = $1 FOR UPDATE OF c`,
@@ -153,6 +154,9 @@ export class ClaimsService {
       const claim = rows[0];
       if (claim.donor_user_id !== donorUserId) throw new ForbiddenException('Not your listing');
       if (claim.status !== 'pending') throw new BadRequestException('Claim is not pending');
+      if (claim.listing_status === 'suspended') {
+        throw new BadRequestException('This donation is paused for a food safety check');
+      }
 
       await client.query(
         `UPDATE claims SET status = 'accepted', accepted_at = NOW(), updated_at = NOW() WHERE id = $1`,
@@ -233,7 +237,12 @@ export class ClaimsService {
         `UPDATE food_listings
          SET available_quantity = available_quantity + $2,
              reserved_quantity = GREATEST(0, reserved_quantity - $2),
-             status = CASE WHEN safe_until <= NOW() THEN 'expired'::listing_status ELSE 'active'::listing_status END,
+             -- Leave paused, removed or finished listings as they are.
+             status = CASE
+               WHEN status NOT IN ('active', 'partially_claimed', 'claimed') THEN status
+               WHEN safe_until <= NOW() THEN 'expired'::listing_status
+               ELSE 'active'::listing_status
+             END,
              updated_at = NOW()
          WHERE id = $1`,
         [claim.listing_id, claim.requested_quantity],

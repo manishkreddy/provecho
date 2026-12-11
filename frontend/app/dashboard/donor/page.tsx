@@ -8,6 +8,7 @@ import { Footer } from '@/components/Footer';
 import { apiRequest } from '@/services/api';
 import { PickupTracker, trackerStageFor } from '@/components/PickupTracker';
 import { DEMO_NGOS } from '@/lib/demoNgos';
+import { DonorSafetyReviews } from '@/components/DonorSafetyReviews';
 
 const MIN = 60_000;
 
@@ -103,6 +104,8 @@ export default function DonorDashboardPage() {
             {notice}
           </div>
         )}
+
+        {!demo && <DonorSafetyReviews />}
 
         {/* Impact Summary */}
         <section aria-label="Donor impact summary" className="grid grid-cols-1 sm:grid-cols-3 gap-4">

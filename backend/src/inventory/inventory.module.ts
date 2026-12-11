@@ -39,6 +39,7 @@ export class InventoryService {
            SET available_quantity = available_quantity + $2,
                reserved_quantity = GREATEST(0, reserved_quantity - $2),
                status = CASE
+                 WHEN status NOT IN ('active', 'partially_claimed', 'claimed') THEN status
                  WHEN safe_until <= NOW() THEN 'expired'::listing_status
                  WHEN (available_quantity + $2) = total_quantity THEN 'active'::listing_status
                  ELSE 'partially_claimed'::listing_status
