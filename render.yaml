@@ -51,6 +51,12 @@ services:
       # estimates use straight-line distance x the road distance factor.
       - key: ORS_API_KEY
         sync: false
+      # Virus scanning for verification documents. Free Cloudmersive key from
+      # https://account.cloudmersive.com (600 scans a month; sign-up asks for a
+      # card). Without it (or CLAMAV_HOST for your own ClamAV), only the built-in
+      # check runs: file type, scripts and attachments, no virus signatures.
+      - key: CLOUDMERSIVE_API_KEY
+        sync: false
       # Optional: phone and browser push. Firebase service account key as one line of JSON.
       - key: FIREBASE_SERVICE_ACCOUNT_JSON
         sync: false

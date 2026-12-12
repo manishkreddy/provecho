@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { FileText, Loader2, Lock, Trash2, Upload } from 'lucide-react';
+import { FileText, Loader2, Lock, ShieldAlert, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import { FormAlert } from '@/components/FormAlert';
 import { apiRequest } from '@/services/api';
 import { useApp } from '@/components/AppContext';
@@ -10,6 +10,7 @@ import {
   DOCUMENT_KINDS,
   MAX_DOCUMENT_MB,
   VerificationDocument,
+  canOpenDocument,
   fileSizeLabel,
   kindLabel,
   openDocument,
@@ -37,6 +38,19 @@ export function VerificationDocuments({ disabled = false }: { disabled?: boolean
       .then(setDocs)
       .catch(() => setDocs([]));
   }, []);
+
+  // While a file is still being checked for viruses, look again every 15 seconds (for up to 10 minutes).
+  const anyPending = (docs ?? []).some((d) => d.scan_status === 'pending');
+  useEffect(() => {
+    if (!anyPending) return;
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      tries += 1;
+      if (tries > 40) return window.clearInterval(timer);
+      apiRequest<VerificationDocument[]>('/organizations/mine/documents').then(setDocs).catch(() => undefined);
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [anyPending]);
 
   const upload = async (file: File | undefined) => {
     if (!file) return;
@@ -92,7 +106,7 @@ export function VerificationDocuments({ disabled = false }: { disabled?: boolean
         <h2 id="docs-heading" className="text-xl font-bold">{t.docsTitle}</h2>
         <p className="text-sm text-provecho-muted mt-1 flex items-start gap-1.5">
           <Lock className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
-          <span>{t.docsIntro}</span>
+          <span>{t.docsIntro} {t.docsScanNote}</span>
         </p>
       </div>
 
@@ -106,13 +120,21 @@ export function VerificationDocuments({ disabled = false }: { disabled?: boolean
         <ul className="divide-y divide-provecho-border">
           {docs.map((d) => (
             <li key={d.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
-              <button type="button" onClick={() => open(d.id)} className="flex items-center gap-2 text-left font-semibold text-provecho-primary hover:underline">
-                <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>
-                  {kindText(d.kind)}
-                  <span className="block text-xs font-normal text-provecho-muted">{d.file_name} · {fileSizeLabel(d.size_bytes)}</span>
-                </span>
-              </button>
+              <div>
+                <button
+                  type="button"
+                  onClick={() => open(d.id)}
+                  disabled={!canOpenDocument(d)}
+                  className="flex items-center gap-2 text-left font-semibold text-provecho-primary hover:underline disabled:no-underline disabled:cursor-default disabled:text-provecho-text"
+                >
+                  <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {kindText(d.kind)}
+                    <span className="block text-xs font-normal text-provecho-muted">{d.file_name} · {fileSizeLabel(d.size_bytes)}</span>
+                  </span>
+                </button>
+                <ScanBadge status={d.scan_status} />
+              </div>
               <button
                 type="button"
                 onClick={() => remove(d.id)}
@@ -155,5 +177,28 @@ export function VerificationDocuments({ disabled = false }: { disabled?: boolean
         </div>
       )}
     </section>
+  );
+}
+
+function ScanBadge({ status }: { status?: VerificationDocument['scan_status'] }) {
+  const { t } = useApp();
+  if (status === 'clean') {
+    return (
+      <p className="mt-1 ml-6 inline-flex items-center gap-1 text-xs font-semibold text-green-700">
+        <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" /> {t.docsScanClean}
+      </p>
+    );
+  }
+  if (status === 'blocked') {
+    return (
+      <p role="alert" className="mt-1 ml-6 flex items-start gap-1 text-xs font-semibold text-red-700">
+        <ShieldAlert className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden="true" /> {t.docsScanBlocked}
+      </p>
+    );
+  }
+  return (
+    <p className="mt-1 ml-6 inline-flex items-center gap-1 text-xs text-provecho-muted" aria-live="polite">
+      <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> {t.docsScanPending}
+    </p>
   );
 }

@@ -16,6 +16,7 @@ import { useApp } from '@/components/AppContext';
 import { localeFor, tr, trf } from '@/services/i18n-labels';
 import type { LanguageCode } from '@/services/i18n';
 
+const RouteMap = dynamic(() => import('@/components/RouteMap').then((m) => m.RouteMap), { ssr: false });
 const LocationPicker = dynamic(() => import('@/components/LocationPicker').then((m) => m.LocationPicker), {
   ssr: false,
   loading: () => <div className="h-64 rounded-[20px] bg-provecho-light animate-pulse" />,
@@ -385,6 +386,17 @@ export default function VolunteerDashboardPage() {
                     <p className="mt-1">{t.drop_address}</p>
                   </div>
                 </div>
+                {t.status !== 'disputed' && t.pickup_lat != null && (
+                  <RouteMap
+                    title={T('Map of this delivery')}
+                    directionsLabel={T('Open directions')}
+                    note={T('1 is the pickup, 2 the drop-off. The dashed line is straight, not the road.')}
+                    stops={[
+                      { lat: t.pickup_lat, lng: t.pickup_lng, label: trf(lang, '1. Pick up from {name}', { name: t.donor_name || T('the donor') }) },
+                      ...(t.drop_lat != null ? [{ lat: t.drop_lat, lng: t.drop_lng, label: trf(lang, '2. Drop off at {name}', { name: t.receiver_org_name }) }] : []),
+                    ]}
+                  />
+                )}
 
                 {t.status === 'disputed' ? (
                   <FormAlert tone="info" title={T('This delivery is on hold')}>

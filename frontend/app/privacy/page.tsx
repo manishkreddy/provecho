@@ -196,6 +196,11 @@ export default function PrivacyPage() {
               <td>Your email address and the short notification text (never an exact address or a handover code)</td>
             </tr>
             <tr>
+              <td>Cloudmersive (once switched on)</td>
+              <td>Checks verification documents for viruses before anyone opens them (servers in North America)</td>
+              <td>The document file an organisation uploads, sent only for the check</td>
+            </tr>
+            <tr>
               <td>Vercel</td>
               <td>Hosts the website</td>
               <td>Technical logs of page requests</td>

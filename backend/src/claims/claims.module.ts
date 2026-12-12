@@ -23,6 +23,9 @@ import { notifyUsers } from '../notifications/notify';
 import { COST_AGREED_SQL, COST_ARRANGEMENTS, CostArrangement } from '../costs/cost-rules';
 import { recomputePickupEstimate, releaseFundAllocation } from '../costs/costs.service';
 
+/** A receiver with no food through Provecho for this many days is flagged to donors as a fair-share pick. */
+export const FAIR_SHARE_DAYS = 7;
+
 class CreateClaimDto {
   @IsUUID()
   listingId!: string;
@@ -153,6 +156,11 @@ export class ClaimsService {
            fl.safe_until,
            CASE WHEN c.status IN ('accepted', 'completed') THEN fl.exact_pickup_address ELSE NULL END AS exact_pickup_address,
            CASE WHEN c.status IN ('accepted', 'completed') THEN fl.pickup_instructions ELSE NULL END AS pickup_instructions,
+           -- Exact pickup point for the map, only once the address itself is shown.
+           CASE WHEN c.status IN ('accepted', 'completed') AND fl.address_redacted_at IS NULL THEN ST_Y(fl.location::geometry) END AS pickup_lat,
+           CASE WHEN c.status IN ('accepted', 'completed') AND fl.address_redacted_at IS NULL THEN ST_X(fl.location::geometry) END AS pickup_lng,
+           CASE WHEN o.location IS NULL THEN NULL ELSE ST_Y(o.location::geometry) END AS own_lat,
+           CASE WHEN o.location IS NULL THEN NULL ELSE ST_X(o.location::geometry) END AS own_lng,
            p.status AS pickup_status,
            p.id AS pickup_id,
            COALESCE(p.delivery_mode, c.delivery_mode) AS delivery_mode,
@@ -171,6 +179,7 @@ export class ClaimsService {
            ) AS can_review
          FROM claims c
          JOIN food_listings fl ON fl.id = c.listing_id
+         LEFT JOIN organizations o ON o.id = c.receiver_org_id
          LEFT JOIN pickups p ON p.claim_id = c.id
          LEFT JOIN users vu ON vu.id = p.volunteer_user_id
          LEFT JOIN volunteers v ON v.user_id = p.volunteer_user_id
@@ -199,10 +208,17 @@ export class ClaimsService {
          -- The donor gives this code to the volunteer when they collect the food.
          CASE WHEN p.status IN ('volunteer_assigned', 'en_route') THEN p.pickup_code ELSE NULL END AS pickup_code,
          split_part(vu.full_name, ' ', 1) AS volunteer_first_name,
-         v.vehicle_type AS volunteer_vehicle_type, v.vehicle_details AS volunteer_vehicle_details
+         v.vehicle_type AS volunteer_vehicle_type, v.vehicle_details AS volunteer_vehicle_details,
+         -- Fair allocation hints: how recently this receiver last got food through Provecho.
+         FLOOR(EXTRACT(EPOCH FROM (NOW() - rp.last_received_at)) / 86400)::int AS receiver_days_since_food,
+         (SELECT COUNT(*) FROM claims c2
+           WHERE c2.receiver_org_id = c.receiver_org_id AND c2.status = 'completed'
+             AND c2.completed_at > NOW() - INTERVAL '30 days')::int AS receiver_collections_30d,
+         (rp.last_received_at IS NULL OR rp.last_received_at < NOW() - INTERVAL '${FAIR_SHARE_DAYS} days') AS receiver_fair_share
        FROM claims c
        JOIN food_listings fl ON fl.id = c.listing_id
        JOIN organizations o ON o.id = c.receiver_org_id
+       LEFT JOIN receiver_profiles rp ON rp.user_id = c.receiver_user_id
        LEFT JOIN pickups p ON p.claim_id = c.id
        LEFT JOIN users vu ON vu.id = p.volunteer_user_id
        LEFT JOIN volunteers v ON v.user_id = p.volunteer_user_id

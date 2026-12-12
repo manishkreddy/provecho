@@ -103,6 +103,9 @@ export const RECEIVER_KN: Record<string, string> = {
   'Sending…': 'ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ…',
   'Tell us a little about what went wrong (at least 5 characters).': 'ಏನು ತಪ್ಪಾಯಿತು ಎಂದು ಸ್ವಲ್ಪ ತಿಳಿಸಿ (ಕನಿಷ್ಠ 5 ಅಕ್ಷರಗಳು).',
   'Could not send that. Please try again.': 'ಅದನ್ನು ಕಳುಹಿಸಲು ಆಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+  'Map of your pickup': 'ನಿಮ್ಮ ಪಿಕಪ್‌ನ ನಕ್ಷೆ',
+  'Open directions': 'ದಾರಿ ತೋರಿಸಿ',
+  '1 is your organisation, 2 the pickup. The dashed line is straight, not the road.': '1 ನಿಮ್ಮ ಸಂಸ್ಥೆ, 2 ಪಿಕಪ್ ಸ್ಥಳ. ಚುಕ್ಕೆ ರೇಖೆ ನೇರ ರೇಖೆ, ರಸ್ತೆ ಅಲ್ಲ.',
 };
 
 export const RECEIVER_HI: Record<string, string> = {
@@ -204,4 +207,7 @@ export const RECEIVER_HI: Record<string, string> = {
   'Sending…': 'भेजा जा रहा है…',
   'Tell us a little about what went wrong (at least 5 characters).': 'क्या गड़बड़ हुई, थोड़ा बताएँ (कम से कम 5 अक्षर)।',
   'Could not send that. Please try again.': 'यह भेजा नहीं जा सका। कृपया फिर से कोशिश करें।',
+  'Map of your pickup': 'आपके पिकअप का नक्शा',
+  'Open directions': 'रास्ता देखें',
+  '1 is your organisation, 2 the pickup. The dashed line is straight, not the road.': '1 आपकी संस्था है, 2 पिकअप की जगह। बिंदुदार रेखा सीधी है, सड़क नहीं।',
 };

@@ -186,3 +186,18 @@ describe('Claim errors', () => {
     expect(msg).not.toContain('secret_table');
   });
 });
+
+describe('Public analytics routes', () => {
+  it('keeps table names and row counts admin-only', () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { AnalyticsController } = require('../../backend/src/analytics/analytics.module');
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { ROLES_KEY } = require('../../backend/src/common/roles.guard');
+    const handler = AnalyticsController.prototype.getSchemaInfo;
+    const guards = Reflect.getMetadata('__guards__', handler) ?? [];
+    expect(guards).toContain(SupabaseJwtGuard);
+    expect(Reflect.getMetadata(ROLES_KEY, handler)).toEqual(['admin']);
+    // The public summary stays open for the home page.
+    expect(Reflect.getMetadata('__guards__', AnalyticsController.prototype.getPublicSummary)).toBeUndefined();
+  });
+});

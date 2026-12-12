@@ -50,7 +50,9 @@ export class AdminController {
       `SELECT o.*, u.email AS owner_email, u.full_name AS owner_name, u.role AS owner_role,
               dp.donor_category, dp.donor_subtype, dp.display_name AS donor_display_name,
               COALESCE((SELECT json_agg(json_build_object('id', d.id, 'kind', d.kind, 'file_name', d.file_name,
-                                                          'content_type', d.content_type, 'size_bytes', d.size_bytes)
+                                                          'content_type', d.content_type, 'size_bytes', d.size_bytes,
+                                                          'scan_status', d.scan_status,
+                                                          'scan_detail', CASE WHEN d.scan_status = 'blocked' THEN d.scan_detail END)
                                         ORDER BY d.created_at)
                         FROM verification_documents d WHERE d.organization_id = o.id), '[]'::json) AS documents
        FROM organizations o
@@ -66,6 +68,24 @@ export class AdminController {
   @Roles('admin')
   async verifyOrganization(@Req() req: any, @Param('id', ParseUUIDPipe) orgId: string, @Body() dto: VerifyOrgDto) {
     return this.db.withTransaction(async (client) => {
+      if (dto.status === 'verified') {
+        // Approving rests on the documents, so every one of them must have passed the virus check.
+        const { rows: unchecked } = await client.query(
+          `SELECT COUNT(*) FILTER (WHERE scan_status = 'pending')::int AS pending,
+                  COUNT(*) FILTER (WHERE scan_status = 'blocked')::int AS blocked
+           FROM verification_documents WHERE organization_id = $1`,
+          [orgId],
+        );
+        const { pending, blocked } = unchecked[0];
+        if (blocked > 0) {
+          throw new BadRequestException(
+            'One of this organisation\'s documents was blocked by the virus check. Ask them to remove it and send a clean copy, or reject.',
+          );
+        }
+        if (pending > 0) {
+          throw new BadRequestException('Some documents have not passed the virus check yet, so this organisation cannot be approved yet.');
+        }
+      }
       const { rows } = await client.query(
         `UPDATE organizations
          SET verification_status = $2::verification_status,

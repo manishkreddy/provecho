@@ -70,7 +70,7 @@ export class PrivacyService {
          FROM organizations WHERE owner_user_id = $1`,
       ),
       verification_documents: await q(
-        `SELECT id, kind, file_name, content_type, size_bytes, created_at
+        `SELECT id, kind, file_name, content_type, size_bytes, scan_status, scanned_at, created_at
          FROM verification_documents WHERE owner_user_id = $1 ORDER BY created_at`,
       ),
       donor_profile: await q(

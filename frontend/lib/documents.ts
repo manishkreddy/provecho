@@ -15,8 +15,13 @@ export interface VerificationDocument {
   file_name: string;
   content_type: string;
   size_bytes: number;
+  /** pending until the virus check finishes; only clean files can be opened. */
+  scan_status?: 'pending' | 'clean' | 'blocked';
+  scan_detail?: string | null;
   created_at?: string;
 }
+
+export const canOpenDocument = (d: VerificationDocument) => d.scan_status === 'clean';
 
 export const kindLabel = (kind: string) => DOCUMENT_KINDS.find((k) => k.value === kind)?.label ?? 'Document';
 

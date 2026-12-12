@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { Search, MapPin, Building2, Star, CheckCircle2, Truck } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
@@ -20,6 +21,7 @@ import {
   volunteerTrackerStage,
 } from '@/lib/logistics';
 
+const RouteMap = dynamic(() => import('@/components/RouteMap').then((m) => m.RouteMap), { ssr: false });
 const OPEN_PICKUP = ['confirmed', 'volunteer_assigned', 'en_route', 'picked_up'];
 
 const HOUR = 3600_000;
@@ -205,6 +207,17 @@ export default function ReceiverDashboardPage() {
                         {claim.pickup_instructions ? ` — ${claim.pickup_instructions}` : ''}
                       </span>
                     </p>
+                  )}
+                  {!byVolunteer && claim.status === 'accepted' && claim.pickup_lat != null && (
+                    <RouteMap
+                      title={T('Map of your pickup')}
+                      directionsLabel={T('Open directions')}
+                      note={claim.own_lat != null ? T('1 is your organisation, 2 the pickup. The dashed line is straight, not the road.') : undefined}
+                      stops={[
+                        ...(claim.own_lat != null ? [{ lat: claim.own_lat, lng: claim.own_lng, label: T('Your organisation') }] : []),
+                        { lat: claim.pickup_lat, lng: claim.pickup_lng, label: T('Pickup address:').replace(/:$/, '') },
+                      ]}
+                    />
                   )}
                   {byVolunteer && claim.volunteer_first_name && OPEN_PICKUP.includes(claim.pickup_status) && (
                     <p className="flex items-start gap-2 rounded-2xl bg-provecho-light px-4 py-3 text-sm text-provecho-primaryDark">

@@ -24,7 +24,26 @@ amounts of personal data.
 | Money | No payments are processed; delivery fund is an admin-entered ledger with balance checks and append-only entries. |
 | Audit trail | Admin decisions (verification, suspension, volunteer vetting, incidents, cost settings, fund entries, disputes), data exports, account deletions and retention runs are logged; admins can browse and filter the log. |
 | Monitoring | Rule-based security alerts in the admin console: wrong handover codes, many cancelled requests, repeatedly reported users, donors with repeated safety reports, old delivery problems, admins without two-step sign-in, bursts of suspensions. |
-| Supply chain | Dependabot (weekly, grouped), CodeQL (JavaScript/TypeScript and Python), CI runs type checks, 137 backend tests and the production build on every PR; `main` is protected and needs green checks. |
+| Supply chain | Dependabot (weekly, grouped), CodeQL (JavaScript/TypeScript and Python), CI runs type checks, 174 backend tests and the production build on every PR; `main` is protected and needs green checks. |
+
+## Scan of the live site and API (12 Dec 2026, evening)
+
+Non-destructive checks against https://provecho-mu.vercel.app and https://provecho-backend.onrender.com,
+using only made-up data. No active attacks, no load testing, no real accounts touched.
+
+| Check | Result |
+|-------|--------|
+| `npm audit` (all dependencies) | Frontend 0. Backend 21 moderate, all in build and test tools (`@nestjs/cli` via `glob`/`minimatch`, and `jest`/`ts-jest`). None is reached by a request at runtime. Fixes are major upgrades; left to Dependabot. |
+| `pip-audit` (ml-service) | 0 known vulnerabilities. |
+| OWASP ZAP 2.16 baseline (passive, spider 3 min) on the site | 0 failures, 8 warnings: CSP has no `default-src`/`script-src` (deliberately narrow, see below), no Subresource Integrity on Next.js's own same-origin scripts, `Access-Control-Allow-Origin: *` on static pages (Vercel default, pages hold no private data), HSTS absent on 304 replies only, cache and timestamp notices. None exploitable. |
+| OWASP ZAP baseline on the API | 0 failures, 1 warning (cache-control on a public listing endpoint). |
+| Every sign-in-only API route (98) with no token, an `alg: none` token, a forged HS256 token and a forged ES256 token | All 98 answered 401. |
+| CORS preflight from another origin | Refused (no `Access-Control-Allow-Origin`). |
+| Swagger docs in production | Not served (404). |
+| Public routes (12, all GET) | Return only public fields. One leak found: `GET /analytics/schema-info` listed every table with its row count (e.g. how many users, consents and audit entries exist). Now admin-only; the `/database` page shows "Admin only" to others. |
+
+Role and ownership rules (donor vs receiver vs volunteer vs admin, other people's records) are covered by the
+174 backend tests that run against a real Postgres with PostGIS on every pull request.
 
 ## Dependency scan (12 Dec 2026)
 
@@ -37,13 +56,14 @@ amounts of personal data.
 
 | # | Finding | Risk | Suggested fix |
 |---|---------|------|---------------|
-| 1 | Two-step sign-in is optional until an admin sets it up | Medium | The one live admin should set it up now; then set `ADMIN_MFA_REQUIRED=true` on Render. |
-| 2 | Some admin endpoints return more columns than the screens use | Low | Narrow the selects when those screens are next changed. |
+| 1 | Two-step sign-in is optional for new admins | Low | The live admin set it up on 12 Dec 2026. Set `ADMIN_MFA_REQUIRED=true` on Render so any future admin must too. |
+| 2 | Some admin endpoints return more columns than the screens use; donor and receiver request lists use `c.*` | Low | Narrow the selects when those screens are next changed. |
 | 3 | Verification documents are stored in the database, not object storage | Low | Fine for a few thousand organisations (3 MB x 5 files each). Move to a private Supabase Storage bucket with signed links if volume grows or virus scanning is added. |
 | 4 | Render free plan: no log retention or alerting outside the dashboard | Low | Add an uptime/error monitor when moving off the free plan. |
 | 5 | Expiry job without Redis runs in-process; a sleeping free instance delays it | Low | Searches and claims already ignore expired food; upgrade the plan or add Redis. |
 | 6 | Email notifications are built but off until SMTP is configured | Low (availability) | Set `SMTP_*` on Render with a sender on your own domain (SPF/DKIM). Emails already exclude addresses and codes. |
 | 7 | No independent penetration test | Medium | Commission one before payments or scale. |
+| 8 | Site CSP sets no `script-src`, so it would not stop an injected script | Low | React escapes output and there is no user HTML; add a nonce-based `script-src` when Next.js middleware is introduced. |
 
 ## How to report a vulnerability
 

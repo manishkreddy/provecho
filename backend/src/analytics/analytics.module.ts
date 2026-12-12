@@ -66,7 +66,11 @@ export class AnalyticsController {
     };
   }
 
+  /** Table names and row counts. Admin-only: row counts (users, documents, ...) are not public. */
   @Get('schema-info')
+  @ApiBearerAuth()
+  @UseGuards(SupabaseJwtGuard, RolesGuard)
+  @Roles('admin')
   async getSchemaInfo() {
     const { rows } = await this.db.query(
       `SELECT relname AS table_name, n_live_tup AS estimated_rows

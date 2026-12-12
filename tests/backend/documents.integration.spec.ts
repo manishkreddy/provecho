@@ -11,6 +11,7 @@ import {
   cleanFileName,
   sniffDocumentType,
 } from '../../backend/src/organizations/documents.service';
+import { DocumentScanner } from '../../backend/src/organizations/document-scanner';
 import { ClaimsService } from '../../backend/src/claims/claims.module';
 import { LogisticsService } from '../../backend/src/pickups/logistics.service';
 import { DELETE_CONFIRMATION } from '../../backend/src/privacy/privacy-rules';
@@ -44,6 +45,13 @@ describe('document file checks', () => {
   });
 });
 
+/** A scanner that passes everything, for tests about storing and opening files. */
+function passingScanner() {
+  const scanner = new DocumentScanner();
+  scanner.engine = { name: 'test', scan: async () => ({ verdict: 'clean' as const, engine: 'test' }) };
+  return scanner;
+}
+
 const describeDb = TEST_DATABASE_URL ? describe : describe.skip;
 
 describeDb('Private verification documents (Postgres)', () => {
@@ -62,7 +70,7 @@ describeDb('Private verification documents (Postgres)', () => {
     pool = testDb.pool;
     process.env.DATABASE_URL = testDb.url;
     db = new DatabaseService();
-    docs = new DocumentsService(db);
+    docs = new DocumentsService(db, passingScanner());
     ownerId = await insertUser(pool, 'receiver');
     otherId = await insertUser(pool, 'receiver');
     adminId = await insertUser(pool, 'admin');
@@ -76,7 +84,7 @@ describeDb('Private verification documents (Postgres)', () => {
 
   it('stores a document and lists it without its contents', async () => {
     const saved = await docs.add(ownerId, 'fssai_licence', { buffer: pdf, originalname: 'licence.pdf' });
-    expect(saved).toMatchObject({ kind: 'fssai_licence', content_type: 'application/pdf', file_name: 'licence.pdf' });
+    expect(saved).toMatchObject({ kind: 'fssai_licence', content_type: 'application/pdf', file_name: 'licence.pdf', scan_status: 'clean' });
     const list = await docs.listMine(ownerId);
     expect(list).toHaveLength(1);
     expect(list[0]).not.toHaveProperty('content');
@@ -144,7 +152,10 @@ describeDb('Private verification documents (Postgres)', () => {
     };
     const moduleRef = await Test.createTestingModule({
       controllers: [OrganizationsController],
-      providers: [{ provide: DatabaseService, useValue: Object.assign(Object.create(db), { onModuleDestroy: async () => undefined }) }, DocumentsService],
+      providers: [{ provide: DatabaseService, useValue: Object.assign(Object.create(db), { onModuleDestroy: async () => undefined }) },
+        { provide: DocumentScanner, useValue: passingScanner() },
+        DocumentsService,
+      ],
     })
       .overrideGuard(SupabaseJwtGuard).useValue(guard)
       .overrideGuard(RolesGuard).useValue({ canActivate: () => true })
