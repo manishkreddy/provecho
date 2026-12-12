@@ -169,6 +169,11 @@ export const FoodCard = forwardRef<HTMLElement, FoodCardProps>(function FoodCard
           {listing.approximateArea} {t.area}
         </span>
       </p>
+      {listing.estTransportCost != null && (
+        <p className="text-xs text-provecho-muted -mt-1">
+          Est. transport: about ₹{Math.round(listing.estTransportCost)} fuel by two-wheeler, round trip. Food and platform: ₹0.
+        </p>
+      )}
 
       <div className="mt-auto pt-1">
         {preview ? (

@@ -236,11 +236,8 @@ export class ClaimsService {
         [claimId, claim.delivery_mode ?? 'self_pickup', claim.cost_arrangement, claim.donor_share_percent],
       );
       if (pickupRows[0]) {
-        const est = await recomputePickupEstimate(client, pickupRows[0].id);
-        // Choosing to pay when requesting counts as agreeing to the estimate.
-        if (claim.delivery_mode === 'volunteer' && ['receiver', 'shared'].includes(claim.cost_arrangement ?? '')) {
-          await client.query(`UPDATE pickups SET receiver_agreed_total = $2 WHERE id = $1`, [pickupRows[0].id, est?.total ?? 0]);
-        }
+        // The receiver sees this estimate on their dashboard and agrees to it there if they are paying.
+        await recomputePickupEstimate(client, pickupRows[0].id);
         if (claim.delivery_mode === 'volunteer') await notifyNearbyVolunteers(client, pickupRows[0].id);
       }
       await client.query(

@@ -11,6 +11,7 @@ import { ReportPickupProblem } from '@/components/ReportPickupProblem';
 import { apiRequest } from '@/services/api';
 import { BENGALURU_CENTRE } from '@/lib/listings';
 import { VEHICLE_LABEL, VEHICLE_OPTIONS, formatKm } from '@/lib/logistics';
+import { rupees, whoPays } from '@/lib/costs';
 
 const LocationPicker = dynamic(() => import('@/components/LocationPicker').then((m) => m.LocationPicker), {
   ssr: false,
@@ -190,6 +191,7 @@ export default function VolunteerDashboardPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [money, setMoney] = useState<{ waiting: number; recorded_paid: number; waiting_count: number } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -199,6 +201,7 @@ export default function VolunteerDashboardPage() {
       ]);
       setProfile(me);
       setTasks(data);
+      apiRequest<any>('/pickups/volunteer/reimbursements').then(setMoney).catch(() => setMoney(null));
     } catch {
       setNotice('Sign in as a Volunteer to see and take delivery tasks.');
     }
@@ -298,10 +301,11 @@ export default function VolunteerDashboardPage() {
               {profile.profile_ready && <p className="text-xs text-provecho-muted">Up to {profile.service_radius_km} km away</p>}
             </div>
             <div className="card p-5">
-              <p className="text-sm text-provecho-muted">Travel costs</p>
-              <p className="text-sm font-semibold mt-1">Not paid yet</p>
+              <p className="text-sm text-provecho-muted">Travel costs you can claim</p>
+              <p className="text-2xl font-extrabold">{rupees(money?.waiting ?? 0)}</p>
               <p className="text-xs text-provecho-muted">
-                We record your distance so fuel costs can be covered once the Provecho fund is set up.
+                {money && money.recorded_paid > 0 ? `${rupees(money.recorded_paid)} recorded as paid. ` : ''}
+                Paid to you directly or from the fund, not through this site.
               </p>
             </div>
           </section>
@@ -340,6 +344,12 @@ export default function VolunteerDashboardPage() {
                   <div>
                     <p className="font-bold text-lg">
                       {t.food_title} ({t.requested_quantity} {t.quantity_unit})
+                    </p>
+                    <p className="text-sm text-provecho-muted">
+                      {whoPays(t.cost_arrangement)}
+                      {t.cost_arrangement && t.cost_arrangement !== 'volunteer' && t.est_fuel_cost > 0
+                        ? `: you can claim about ${rupees(t.est_fuel_cost)} fuel after delivery (by motor vehicle)`
+                        : ''}
                     </p>
                     <p className="text-sm text-provecho-muted">
                       About {formatKm(t.trip_km)} from pickup to drop-off
@@ -464,6 +474,10 @@ export default function VolunteerDashboardPage() {
                         {formatKm(t.distance_to_pickup_km)} from you • {timeLeft(t.safe_until)}
                       </span>
                     </p>
+                    <p className="text-sm text-provecho-muted">
+                      {whoPays(t.cost_arrangement)}
+                      {t.cost_arrangement && t.cost_arrangement !== 'volunteer' && t.est_fuel_cost > 0 ? ` • fuel about ${rupees(t.est_fuel_cost)}` : ''}
+                    </p>
                   </div>
                   <div className="flex items-center gap-2">
                     <button
@@ -512,6 +526,8 @@ export default function VolunteerDashboardPage() {
                   </span>
                   <span className="text-provecho-muted">
                     {t.status === 'delivered' ? `${formatKm(t.trip_km)} • ${fmtTime(t.delivered_at)}` : 'Cancelled'}
+                    {t.reimbursement_status === 'eligible' ? ` • ${rupees(t.reimbursement_amount)} to claim` : ''}
+                    {t.reimbursement_status === 'paid_outside' ? ` • ${rupees(t.reimbursement_amount)} recorded paid` : ''}
                   </span>
                 </li>
               ))}

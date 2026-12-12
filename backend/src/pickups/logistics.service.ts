@@ -534,10 +534,8 @@ export class LogisticsService {
            WHERE id = $1`,
           [c.pickup_id, mode, arrangement, share],
         );
-        const est = await recomputePickupEstimate(client, c.pickup_id);
-        if (arrangement === 'receiver' || arrangement === 'shared') {
-          await client.query(`UPDATE pickups SET receiver_agreed_total = $2 WHERE id = $1`, [c.pickup_id, est?.total ?? 0]);
-        }
+        // Anyone paying agrees on their dashboard once they've seen the new estimate.
+        await recomputePickupEstimate(client, c.pickup_id);
         if (mode === 'volunteer') await notifyNearbyVolunteers(client, c.pickup_id);
       }
       return { claimId, delivery_mode: mode, cost_arrangement: arrangement };

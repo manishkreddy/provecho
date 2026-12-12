@@ -113,9 +113,12 @@ describeDb('Delivery costs and the community fund (Postgres)', () => {
     (await logistics.volunteerTasks(volunteerId)).available.map((t: any) => t.id);
   const as = (id: string, role: string) => ({ id, role });
 
-  it('estimates fuel when the donor accepts, and the receiver paying counts as agreeing', async () => {
+  it('estimates fuel when the donor accepts, and waits for the paying receiver to agree to it', async () => {
     const v = await volunteer();
     const d = await request('receiver');
+    expect(await open(v)).not.toContain(d.pickupId);
+    expect((await costs.pickupCosts(as(d.receiver.userId, 'receiver'), d.pickupId)).missing_agreements).toEqual(['receiver']);
+    await costs.agree(as(d.receiver.userId, 'receiver'), d.pickupId);
     const breakdown = await costs.pickupCosts(as(d.receiver.userId, 'receiver'), d.pickupId);
     expect(breakdown.estimate.route_km).toBeCloseTo(13, 0);
     expect(breakdown.estimate.fuel_cost).toBeGreaterThan(25);
@@ -154,7 +157,7 @@ describeDb('Delivery costs and the community fund (Postgres)', () => {
     const v = await volunteer();
     const d = await request('shared', { donorSharePercent: 30 });
     const b = await costs.pickupCosts(as(d.receiver.userId, 'receiver'), d.pickupId);
-    expect(b.missing_agreements).toEqual(['donor']);
+    expect(b.missing_agreements).toEqual(['receiver', 'donor']);
     expect(b.shares.donor + b.shares.receiver).toBeCloseTo(b.estimate.total, 2);
 
     await costs.declineSponsorship(d.donorId, d.pickupId);
@@ -220,6 +223,7 @@ describeDb('Delivery costs and the community fund (Postgres)', () => {
   it("doesn't owe a cyclist fuel, or a volunteer who chose to cover it", async () => {
     const bike = await volunteer('bicycle');
     const d = await request('receiver');
+    await costs.agree(as(d.receiver.userId, 'receiver'), d.pickupId);
     await logistics.acceptTask(bike, d.pickupId);
     const { rows: c } = await pool.query(`SELECT pickup_code, delivery_code FROM pickups WHERE id = $1`, [d.pickupId]);
     await logistics.confirmPickup(bike, d.pickupId, c[0].pickup_code);
@@ -237,6 +241,7 @@ describeDb('Delivery costs and the community fund (Postgres)', () => {
 
   it('updates open estimates when an admin changes the fuel price', async () => {
     const d = await request('receiver');
+    await costs.agree(as(d.receiver.userId, 'receiver'), d.pickupId);
     const before = (await costs.pickupCosts(as(adminId, 'admin'), d.pickupId)).estimate.fuel_cost;
     await costs.updateSettings(adminId, {
       fuelPricePerLitre: 223.36,

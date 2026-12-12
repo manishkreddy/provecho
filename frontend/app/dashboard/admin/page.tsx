@@ -12,6 +12,7 @@ import { AdminIncidents } from '@/components/admin/AdminIncidents';
 import { AdminVolunteers } from '@/components/admin/AdminVolunteers';
 import { AdminReviewDisputes } from '@/components/admin/AdminReviewDisputes';
 import { AdminLogistics } from '@/components/admin/AdminLogistics';
+import { AdminCosts } from '@/components/admin/AdminCosts';
 
 type Decision = { org: any; status: 'verified' | 'rejected' };
 
@@ -147,6 +148,7 @@ export default function AdminDashboardPage() {
 
         {live && <AdminIncidents />}
         {live && <AdminLogistics />}
+        {live && <AdminCosts />}
 
         {/* Pending Organization Verifications */}
         <section className="bg-white rounded-3xl border border-emerald-100 p-6 space-y-4">

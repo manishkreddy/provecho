@@ -1,7 +1,7 @@
 /** Find Food filters (mirror backend/src/listings/search-filters.ts). */
 import { ALLERGEN_OPTIONS, Listing, hoursLeft } from './listings';
 
-export type SortKey = 'nearest' | 'newest' | 'expiring' | 'rating' | 'quantity';
+export type SortKey = 'nearest' | 'newest' | 'expiring' | 'rating' | 'quantity' | 'transport_cost';
 
 export interface FindFilters {
   diets: string[];
@@ -140,6 +140,7 @@ export const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: 'newest', label: 'Recently added' },
   { value: 'rating', label: 'Highest donor rating' },
   { value: 'quantity', label: 'Largest quantity' },
+  { value: 'transport_cost', label: 'Lowest estimated transport cost' },
 ];
 
 export function optionLabel(key: ListKey, value: string): string {
@@ -274,6 +275,7 @@ export function sortLocally(list: Listing[], sort: SortKey): Listing[] {
   const out = [...list];
   switch (sort) {
     case 'nearest':
+    case 'transport_cost':
       return out.sort((a, b) => (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9));
     case 'quantity':
       return out.sort((a, b) => b.availableQuantity - a.availableQuantity);
