@@ -35,3 +35,14 @@ services:
       # Optional: background jobs (expiry, claim timeouts). Leave empty to skip.
       - key: REDIS_URL
         sync: false
+      # Optional: email notifications. Leave empty and notifications stay in the app only.
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: EMAIL_FROM
+        sync: false

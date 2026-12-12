@@ -59,7 +59,7 @@ export class PrivacyService {
       profile,
       consents: await this.consents(userId),
       notification_preferences: await q(
-        `SELECT in_app_enabled, push_enabled, (fcm_token IS NOT NULL) AS has_phone_push, nearby_food_alerts,
+        `SELECT in_app_enabled, push_enabled, (fcm_token IS NOT NULL) AS has_phone_push, email_enabled, nearby_food_alerts,
                 claim_updates, pickup_reminders, updated_at
          FROM notification_preferences WHERE user_id = $1`,
       ),

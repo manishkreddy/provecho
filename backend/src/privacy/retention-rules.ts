@@ -16,6 +16,8 @@ export const RETENTION = {
   listingEventsDays: 90,
   /** Exact pickup address and GPS point of a finished listing. Only the area is kept after this. */
   exactAddressDays: 180,
+  /** Email queue records (the message text also sits in notifications, which has its own limits). */
+  emailQueueDays: 30,
   /** Admin audit log. Food safety incidents are kept separately and not deleted here. */
   auditLogDays: 3 * 365,
 } as const;
@@ -28,6 +30,7 @@ export interface RetentionResult {
   task_declines_deleted: number;
   listing_events_deleted: number;
   addresses_blurred: number;
+  emails_deleted: number;
   audit_logs_deleted: number;
 }
 
@@ -80,6 +83,11 @@ export async function applyRetention(db: Queryable): Promise<RetentionResult> {
     [RETENTION.exactAddressDays],
   );
 
+  const emails = await db.query(
+    `DELETE FROM email_outbox WHERE created_at < NOW() - make_interval(days => $1)`,
+    [RETENTION.emailQueueDays],
+  );
+
   const audit = await db.query(
     `DELETE FROM audit_logs WHERE created_at < NOW() - make_interval(days => $1)`,
     [RETENTION.auditLogDays],
@@ -91,6 +99,7 @@ export async function applyRetention(db: Queryable): Promise<RetentionResult> {
     task_declines_deleted: count(declines),
     listing_events_deleted: count(events),
     addresses_blurred: count(addresses),
+    emails_deleted: count(emails),
     audit_logs_deleted: count(audit),
   };
 }

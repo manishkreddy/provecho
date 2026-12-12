@@ -191,6 +191,11 @@ export default function PrivacyPage() {
               <td>Your email address and the code</td>
             </tr>
             <tr>
+              <td>Email provider (once switched on)</td>
+              <td>Sends notification emails, if you have email notifications on</td>
+              <td>Your email address and the short notification text (never an exact address or a handover code)</td>
+            </tr>
+            <tr>
               <td>Vercel</td>
               <td>Hosts the website</td>
               <td>Technical logs of page requests</td>

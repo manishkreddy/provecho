@@ -49,6 +49,12 @@ re-encoded in the browser so their GPS (EXIF) data is stripped before upload.
 - Secrets live only in Render and Vercel environment settings, never in the
   repository.
 
+## Email
+
+When email is switched on, notification emails are sent through the SMTP provider the owner chooses. They carry the
+notification title and short text and a link, never an exact address, phone number or handover code. People can turn email
+off on the Notifications page (except food safety alerts). Deleted and suspended accounts get no email.
+
 ## Consent
 
 - At sign-up, people tick that they agree to the Terms and Privacy Policy. The
@@ -93,6 +99,7 @@ The clean-up runs once a day in the API (`RetentionJob`) and can be run from
 | Data | Kept for |
 |------|----------|
 | Read notifications | 90 days |
+| Email queue records | 30 days |
 | Any notification | 1 year |
 | Pickup and delivery codes | 7 days after the handover ends |
 | "Not for me" task passes | 30 days |

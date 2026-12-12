@@ -2,7 +2,7 @@
 
 Provecho runs on Supabase Postgres with PostGIS. The schema is built only by the
 SQL files in `database/migrations/`, applied in number order. This file was
-generated from those migrations on 12 December 2026 (001 to 010); regenerate the
+generated from those migrations on 12 December 2026 (001 to 011); regenerate the
 table list when a migration adds columns.
 
 ## Rules that apply to every table
@@ -35,6 +35,7 @@ table list when a migration adds columns.
 | 008_logistics | Delivery mode, 6-digit pickup/delivery codes with attempt counters, `disputed` status, volunteer area/vehicle, task declines |
 | 009_cost_model | Cost settings, packaging, cost agreements on pickups, delivery fund ledger |
 | 010_privacy_security | `users.deleted_at`, `consent_records`, `food_listings.address_redacted_at`, audit log indexes |
+| 011_notifications | `notification_types`, `email_outbox`, `notifications.dedupe_key`, `notification_preferences.email_enabled`, and two triggers that apply preferences and queue emails |
 
 ## Important functions and triggers
 
@@ -42,6 +43,8 @@ table list when a migration adds columns.
   the pickup window, creates the claim and reservation in one step.
 - `prevent_incident_delete`, `prevent_incident_action_update`: food safety
   incidents can't be deleted and their action history can't be edited.
+- `notifications_apply_preferences` (before insert) drops notifications a person switched off or for deleted accounts;
+  `notifications_queue_email` (after insert) queues emails. See `notifications.md`.
 
 ## Enumerated types
 
@@ -69,6 +72,7 @@ Columns in table order. `geography` columns are WGS84 points.
 | `cost_settings` | id smallint, fuel_price_per_litre numeric, fuel_price_updated_at timestamptz, mileage_two_wheeler numeric, mileage_car numeric, mileage_van numeric, road_distance_factor numeric, round_trip boolean, updated_by uuid, updated_at timestamptz |
 | `delivery_fund_entries` | id uuid, entry_type text, amount numeric, sponsor_name text, pickup_id uuid, note text, recorded_by uuid, created_at timestamptz |
 | `donor_profiles` | id uuid, user_id uuid, organization_id uuid, donor_type text, default_pickup_area text, default_exact_address text, default_location geography, total_donations_count integer, total_portions_donated numeric, average_rating numeric, created_at timestamptz, updated_at timestamptz, donor_category text, donor_subtype text, display_name text, public_area text, city text, about text, is_public boolean, profile_completed_at timestamptz |
+| `email_outbox` | id uuid, notification_id uuid, user_id uuid, subject text, body text, action_url text, status text, attempts smallint, last_error text, created_at timestamptz, sent_at timestamptz |
 | `event_notices` | id uuid, organizer_user_id uuid, title text, event_type text, city text, approximate_area text, expected_surplus_portions integer, event_end_at timestamptz, notes text, created_at timestamptz |
 | `food_categories` | id uuid, slug text, name_en text, name_kn text, name_hi text, icon_name text, default_shelf_life_hours integer, is_active boolean, created_at timestamptz |
 | `food_listings` | id uuid, donor_user_id uuid, organization_id uuid, category_id uuid, title text, description text, total_quantity numeric, available_quantity numeric, reserved_quantity numeric, collected_quantity numeric, quantity_unit text, prepared_at timestamptz, safe_until timestamptz, city text, approximate_area text, exact_pickup_address text, pickup_instructions text, location geography, image_urls ARRAY, dietary_tags ARRAY, status listing_status, is_demo boolean, created_at timestamptz, updated_at timestamptz, batch_id uuid, food_form text, packing_style text, diet_type text, servings_estimate integer, pickup_window_start timestamptz, pickup_window_end timestamptz, address_redacted_at timestamptz |
@@ -77,8 +81,9 @@ Columns in table order. `geography` columns are WGS84 points.
 | `food_safety_incidents` | id uuid, reference text, listing_id uuid, batch_id uuid, reporter_user_id uuid, reporter_role text, reporter_connection text, donor_user_id uuid, listing_title text, donor_display_name text, category text, description text, food_consumed text, someone_unwell text, severity text, status text, auto_suspended boolean, affected_receivers_count integer, evidence_snapshot jsonb, donor_response text, donor_responded_at timestamptz, authority_name text, authority_reference text, authority_notified_at timestamptz, findings text, resolution text, created_at timestamptz, updated_at timestamptz |
 | `inventory_reservations` | id uuid, listing_id uuid, claim_id uuid, reserved_quantity numeric, status reservation_status, expires_at timestamptz, released_at timestamptz, created_at timestamptz |
 | `listing_events` | id uuid, listing_id uuid, actor_user_id uuid, event_type text, payload jsonb, processed boolean, created_at timestamptz |
-| `notification_preferences` | id uuid, user_id uuid, in_app_enabled boolean, push_enabled boolean, fcm_token text, nearby_food_alerts boolean, claim_updates boolean, pickup_reminders boolean, updated_at timestamptz |
-| `notifications` | id uuid, user_id uuid, type text, title text, body text, action_url text, metadata jsonb, is_read boolean, read_at timestamptz, created_at timestamptz |
+| `notification_preferences` | id uuid, user_id uuid, in_app_enabled boolean, push_enabled boolean, fcm_token text, nearby_food_alerts boolean, claim_updates boolean, pickup_reminders boolean, updated_at timestamptz, email_enabled boolean |
+| `notification_types` | type text, preference text, send_email boolean, label text |
+| `notifications` | id uuid, user_id uuid, type text, title text, body text, action_url text, metadata jsonb, is_read boolean, read_at timestamptz, created_at timestamptz, dedupe_key text |
 | `organizations` | id uuid, owner_user_id uuid, name text, type org_type, registration_number text, description text, city text, state text, country text, approximate_area text, exact_address text, location geography, verification_status verification_status, verification_doc_urls ARRAY, verified_by uuid, verified_at timestamptz, rejection_reason text, created_at timestamptz, updated_at timestamptz, fssai_number text |
 | `packaging_items` | id uuid, name text, unit_cost numeric, is_active boolean, created_at timestamptz, updated_at timestamptz |
 | `pickup_packaging` | id uuid, pickup_id uuid, packaging_item_id uuid, name text, unit_cost numeric, quantity integer, created_at timestamptz |

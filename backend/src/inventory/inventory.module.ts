@@ -1,6 +1,8 @@
 import { Injectable, Logger, Module, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { DatabaseService } from '../common/database.service';
 import { REDIS_URL } from '../common/redis-config';
+import { notifyUsers } from '../notifications/notify';
+import { sendPickupReminders } from '../notifications/scheduled-alerts';
 
 @Injectable()
 export class InventoryService {
@@ -17,9 +19,15 @@ export class InventoryService {
         claim_id: string;
         listing_id: string;
         reserved_quantity: number;
+        receiver_user_id: string;
+        donor_user_id: string;
+        title: string;
       }>(
-        `SELECT ir.id AS reservation_id, ir.claim_id, ir.listing_id, ir.reserved_quantity
+        `SELECT ir.id AS reservation_id, ir.claim_id, ir.listing_id, ir.reserved_quantity,
+                c.receiver_user_id, fl.donor_user_id, fl.title
          FROM inventory_reservations ir
+         JOIN claims c ON c.id = ir.claim_id
+         JOIN food_listings fl ON fl.id = ir.listing_id
          WHERE ir.status = 'active' AND ir.expires_at <= NOW()
          FOR UPDATE OF ir`,
       );
@@ -30,10 +38,30 @@ export class InventoryService {
           [item.reservation_id],
         );
 
-        await client.query(
+        const { rowCount: timedOut } = await client.query(
           `UPDATE claims SET status = 'expired', updated_at = NOW() WHERE id = $1 AND status = 'pending'`,
           [item.claim_id],
         );
+        if (timedOut) {
+          await notifyUsers(
+            client,
+            [item.receiver_user_id],
+            'request_expired',
+            'Your request timed out',
+            `The donor didn't answer your request for "${item.title}" in time, so it was released. You can look for other food.`,
+            '/find-food',
+            `expired:${item.claim_id}:receiver`,
+          );
+          await notifyUsers(
+            client,
+            [item.donor_user_id],
+            'request_expired',
+            'A request timed out',
+            `A request for "${item.title}" expired because it wasn't answered. The food is available to others again.`,
+            '/dashboard/donor',
+            `expired:${item.claim_id}:donor`,
+          );
+        }
 
         await client.query(
           `UPDATE food_listings
@@ -67,13 +95,33 @@ export class InventoryService {
  * so they can't stay requestable. Returns how many were expired.
  */
 export async function expireListings(db: DatabaseService): Promise<number> {
-  const { rowCount } = await db.query(
+  const { rows } = await db.query(
     `UPDATE food_listings
      SET status = 'expired', updated_at = NOW()
      WHERE status IN ('active', 'partially_claimed')
-       AND (safe_until <= NOW() OR (pickup_window_end IS NOT NULL AND pickup_window_end <= NOW()))`,
+       AND (safe_until <= NOW() OR (pickup_window_end IS NOT NULL AND pickup_window_end <= NOW()))
+     RETURNING id, donor_user_id, title, available_quantity, quantity_unit`,
   );
-  return rowCount ?? 0;
+  for (const l of rows) {
+    if (Number(l.available_quantity) > 0) {
+      await notifyUsers(
+        db,
+        [l.donor_user_id],
+        'listing_expired',
+        'A donation expired',
+        `"${l.title}" ran out of safe time with ${Number(l.available_quantity)} ${l.quantity_unit} left. Next time, a shorter pickup window or a smaller batch may help.`,
+        '/dashboard/donor',
+        `listing_expired:${l.id}`,
+      );
+    }
+  }
+  return rows.length;
+}
+
+/** Everything the one-minute job does: expiry, reminders. */
+export async function runScheduledWork(db: DatabaseService) {
+  await expireListings(db);
+  await sendPickupReminders(db);
 }
 
 /**
@@ -108,7 +156,7 @@ export class InProcessExpiryJob implements OnModuleInit, OnModuleDestroy {
     this.running = true;
     try {
       await this.inventory.releaseExpiredReservations();
-      await expireListings(this.db);
+      await runScheduledWork(this.db);
     } catch (err: any) {
       this.logger.warn(`Expiry check failed: ${err?.message ?? err}`);
     } finally {
