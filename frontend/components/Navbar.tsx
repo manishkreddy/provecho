@@ -11,6 +11,7 @@ import { LanguageCode } from '@/services/i18n';
 import { ThemeToggle } from './ThemeToggle';
 import { SiteSearch } from './SiteSearch';
 import { NotificationBell } from './NotificationBell';
+import { AccountMenu } from './AccountMenu';
 
 const LANGS: { code: LanguageCode; label: string; name: string }[] = [
   { code: 'en', label: 'EN', name: 'English' },
@@ -145,15 +146,11 @@ export function Navbar(_props: { variant?: 'light' | 'hero' }) {
             <FontControls />
             <ThemeToggle />
             <NotificationBell />
-            <Link href="/login" className="btn-primary !py-2.5 !px-5">
-              {t.navSignIn}
-            </Link>
+            <AccountMenu />
           </div>
 
           <div className="flex xl:hidden items-center gap-2">
-            <Link href="/login" className="btn-primary !py-2.5 !px-5 hidden sm:inline-flex">
-              {t.navSignIn}
-            </Link>
+            <AccountMenu className="hidden sm:flex" />
             <SiteSearch />
             <NotificationBell />
             <button
@@ -193,9 +190,7 @@ export function Navbar(_props: { variant?: 'light' | 'hero' }) {
               <ThemeToggle />
             </div>
             <InstallAppButton />
-            <Link href="/login" className="btn-primary w-full sm:hidden">
-              {t.navSignIn}
-            </Link>
+            <AccountMenu block className="sm:hidden" />
           </div>
         )}
       </header>

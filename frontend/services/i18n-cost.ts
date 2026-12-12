@@ -5,6 +5,8 @@
  * i18n-labels.ts. Wordings have not been reviewed by a native speaker yet.
  */
 export const COST_KN: Record<string, string> = {
+  'My dashboard': 'ನನ್ನ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್',
+  'Sign out': 'ಸೈನ್ ಔಟ್',
   'Could not load the cost estimate.': 'ವೆಚ್ಚದ ಅಂದಾಜನ್ನು ಲೋಡ್ ಮಾಡಲಾಗಲಿಲ್ಲ.',
   'Delivery costs (estimate)': 'ವಿತರಣಾ ವೆಚ್ಚ (ಅಂದಾಜು)',
   'Waiting for agreement': 'ಒಪ್ಪಿಗೆಗಾಗಿ ಕಾಯುತ್ತಿದೆ',
@@ -92,6 +94,8 @@ export const COST_KN: Record<string, string> = {
 };
 
 export const COST_HI: Record<string, string> = {
+  'My dashboard': 'मेरा डैशबोर्ड',
+  'Sign out': 'साइन आउट',
   'Could not load the cost estimate.': 'खर्च का अनुमान लोड नहीं हो सका।',
   'Delivery costs (estimate)': 'डिलीवरी खर्च (अनुमान)',
   'Waiting for agreement': 'सहमति का इंतज़ार',

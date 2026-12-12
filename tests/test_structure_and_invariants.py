@@ -126,6 +126,36 @@ class TestProvechoDesignInvariants(unittest.TestCase):
                 if not (re.search(r"(^|\n)\s*'" + esc + r"':", block) or re.search(r'(^|\n)\s*"' + dq + r'":', block)):
                     self.fail(f"{lang} translation missing for volunteer dashboard text: {text!r}")
 
+    def test_cost_panel_and_review_form_texts_are_translated(self):
+        """Cost panel, review form, star labels, criteria and cost options all have Kannada and Hindi."""
+        import re
+
+        fe = ROOT / "frontend"
+        english = set()
+        lit = r"(?:'((?:[^'\\\n]|\\.)*)'|\"((?:[^\"\\\n]|\\.)*)\")"
+        for rel in ["components/CostPanel.tsx", "components/ReviewDonation.tsx", "components/Stars.tsx"]:
+            text = (fe / rel).read_text(encoding="utf-8")
+            for m in re.finditer(r"(?<![A-Za-z0-9_])(?:T|trf|tr)\((?:lang, )?" + lit, text):
+                value = m.group(1) if m.group(1) is not None else m.group(2)
+                english.add(value.replace("\\'", "'").replace('\\"', '"'))
+        reviews = (fe / "lib/reviews.ts").read_text(encoding="utf-8")
+        crit = reviews.split("REVIEW_CRITERIA = [", 1)[1].split("] as const", 1)[0]
+        english |= set(re.findall(r"label: '([^']+)'", crit)) | set(re.findall(r"hint: '([^']+)'", crit))
+        costs = (fe / "lib/costs.ts").read_text(encoding="utf-8")
+        opts = costs.split("COST_ARRANGEMENT_OPTIONS:", 1)[1].split("];", 1)[0]
+        english |= set(re.findall(r"label: '([^']+)'", opts)) | set(re.findall(r"hint: '([^']+)'", opts))
+        english |= {"Poor", "Below average", "OK", "Good", "Excellent", "Not rated", "My dashboard", "Sign out"}
+        english -= {"That did not work. Please try again."}
+        self.assertGreater(len(english), 60)
+        tables = (fe / "services/i18n-cost.ts").read_text(encoding="utf-8")
+        blocks = {"kn": tables.split("COST_KN", 1)[1].split("COST_HI", 1)[0], "hi": tables.split("COST_HI", 1)[1]}
+        for lang, block in blocks.items():
+            for text in sorted(english):
+                esc = re.escape(text.replace("\\", "\\\\").replace("'", "\\'"))
+                dq = re.escape(text.replace('"', '\\"'))
+                if not (re.search(r"(^|\n)\s*'" + esc + r"':", block) or re.search(r'(^|\n)\s*"' + dq + r'":', block)):
+                    self.fail(f"{lang} translation missing for cost/review text: {text!r}")
+
     def test_receiver_dashboard_texts_are_translated(self):
         """Every text the receiver dashboard and its shared panels show through tr()/T()/trf() has Kannada and Hindi."""
         import re
