@@ -3,16 +3,20 @@
 import React, { useState } from 'react';
 import { FileText } from 'lucide-react';
 import { VerificationDocument, fileSizeLabel, kindLabel, openDocument } from '@/lib/documents';
+import { useApp } from '@/components/AppContext';
+import { localeFor, tr, trf } from '@/services/i18n-labels';
 
 /** The papers an organisation sent. Opening one is recorded in the audit log. */
 export function OrgDocuments({ docs }: { docs?: VerificationDocument[] }) {
+  const { lang } = useApp();
+  const T = (s: string) => tr(lang, s);
   const [error, setError] = useState<string | null>(null);
   if (!docs || docs.length === 0) {
-    return <p className="text-sm text-provecho-muted">No documents sent.</p>;
+    return <p className="text-sm text-provecho-muted">{T('No documents sent.')}</p>;
   }
   return (
     <div className="mt-1">
-      <p className="text-sm text-provecho-muted">Documents (opening one is recorded):</p>
+      <p className="text-sm text-provecho-muted">{T('Documents (opening one is recorded):')}</p>
       <ul className="flex flex-wrap gap-2 mt-1">
         {docs.map((d) => (
           <li key={d.id}>
@@ -20,7 +24,7 @@ export function OrgDocuments({ docs }: { docs?: VerificationDocument[] }) {
               type="button"
               onClick={() => {
                 setError(null);
-                openDocument(d.id).catch((e) => setError(e.message || 'Could not open the file.'));
+                openDocument(d.id).catch((e) => setError(e.message || T('Could not open the file.')));
               }}
               className="inline-flex items-center gap-1.5 rounded-full border border-provecho-border bg-provecho-tint px-3 py-1 text-xs font-semibold text-provecho-primary hover:underline"
             >

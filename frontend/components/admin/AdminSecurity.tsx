@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ShieldAlert } from 'lucide-react';
 import { apiRequest } from '@/services/api';
 import { FormAlert } from '@/components/FormAlert';
+import { useApp } from '@/components/AppContext';
+import { localeFor, tr, trf } from '@/services/i18n-labels';
 
 const RULE_LABEL: Record<string, string> = {
   readNotificationsDays: 'Read notifications',
@@ -26,10 +28,12 @@ const RESULT_LABEL: Record<string, string> = {
   audit_logs_deleted: 'audit entries deleted',
 };
 
-const fmt = (d: string) => new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const fmt = (d: string, loc = 'en-IN') => new Date(d).toLocaleString(loc, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 /** Security alerts worked out from the site's own data, and the data retention clean-up. */
 export function AdminSecurity() {
+  const { lang } = useApp();
+  const T = (s: string) => tr(lang, s);
   const [alerts, setAlerts] = useState<any[] | null>(null);
   const [retention, setRetention] = useState<any>(null);
   const [email, setEmail] = useState<any>(null);
@@ -43,7 +47,7 @@ export function AdminSecurity() {
       setRetention(r);
       setEmail(e);
     } catch (err: any) {
-      setMsg({ tone: 'error', text: err?.message || 'Could not load security alerts.' });
+      setMsg({ tone: 'error', text: err?.message || T('Could not load security alerts.') });
     }
   }, []);
 
@@ -56,10 +60,10 @@ export function AdminSecurity() {
     setMsg(null);
     try {
       const res = await apiRequest('/admin/privacy/retention/run', { method: 'POST' });
-      setMsg(res.skipped ? { tone: 'success', text: 'A clean-up is already running.' } : { tone: 'success', text: 'Clean-up finished.' });
+      setMsg(res.skipped ? { tone: 'success', text: T('A clean-up is already running.') } : { tone: 'success', text: T('Clean-up finished.') });
       await load();
     } catch (err: any) {
-      setMsg({ tone: 'error', text: err?.message || 'Could not run the clean-up.' });
+      setMsg({ tone: 'error', text: err?.message || T('Could not run the clean-up.') });
     } finally {
       setBusy(false);
     }
@@ -67,17 +71,17 @@ export function AdminSecurity() {
 
   const summary = (m: Record<string, number>) =>
     Object.entries(m)
-      .map(([k, v]) => `${v} ${RESULT_LABEL[k] ?? k}`)
+      .map(([k, v]) => `${v} ${RESULT_LABEL[k] ? T(RESULT_LABEL[k]) : k}`)
       .join(', ');
 
   return (
     <section className="bg-white rounded-3xl border border-emerald-100 p-6 space-y-5">
       <h2 className="text-xl font-semibold flex items-center gap-2">
-        <ShieldAlert className="w-5 h-5 text-provecho-primary" aria-hidden="true" /> Security alerts
+        <ShieldAlert className="w-5 h-5 text-provecho-primary" aria-hidden="true" /> {T('Security alerts')}
       </h2>
       {msg && <FormAlert tone={msg.tone}>{msg.text}</FormAlert>}
-      {alerts === null && <p className="text-sm text-provecho-muted">Loading…</p>}
-      {alerts?.length === 0 && <p className="text-sm text-provecho-muted">Nothing needs a look right now.</p>}
+      {alerts === null && <p className="text-sm text-provecho-muted">{T('Loading…')}</p>}
+      {alerts?.length === 0 && <p className="text-sm text-provecho-muted">{T('Nothing needs a look right now.')}</p>}
       {alerts && alerts.length > 0 && (
         <ul className="space-y-2">
           {alerts.map((a, i) => (
@@ -86,12 +90,11 @@ export function AdminSecurity() {
               className={`rounded-2xl border p-3 text-sm ${a.severity === 'high' ? 'border-red-200 bg-red-50 text-red-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}
             >
               <p className="font-semibold">
-                {a.severity === 'high' ? 'High: ' : 'Check: '}
-                {a.title}
+                {trf(lang, a.severity === 'high' ? 'High: {title}' : 'Check: {title}', { title: a.title })}
               </p>
               <p>
                 {a.detail}
-                {a.at ? ` (${fmt(a.at)})` : ''}
+                {a.at ? ` (${fmt(a.at, localeFor(lang))})` : ''}
               </p>
             </li>
           ))}
@@ -100,44 +103,44 @@ export function AdminSecurity() {
 
       {email && (
         <div className="space-y-1">
-          <h3 className="font-semibold">Email notifications</h3>
+          <h3 className="font-semibold">{T('Email notifications')}</h3>
           {email.configured ? (
             <p className="text-sm text-provecho-muted">
-              Email is on. Last 24 hours: {email.last24h.sent} sent, {email.last24h.queued} waiting, {email.last24h.failed} failed.
-              {email.last_failure ? ` Last failure: ${email.last_failure.last_error}` : ''}
+              {trf(lang, 'Email is on. Last 24 hours: {sent} sent, {queued} waiting, {failed} failed.', { sent: email.last24h.sent, queued: email.last24h.queued, failed: email.last24h.failed })}
+              {email.last_failure ? ` ${trf(lang, 'Last failure: {error}', { error: email.last_failure.last_error })}` : ''}
             </p>
           ) : (
             <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-2xl p-3">
-              Email is off, so no email is sent ({email.last24h.skipped} skipped in the last 24 hours). Notifications still appear in the app. To turn it on, set SMTP_HOST, SMTP_USER and SMTP_PASS (and optionally EMAIL_FROM) on the backend; see docs/notifications.md.
+              {trf(lang, 'Email is off, so no email is sent ({n} skipped in the last 24 hours). Notifications still appear in the app. To turn it on, set SMTP_HOST, SMTP_USER and SMTP_PASS (and optionally EMAIL_FROM) on the backend; see docs/notifications.md.', { n: email.last24h.skipped })}
             </p>
           )}
         </div>
       )}
 
       <div className="space-y-2">
-        <h3 className="font-semibold">Personal data clean-up</h3>
+        <h3 className="font-semibold">{T('Personal data clean-up')}</h3>
         <p className="text-sm text-provecho-muted">
-          Runs by itself once a day. Food safety reports, reviews and the delivery fund ledger are kept.
+          {T('Runs by itself once a day. Food safety reports, reviews and the delivery fund ledger are kept.')}
         </p>
         {retention && (
           <>
             <ul className="text-sm grid sm:grid-cols-2 gap-x-6 gap-y-1">
               {Object.entries(retention.rules as Record<string, number>).map(([k, days]) => (
                 <li key={k} className="flex justify-between gap-3 border-b border-emerald-50 py-1">
-                  <span>{RULE_LABEL[k] ?? k}</span>
-                  <span className="text-provecho-muted whitespace-nowrap">{days >= 365 ? `${Math.round(days / 365)} yr` : `${days} days`}</span>
+                  <span>{RULE_LABEL[k] ? T(RULE_LABEL[k]) : k}</span>
+                  <span className="text-provecho-muted whitespace-nowrap">{days >= 365 ? trf(lang, '{n} yr', { n: Math.round(days / 365) }) : trf(lang, '{n} days', { n: days })}</span>
                 </li>
               ))}
             </ul>
             <p className="text-sm text-provecho-muted">
               {retention.last_run
-                ? `Last run ${fmt(retention.last_run.created_at)}${retention.last_run.automatic ? ' (automatic)' : ''}: ${summary(retention.last_run.metadata)}.`
-                : 'Not run yet.'}
+                ? trf(lang, 'Last run {when}{auto}: {summary}.', { when: fmt(retention.last_run.created_at, localeFor(lang)), auto: retention.last_run.automatic ? T(' (automatic)') : '', summary: summary(retention.last_run.metadata) })
+                : T('Not run yet.')}
             </p>
           </>
         )}
         <button type="button" className="btn-secondary !py-2" disabled={busy} onClick={run}>
-          {busy ? 'Running…' : 'Run clean-up now'}
+          {busy ? T('Running…') : T('Run clean-up now')}
         </button>
       </div>
     </section>

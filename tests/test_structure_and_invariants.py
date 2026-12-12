@@ -129,6 +129,42 @@ class TestProvechoDesignInvariants(unittest.TestCase):
                 if not re.search(r"(^|\n)\s*'" + re.escape(esc) + r"':", block):
                     self.fail(f"{lang} translation missing for donate form text: {text!r}")
 
+    def test_admin_screens_texts_are_translated(self):
+        """Every text the translated admin screens show through T()/trf() or label maps has Kannada and Hindi."""
+        import re
+
+        fe = ROOT / "frontend"
+        files = ["app/dashboard/admin/page.tsx"] + [
+            "components/admin/" + n
+            for n in ("AdminUsers", "OrgDocuments", "AdminAuditLog", "AdminReviewDisputes", "AdminSecurity", "AdminVolunteers")
+        ]
+        lit = r"(?:'((?:[^'\\\n]|\\.)*)'|\"((?:[^\"\\\n]|\\.)*)\")"
+        english = set()
+        for f in files:
+            src = (fe / (f if f.endswith(".tsx") else f + ".tsx")).read_text(encoding="utf-8")
+            for m in re.finditer(r"(?<![A-Za-z0-9_])(?:T|trf)\((?:lang, )?" + lit, src):
+                value = m.group(1) if m.group(1) is not None else m.group(2)
+                english.add(value.replace("\\'", "'"))
+            for m in re.finditer(r"(?:RULE_LABEL|RESULT_LABEL)[^=]*=\s*\{(.*?)\};", src, re.S):
+                english |= set(re.findall(r": '([^']+)'", m.group(1)))
+        # texts chosen by a condition inside trf(lang, cond ? 'a' : 'b', ...)
+        sec = (fe / "components/admin/AdminSecurity.tsx").read_text(encoding="utf-8")
+        english |= {"High: {title}", "Check: {title}"}
+        vol = (fe / "components/admin/AdminVolunteers.tsx").read_text(encoding="utf-8")
+        english |= {"Add a reason before you reject {name}.", "Add a reason before you suspend {name}.", "pending", "verified", "rejected", "suspended"}
+        page = (fe / "app/dashboard/admin/page.tsx").read_text(encoding="utf-8")
+        english |= {"{name} is now verified and gets the verified donor badge.", "{name} is now verified and can request food."}
+        users = (fe / "components/admin/AdminUsers.tsx").read_text(encoding="utf-8")
+        english |= {"{name} is restored.", "{name} is suspended and can no longer sign in."}
+        self.assertGreater(len(english), 100)
+        tables = (fe / "services/i18n-admin.ts").read_text(encoding="utf-8")
+        blocks = {"kn": tables.split("ADMIN_KN", 1)[1].split("ADMIN_HI", 1)[0], "hi": tables.split("ADMIN_HI", 1)[1]}
+        for lang, block in blocks.items():
+            for text in sorted(english):
+                esc = text.replace("\\", "\\\\").replace("'", "\\'")
+                if not re.search(r"(^|\n)\s*'" + re.escape(esc) + r"':", block):
+                    self.fail(f"{lang} translation missing for admin text: {text!r}")
+
     def test_volunteer_dashboard_texts_are_translated(self):
         """Every text the volunteer dashboard shows through T()/tr()/trf() has Kannada and Hindi."""
         import re

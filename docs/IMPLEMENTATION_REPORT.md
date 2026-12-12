@@ -23,6 +23,7 @@ live Supabase project first.
 | 13. Volunteer dashboard in Kannada and Hindi | this PR | none | Volunteer dashboard (profile form, tasks, codes, costs, past deliveries) in Kannada and Hindi; a test checks every text has both. Server error messages, the "shared" cost wording with percentages, and the cost panel stay English |
 | 14. Cost panel and review form in Kannada and Hindi, account menu | this PR | none | Cost panel, "Rate this donation" form, star labels and cost options in Kannada and Hindi (tested). The top bar now shows "My dashboard" and a sign-out button when someone is signed in, instead of always "Sign in" |
 | 15. Donate form in Kannada and Hindi | this PR | none | All 7 steps of the donate form (labels, hints, validation messages, success screen, photo dialog) in Kannada and Hindi (services/i18n-donate.ts); a test checks every text has both. Wording not reviewed by a native speaker. Admin screens still English. |
+| 16. Admin console (first part) in Kannada and Hindi | this PR | none | Console page and its verification list, People, Volunteer approvals, Review disputes, Security alerts and clean-up, Audit log, document list in Kannada and Hindi (services/i18n-admin.ts); tested. Raw data (audit action names, alert texts, server errors) stays English. Incidents, Logistics and Costs panels are still English. |
 
 ## Spec coverage after Phase 14
 
