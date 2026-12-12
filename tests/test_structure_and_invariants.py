@@ -100,6 +100,32 @@ class TestProvechoDesignInvariants(unittest.TestCase):
                 if not re.search(r"(^|\n)\s*'" + re.escape(esc) + r"':", block):
                     self.fail(f"{lang} translation missing for donor dashboard text: {text!r}")
 
+    def test_volunteer_dashboard_texts_are_translated(self):
+        """Every text the volunteer dashboard shows through T()/tr()/trf() has Kannada and Hindi."""
+        import re
+
+        fe = ROOT / "frontend"
+        page = (fe / "app/dashboard/volunteer/page.tsx").read_text(encoding="utf-8")
+        english = set()
+        lit = r"(?:'((?:[^'\\\n]|\\.)*)'|\"((?:[^\"\\\n]|\\.)*)\")"
+        for m in re.finditer(r"(?<![A-Za-z0-9_])(?:T|trf|tr)\((?:lang, )?" + lit, page):
+            value = m.group(1) if m.group(1) is not None else m.group(2)
+            english.add(value.replace("\\'", "'"))
+        english |= {"Vehicle", "Bicycle", "Car", "Van", "Sign in as a Volunteer to see and take delivery tasks."}
+        costs = (fe / "lib/costs.ts").read_text(encoding="utf-8")
+        who = costs.split("export function whoPays", 1)[1].split("default:", 1)[0]
+        english |= set(re.findall(r"return '([^'$]+)'", who))
+        self.assertGreater(len(english), 60)
+        tables = (fe / "services/i18n-volunteer.ts").read_text(encoding="utf-8")
+        kn = tables.split("VOLUNTEER_KN", 1)[1].split("VOLUNTEER_HI", 1)[0]
+        hi = tables.split("VOLUNTEER_HI", 1)[1]
+        for lang, block in (("kn", kn), ("hi", hi)):
+            for text in sorted(english):
+                esc = re.escape(text.replace("\\", "\\\\").replace("'", "\\'"))
+                dq = re.escape(text)
+                if not (re.search(r"(^|\n)\s*'" + esc + r"':", block) or re.search(r'(^|\n)\s*"' + dq + r'":', block)):
+                    self.fail(f"{lang} translation missing for volunteer dashboard text: {text!r}")
+
     def test_receiver_dashboard_texts_are_translated(self):
         """Every text the receiver dashboard and its shared panels show through tr()/T()/trf() has Kannada and Hindi."""
         import re
