@@ -111,6 +111,7 @@ export class NotificationsController {
   constructor(
     private readonly db: DatabaseService,
     private readonly email: EmailWorker,
+    private readonly push: PushWorker,
   ) {}
 
   @Get()
@@ -146,7 +147,12 @@ export class NotificationsController {
        FROM users u LEFT JOIN notification_preferences p ON p.user_id = u.id WHERE u.id = $1`,
       [req.user.id],
     );
-    return { ...rows[0], email_configured: this.email.isConfigured(), role: req.user.role };
+    return {
+      ...rows[0],
+      email_configured: this.email.isConfigured(),
+      push_configured: this.push.isConfigured(),
+      role: req.user.role,
+    };
   }
 
   @Patch(':id/read')

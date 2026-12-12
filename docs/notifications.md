@@ -98,12 +98,22 @@ A worker sends the queue every 15 seconds with `firebase-admin`:
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | The Firebase service account key, as one line of JSON. Leave empty to keep push off |
 | `DISABLE_PUSH_JOB=true` | Stop the worker |
 
+On the site, **Notifications > Alerts on this phone or computer** asks the browser for permission, gets a device token
+from Firebase (`frontend/lib/push.ts`) and saves it. One device per account: switching it on elsewhere replaces the earlier
+device. Pushes are shown by `frontend/public/push-sw.js`, a push-only service worker registered with scope `/push/`, so it
+never controls or caches pages. Tapping an alert opens its page (links to other sites are replaced with `/notifications`).
+On iPhone, web push only works after adding Provecho to the Home Screen (iOS 16.4+).
+
+The site needs these Vercel variables, all from the same Firebase project (Project settings): `NEXT_PUBLIC_FIREBASE_API_KEY`,
+`NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID` (General tab,
+web app config) and `NEXT_PUBLIC_FIREBASE_VAPID_KEY` (Cloud Messaging tab, Web Push certificates key pair). These are public
+values. The switch says push isn't switched on until both these and the backend key are set.
+
 A device registers with `PATCH /notifications/preferences` and `{ "pushEnabled": true, "fcmToken": "..." }`. Admins can
 check `GET /admin/push/status` (Firebase on or off, devices registered, last 24 hours of results).
 
 ## Not done
 
-- The site doesn't ask for push permission or send a device token yet, so push (below) reaches nobody until it does.
 - SMS and WhatsApp.
 - Kannada and Hindi text for notifications and emails.
 - Per-event email switches (today email is one switch).
