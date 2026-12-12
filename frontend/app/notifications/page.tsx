@@ -7,13 +7,14 @@ import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { FormAlert } from '@/components/FormAlert';
 import { apiRequest } from '@/services/api';
+import { useApp } from '@/components/AppContext';
 import { AppNotification, NotificationPrefs, TONE_CLASS, timeAgo, toneFor } from '@/lib/notifications';
 
-const SWITCHES: { key: keyof NotificationPrefs; label: string; hint: string }[] = [
-  { key: 'claim_updates', label: 'Requests and deliveries', hint: 'New requests, accepted or declined, volunteer assigned, delivered, review and cost updates.' },
-  { key: 'pickup_reminders', label: 'Pickup reminders', hint: 'A nudge when food you need to collect or deliver is about to run out of safe time.' },
-  { key: 'nearby_food_alerts', label: 'New food nearby', hint: 'Receivers only: food near you that matches the types you accept.' },
-  { key: 'email_enabled', label: 'Also send email', hint: 'Emails carry the same short message and a link. Never an address or code.' },
+const SWITCH_KEYS: { key: keyof NotificationPrefs; label: 'prefClaimLabel' | 'prefReminderLabel' | 'prefNearbyLabel' | 'prefEmailLabel'; hint: 'prefClaimHint' | 'prefReminderHint' | 'prefNearbyHint' | 'prefEmailHint' }[] = [
+  { key: 'claim_updates', label: 'prefClaimLabel', hint: 'prefClaimHint' },
+  { key: 'pickup_reminders', label: 'prefReminderLabel', hint: 'prefReminderHint' },
+  { key: 'nearby_food_alerts', label: 'prefNearbyLabel', hint: 'prefNearbyHint' },
+  { key: 'email_enabled', label: 'prefEmailLabel', hint: 'prefEmailHint' },
 ];
 
 const PREF_FIELD: Record<string, string> = {
@@ -24,6 +25,8 @@ const PREF_FIELD: Record<string, string> = {
 };
 
 export default function NotificationsPage() {
+  const { t } = useApp();
+  const SWITCHES = SWITCH_KEYS.map((s) => ({ key: s.key, label: t[s.label], hint: t[s.hint] }));
   const [items, setItems] = useState<AppNotification[]>([]);
   const [prefs, setPrefs] = useState<(NotificationPrefs & { role?: string }) | null>(null);
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
@@ -38,11 +41,11 @@ export default function NotificationsPage() {
       setPrefs(p);
       setNotice(null);
     } catch {
-      setNotice('Sign in to see your notifications.');
+      setNotice(t.notifSignIn);
     } finally {
       setLoaded(true);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     load();
@@ -67,10 +70,10 @@ export default function NotificationsPage() {
     setPrefs({ ...prefs, [key]: value });
     try {
       await apiRequest('/notifications/preferences', { method: 'PATCH', body: JSON.stringify(body) });
-      setMsg({ tone: 'success', text: 'Saved.' });
+      setMsg({ tone: 'success', text: t.prefSaved });
     } catch (err: any) {
       setPrefs(before);
-      setMsg({ tone: 'error', text: err?.message || 'Could not save that.' });
+      setMsg({ tone: 'error', text: err?.message || t.prefSaveFailed });
     }
   };
 
@@ -84,7 +87,7 @@ export default function NotificationsPage() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="text-3xl font-semibold flex items-center gap-2.5">
             <Bell className="w-7 h-7 text-provecho-primary" aria-hidden="true" />
-            <span>Notifications</span>
+            <span>{t.notifTitle}</span>
           </h1>
           <button
             type="button"
@@ -93,14 +96,14 @@ export default function NotificationsPage() {
             className="touch-target px-4 py-2 rounded-xl border border-emerald-200 text-sm font-semibold flex items-center gap-1.5 hover:bg-provecho-light disabled:opacity-50"
           >
             <CheckCheck className="w-4 h-4" aria-hidden="true" />
-            <span>Mark all as read</span>
+            <span>{t.notifMarkAllRead}</span>
           </button>
         </div>
 
-        {notice && <FormAlert tone="info">{notice} <Link href="/login" className="underline font-semibold">Sign in</Link></FormAlert>}
+        {notice && <FormAlert tone="info">{notice} <Link href="/login" className="underline font-semibold">{t.notifSignInLink}</Link></FormAlert>}
 
         {!notice && (
-          <div role="tablist" aria-label="Show" className="inline-flex rounded-full border border-emerald-100 bg-white p-1 text-sm font-semibold">
+          <div role="tablist" aria-label={t.notifShow} className="inline-flex rounded-full border border-emerald-100 bg-white p-1 text-sm font-semibold">
             {(['all', 'unread'] as const).map((f) => (
               <button
                 key={f}
@@ -109,7 +112,7 @@ export default function NotificationsPage() {
                 onClick={() => setFilter(f)}
                 className={`px-4 py-1.5 rounded-full ${filter === f ? 'bg-provecho-primary text-white' : 'text-provecho-muted'}`}
               >
-                {f === 'all' ? 'All' : `Unread${unread ? ` (${unread})` : ''}`}
+                {f === 'all' ? t.notifAll : `${t.notifUnread}${unread ? ` (${unread})` : ''}`}
               </button>
             ))}
           </div>
@@ -118,7 +121,7 @@ export default function NotificationsPage() {
         <ul className="bg-white rounded-3xl border border-emerald-100 divide-y divide-emerald-100 overflow-hidden">
           {loaded && shown.length === 0 && (
             <li className="p-6 text-sm text-provecho-muted">
-              {filter === 'unread' ? 'Nothing unread.' : 'You have no notifications right now.'}
+              {filter === 'unread' ? t.notifNothingUnread : t.notifNone}
             </li>
           )}
           {shown.map((n) => {
@@ -131,10 +134,10 @@ export default function NotificationsPage() {
                 <div className="min-w-0">
                   <p className="font-bold text-provecho-text flex flex-wrap items-center gap-2">
                     {n.title}
-                    {!n.is_read && <span className="text-[0.65rem] font-bold uppercase tracking-wide bg-provecho-primary text-white rounded-full px-2 py-0.5">New</span>}
+                    {!n.is_read && <span className="text-[0.65rem] font-bold uppercase tracking-wide bg-provecho-primary text-white rounded-full px-2 py-0.5">{t.notifNew}</span>}
                   </p>
                   <p className="text-sm text-provecho-muted mt-1">{n.body}</p>
-                  <p className="text-xs text-provecho-muted mt-2">{timeAgo(n.created_at)}</p>
+                  <p className="text-xs text-provecho-muted mt-2">{timeAgo(n.created_at, Date.now(), t)}</p>
                 </div>
               </div>
             );
@@ -156,7 +159,7 @@ export default function NotificationsPage() {
 
         {prefs && (
           <section className="bg-white rounded-3xl border border-emerald-100 p-6 space-y-4" aria-labelledby="prefs-title">
-            <h2 id="prefs-title" className="text-xl font-semibold">What you hear about</h2>
+            <h2 id="prefs-title" className="text-xl font-semibold">{t.prefsTitle}</h2>
             {msg && <FormAlert tone={msg.tone}>{msg.text}</FormAlert>}
             <ul className="divide-y divide-emerald-50">
               {SWITCHES.filter((s) => s.key !== 'nearby_food_alerts' || prefs.role === 'receiver').map((s) => (
@@ -168,7 +171,7 @@ export default function NotificationsPage() {
                     </p>
                     <p className="text-sm text-provecho-muted">{s.hint}</p>
                     {s.key === 'email_enabled' && !prefs.email_configured && (
-                      <p className="text-sm text-amber-800 mt-1">Email isn&apos;t switched on for the site yet, so nothing is sent for now. Your choice is saved for when it is.</p>
+                      <p className="text-sm text-amber-800 mt-1">{t.prefEmailOff}</p>
                     )}
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
@@ -187,7 +190,7 @@ export default function NotificationsPage() {
             </ul>
             <p className="text-sm text-provecho-muted flex gap-2">
               <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-              Food safety alerts, account and verification decisions, and problems reported on a delivery are always shown. A food safety alert is also always emailed.
+              {t.prefAlways}
             </p>
           </section>
         )}

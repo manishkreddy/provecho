@@ -16,9 +16,10 @@ live Supabase project first.
 | 6. Cost model | #37 | 009 | Fuel and packaging estimates, who-pays arrangements and agreements gating volunteer offers, volunteer reimbursement records, community delivery fund ledger, public `/delivery-fund` page |
 | 7. Privacy, security, docs | #38 | 010 | Account deletion, data download, server-side consent records, daily retention clean-up, admin two-step sign-in, audit log viewer, security alerts, people search/suspend, the six spec documents |
 | 8. Notifications | #39 | 011 | A notification for every request and delivery step, pickup reminders, nearby food alerts, preferences enforced in the database, notification bell and settings page, email queue and SMTP worker (off until configured) |
-| 9. Private documents | this PR | 012 | Organisations upload verification documents (PDF/JPG/PNG, 3 MB, five files); only the owner and admins can open them, admin views are audit-logged, files go when the account is deleted |
+| 9. Private documents | #40 | 012 | Organisations upload verification documents (PDF/JPG/PNG, 3 MB, five files); only the owner and admins can open them, admin views are audit-logged, files go when the account is deleted |
+| 10. Kannada and Hindi | this PR | none | Notifications page and bell, notification settings, verification document upload, Find Food filters and sort, in Kannada and Hindi (wording not yet reviewed by a native speaker; a test checks every filter label has both) |
 
-## Spec coverage after Phase 9
+## Spec coverage after Phase 10
 
 Built: Parts 1–9 core flows (roles, donor categories, listings with safety
 declarations, Find Food, reviews and badges, logistics, cost model as records),
@@ -34,7 +35,7 @@ Not built yet:
   legal advice (80G, FCRA). The owner chose "record only" for now.
 - **Road distances and routing.** Distances are straight-line; ml-service
   routing (PR 2) is not wired in.
-- **Kannada and Hindi** strings for screens added in Phases 2–7.
+- **Kannada and Hindi** for the other screens added in Phases 2–9 (dashboards, donate form, admin). Notification titles and text are written by the server in English and are not translated yet.
 - **Legal pages** are drafts with placeholders (entity, grievance officer,
   dates) and need a lawyer's review (`docs/legal-compliance.md`).
 

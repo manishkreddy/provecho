@@ -4,10 +4,12 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Bell } from 'lucide-react';
 import { apiRequest } from '@/services/api';
+import { useApp } from './AppContext';
 import { supabase } from '@/services/supabase';
 
 /** Bell with the unread count. Only shown to signed-in people; checks every few minutes while the tab is open. */
 export function NotificationBell() {
+  const { t } = useApp();
   const [signedIn, setSignedIn] = useState(false);
   const [unread, setUnread] = useState(0);
 
@@ -50,7 +52,7 @@ export function NotificationBell() {
     <Link
       href="/notifications"
       className="relative inline-flex items-center justify-center w-11 h-11 rounded-full border border-emerald-100 bg-white/70 hover:bg-provecho-light text-provecho-text"
-      aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
+      aria-label={unread > 0 ? t.notifBellUnread(unread) : t.notifBellLabel}
     >
       <Bell className="w-5 h-5" aria-hidden="true" />
       {unread > 0 && (

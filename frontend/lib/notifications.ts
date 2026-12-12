@@ -39,12 +39,26 @@ export const TONE_CLASS: Record<NotificationTone, string> = {
   info: 'bg-slate-100 text-slate-700',
 };
 
-export function timeAgo(iso: string, now = Date.now()): string {
+export interface TimeAgoText {
+  notifJustNow: string;
+  notifMinAgo: (n: number) => string;
+  notifHoursAgo: (n: number) => string;
+  notifDaysAgo: (n: number) => string;
+}
+
+const EN_TIME: TimeAgoText = {
+  notifJustNow: 'just now',
+  notifMinAgo: (n) => `${n} min ago`,
+  notifHoursAgo: (n) => `${n} hour${n === 1 ? '' : 's'} ago`,
+  notifDaysAgo: (n) => `${n} day${n === 1 ? '' : 's'} ago`,
+};
+
+/** "5 min ago", in the language of `text` (the site's translation dictionary; English when left out). */
+export function timeAgo(iso: string, now = Date.now(), text: TimeAgoText = EN_TIME): string {
   const mins = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60000));
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins} min ago`;
+  if (mins < 1) return text.notifJustNow;
+  if (mins < 60) return text.notifMinAgo(mins);
   const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
-  const days = Math.round(hours / 24);
-  return `${days} day${days === 1 ? '' : 's'} ago`;
+  if (hours < 24) return text.notifHoursAgo(hours);
+  return text.notifDaysAgo(Math.round(hours / 24));
 }
