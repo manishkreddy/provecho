@@ -43,6 +43,7 @@ import {
   completeDelivery,
 } from './logistics.service';
 import { COST_ARRANGEMENTS, CostArrangement } from '../costs/cost-rules';
+import { notifyUsers } from '../notifications/notify';
 
 class UpdatePickupStatusDto {
   @IsIn(['confirmed', 'volunteer_assigned', 'en_route', 'picked_up', 'delivered', 'no_show'])
@@ -276,12 +277,20 @@ export class PickupsController {
         throw new BadRequestException('This claim is no longer active');
       }
 
+      const others = [current.donor_user_id, current.receiver_user_id, current.volunteer_user_id].filter((u) => u && u !== userId);
+      const { rows: titleRows } = await client.query(
+        `SELECT fl.title FROM claims c JOIN food_listings fl ON fl.id = c.listing_id WHERE c.id = $1`,
+        [current.claim_id],
+      );
+      const foodTitle: string = titleRows[0]?.title ?? 'the food';
+
       if (dto.status === 'delivered') {
         if (dto.notes) {
           await client.query(`UPDATE pickups SET handover_notes = $2 WHERE id = $1`, [pickupId, dto.notes]);
         }
         const row = await completeDelivery(client, { ...current, delivery_mode: current.delivery_mode ?? 'self_pickup' });
         if (!row) throw new BadRequestException('Pickup not found');
+        await notifyUsers(client, others, 'delivered', 'Food delivered', `"${foodTitle}" has reached the receiver. Thank you!`, '/dashboard');
         return row;
       }
 
@@ -297,6 +306,11 @@ export class PickupsController {
         [pickupId, dto.status, dto.notes ?? null],
       );
       if (rows.length === 0) throw new BadRequestException('Pickup not found');
+      if (dto.status === 'picked_up') {
+        await notifyUsers(client, others, 'collected', 'Food collected', `"${foodTitle}" has been collected.`, '/dashboard');
+      } else if (dto.status === 'no_show') {
+        await notifyUsers(client, others, 'no_show', 'Pickup did not happen', `The pickup of "${foodTitle}" was marked as not collected.`, '/dashboard');
+      }
       return rows[0];
     });
   }

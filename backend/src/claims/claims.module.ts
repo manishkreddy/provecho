@@ -19,6 +19,7 @@ import { DatabaseService } from '../common/database.service';
 import { SupabaseJwtGuard } from '../common/supabase-jwt.guard';
 import { Roles, RolesGuard } from '../common/roles.guard';
 import { DELIVERY_MODES, DeliveryMode, notifyNearbyVolunteers } from '../pickups/logistics.service';
+import { notifyUsers } from '../notifications/notify';
 import { COST_AGREED_SQL, COST_ARRANGEMENTS, CostArrangement } from '../costs/cost-rules';
 import { recomputePickupEstimate, releaseFundAllocation } from '../costs/costs.service';
 
@@ -106,6 +107,29 @@ export class ClaimsService {
            WHERE id = $1 AND receiver_user_id = $2 AND status = 'pending'`,
           [claim.claim_id, receiverUserId, dto.deliveryMode, arrangement, arrangement === 'shared' ? dto.donorSharePercent : null],
         );
+      }
+      if (claim?.claim_id) {
+        // Tell the donor. The dedupe key means a retried request doesn't notify twice.
+        // The request already exists, so a notification problem must never fail it.
+        try {
+          const { rows: info } = await this.db.query(
+            `SELECT fl.donor_user_id, fl.title, fl.quantity_unit FROM claims c JOIN food_listings fl ON fl.id = c.listing_id WHERE c.id = $1`,
+            [claim.claim_id],
+          );
+          if (info[0]) {
+            await notifyUsers(
+              this.db,
+              [info[0].donor_user_id],
+              'request_received',
+              'New request for your food',
+              `A verified organisation asked for ${dto.requestedQuantity} ${info[0].quantity_unit} of "${info[0].title}". Please accept or decline soon.`,
+              '/dashboard/donor',
+              `request:${claim.claim_id}`,
+            );
+          }
+        } catch {
+          /* the donor still sees the request on their dashboard */
+        }
       }
       return claim ? { ...claim, delivery_mode: dto.deliveryMode ?? 'self_pickup' } : claim;
     } catch (err: any) {
@@ -259,8 +283,9 @@ export class ClaimsService {
         receiver_user_id: string;
         requested_quantity: number;
         status: string;
+        title: string;
       }>(
-        `SELECT c.id, c.listing_id, fl.donor_user_id, c.receiver_user_id, c.requested_quantity, c.status
+        `SELECT c.id, c.listing_id, fl.donor_user_id, c.receiver_user_id, c.requested_quantity, c.status, fl.title
          FROM claims c
          JOIN food_listings fl ON fl.id = c.listing_id
          WHERE c.id = $1 FOR UPDATE OF c`,
@@ -317,6 +342,26 @@ export class ClaimsService {
          WHERE id = $1`,
         [claim.listing_id, claim.requested_quantity],
       );
+
+      if (action === 'rejected') {
+        await notifyUsers(
+          client,
+          [claim.receiver_user_id],
+          'request_rejected',
+          'Your request was declined',
+          `The donor couldn't give you "${claim.title}".${reason?.trim() ? ` Reason: ${reason.trim().slice(0, 200)}` : ''} Other food nearby may suit you.`,
+          '/find-food',
+        );
+      } else {
+        await notifyUsers(
+          client,
+          [claim.donor_user_id],
+          'request_cancelled',
+          'A request was cancelled',
+          `The receiver cancelled their request for "${claim.title}". The food is available to others again.`,
+          '/dashboard/donor',
+        );
+      }
 
       return { claimId, status: action };
     });

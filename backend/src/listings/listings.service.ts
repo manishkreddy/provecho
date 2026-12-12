@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../common/database.service';
 import { DonorsService } from '../donors/donors.service';
+import { alertNearbyReceivers } from '../notifications/scheduled-alerts';
 import { CURRENT_DECLARATION_VERSION, CreateListingDto, UpdateListingDto } from './listings.dto';
 import { SearchFilters, buildSearchWhere, orderBySql } from './search-filters';
 import { LISTING_TRANSPORT_COST_SQL } from '../costs/cost-rules';
@@ -323,6 +324,7 @@ ${LISTING_CARD_COLUMNS}
          VALUES ($1, $2, $3, $4)`,
         [listing.id, donorUserId, dto.isDraft ? 'draft_saved' : 'listed', JSON.stringify({ title: dto.title })],
       );
+      if (!dto.isDraft) await alertNearbyReceivers(client, listing.id);
 
       return listing;
     });
