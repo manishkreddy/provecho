@@ -285,7 +285,19 @@ export default function FoodDetailsPage() {
                   </Link>
                 </FormAlert>
               )}
-              {errorMsg && <FormAlert tone="error">{errorMsg}</FormAlert>}
+              {errorMsg && (
+                <FormAlert tone="error">
+                  {errorMsg}
+                  {/register your receiver organisation|not verified yet/i.test(errorMsg) && (
+                    <>
+                      {' '}
+                      <Link href="/dashboard/receiver/organisation" className="font-semibold underline underline-offset-4">
+                        {/register/i.test(errorMsg) ? 'Register your organisation' : 'Check your organisation status'}
+                      </Link>
+                    </>
+                  )}
+                </FormAlert>
+              )}
 
               {listing.status === 'suspended' && (
                 <FormAlert tone="error" title="Paused for a food safety check">
