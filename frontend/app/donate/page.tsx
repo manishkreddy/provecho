@@ -38,6 +38,8 @@ import { prefersReducedMotion } from '@/lib/motion';
 import { ALLERGEN_OPTIONS, BENGALURU_CENTRE, Listing } from '@/lib/listings';
 import { DIET_TYPES, FOOD_FORMS, PACKING_STYLES } from '@/lib/donors';
 import { stripImageMetadata } from '@/lib/image';
+import { useApp } from '@/components/AppContext';
+import { localeFor, tr, trf } from '@/services/i18n-labels';
 
 const LocationPicker = dynamic(() => import('@/components/LocationPicker').then((m) => m.LocationPicker), {
   ssr: false,
@@ -187,6 +189,9 @@ function toLocalInput(d: Date) {
 }
 
 export default function DonateFoodPage() {
+  const { lang } = useApp();
+  /** Texts in this file are English keys; tr() looks up the Kannada or Hindi wording. */
+  const T = (s: string) => tr(lang, s);
   const [step, setStep] = useState(1);
   const [form, setForm] = useState<DraftForm>(EMPTY);
   const [startedAt, setStartedAt] = useState(() => Date.now());
@@ -238,7 +243,7 @@ export default function DonateFoodPage() {
           const savedStep = saved.v === DRAFT_VERSION ? saved.step : OLD_TO_NEW_STEP[saved.step] ?? 1;
           setStep(Math.min(Math.max(1, savedStep), TOTAL_STEPS));
         }
-        setNotice('We restored your saved draft.');
+        setNotice(T('We restored your saved draft.'));
       }
     } catch {
       /* ignore */
@@ -290,33 +295,33 @@ export default function DonateFoodPage() {
   const validate = (s: number): string | null => {
     switch (s) {
       case 2:
-        return form.title.trim().length < 3 ? 'Please tell us the name of the food.' : null;
+        return form.title.trim().length < 3 ? T('Please tell us the name of the food.') : null;
       case 3:
-        if (!form.foodForm) return 'Please say whether the food is cooked, raw or packaged.';
-        return form.quantity < 1 ? 'Please add how much food there is.' : null;
+        if (!form.foodForm) return T('Please say whether the food is cooked, raw or packaged.');
+        return form.quantity < 1 ? T('Please add how much food there is.') : null;
       case 4:
-        if (Number.isNaN(preparedAt.getTime())) return 'Please choose when the food was prepared.';
-        if (preparedAt.getTime() > Date.now() + 5 * 60_000) return 'The preparation time can’t be in the future.';
-        if (!safeUntil || Number.isNaN(safeUntil.getTime())) return 'Please choose until when the food is safe to eat.';
-        if (safeUntil.getTime() <= Date.now()) return 'The safe-to-eat time must be later than now.';
-        if (safeUntil.getTime() <= preparedAt.getTime()) return 'The safe-to-eat time must be after it was prepared.';
+        if (Number.isNaN(preparedAt.getTime())) return T('Please choose when the food was prepared.');
+        if (preparedAt.getTime() > Date.now() + 5 * 60_000) return T('The preparation time can’t be in the future.');
+        if (!safeUntil || Number.isNaN(safeUntil.getTime())) return T('Please choose until when the food is safe to eat.');
+        if (safeUntil.getTime() <= Date.now()) return T('The safe-to-eat time must be later than now.');
+        if (safeUntil.getTime() <= preparedAt.getTime()) return T('The safe-to-eat time must be after it was prepared.');
         if (form.pickupKey === 'custom') {
           const { start, end } = pickupWindow;
-          if (!end) return 'Please choose until when the food can be picked up.';
-          if (start && end.getTime() <= start.getTime()) return 'The pickup time must end after it starts.';
-          if (end.getTime() > safeUntil.getTime()) return 'Pickup must finish by the safe-to-eat time.';
-          if (end.getTime() <= Date.now()) return 'The pickup time must end later than now.';
+          if (!end) return T('Please choose until when the food can be picked up.');
+          if (start && end.getTime() <= start.getTime()) return T('The pickup time must end after it starts.');
+          if (end.getTime() > safeUntil.getTime()) return T('Pickup must finish by the safe-to-eat time.');
+          if (end.getTime() <= Date.now()) return T('The pickup time must end later than now.');
         }
         return null;
       case 5:
-        if (!form.dietType) return 'Please choose vegetarian, vegan, contains egg or non-vegetarian.';
-        if (!form.storage) return 'Please choose how the food is stored.';
+        if (!form.dietType) return T('Please choose vegetarian, vegan, contains egg or non-vegetarian.');
+        if (!form.storage) return T('Please choose how the food is stored.');
         if (!form.noAllergens && form.allergens.length === 0)
-          return 'Please choose any allergens, or "None of these".';
+          return T('Please choose any allergens, or "None of these".');
         return null;
       case 6:
-        if (!form.exactAddress.trim()) return 'Please add the pickup address.';
-        if (!form.approximateArea.trim()) return 'Please add the area name, for example Indiranagar.';
+        if (!form.exactAddress.trim()) return T('Please add the pickup address.');
+        if (!form.approximateArea.trim()) return T('Please add the area name, for example Indiranagar.');
         return null;
       default:
         return null;
@@ -339,9 +344,9 @@ export default function DonateFoodPage() {
   const saveDraft = () => {
     try {
       localStorage.setItem(DRAFT_KEY, JSON.stringify({ v: DRAFT_VERSION, form, step }));
-      setNotice('Draft saved on this device. You can come back and finish later.');
+      setNotice(T('Draft saved on this device. You can come back and finish later.'));
     } catch {
-      setNotice('Could not save the draft on this device.');
+      setNotice(T('Could not save the draft on this device.'));
     }
   };
 
@@ -357,10 +362,10 @@ export default function DonateFoodPage() {
       const res = await fetch(url, { headers: { Accept: 'application/json' } });
       const rows = await res.json();
       setResults(rows);
-      if (rows.length === 0) setStepError('No places found. Try a landmark or street name, or drag the pin on the map.');
+      if (rows.length === 0) setStepError(T('No places found. Try a landmark or street name, or drag the pin on the map.'));
       else setStepError(null);
     } catch {
-      setStepError('Address search is not available right now. You can drag the pin on the map instead.');
+      setStepError(T('Address search is not available right now. You can drag the pin on the map instead.'));
     } finally {
       setSearching(false);
     }
@@ -382,7 +387,7 @@ export default function DonateFoodPage() {
   const onPhoto = async (file?: File | null) => {
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      setStepError('Please choose a photo (JPG or PNG).');
+      setStepError(T('Please choose a photo (JPG or PNG).'));
       return;
     }
     setStepError(null);
@@ -393,7 +398,7 @@ export default function DonateFoodPage() {
     const clean = await stripImageMetadata(file);
     setPreparingPhoto(false);
     if (!clean) {
-      setStepError('This photo could not be opened. Please try another one.');
+      setStepError(T('This photo could not be opened. Please try another one.'));
       return;
     }
     setPhoto((prev) => {
@@ -404,14 +409,14 @@ export default function DonateFoodPage() {
 
   const previewListing: Listing = {
     id: 'preview',
-    title: form.title || 'Your food',
+    title: form.title || T('Your food'),
     availableQuantity: form.quantity,
     quantityUnit: form.unit,
-    approximateArea: form.approximateArea || 'Your area',
+    approximateArea: form.approximateArea || T('Your area'),
     city: form.city,
     preparedAt: preparedAt.toISOString(),
     safeUntil: (safeUntil ?? new Date(Date.now() + 3 * HOUR)).toISOString(),
-    categoryName: CATEGORIES.find((c) => c.slug === form.categorySlug)?.label ?? '',
+    categoryName: T(CATEGORIES.find((c) => c.slug === form.categorySlug)?.label ?? ''),
     imageUrl: photo?.url,
     dietaryTags: [],
     dietType: form.dietType || null,
@@ -442,13 +447,13 @@ export default function DonateFoodPage() {
   const publish = async () => {
     setSubmitError(null);
     if (!form.safetyConfirmed) {
-      setSubmitError('Please confirm the food safety check before publishing.');
+      setSubmitError(T('Please confirm the food safety check before publishing.'));
       return;
     }
     for (let s = FIRST_FORM_STEP; s <= LAST_FORM_STEP; s++) {
       const err = validate(s);
       if (err) {
-        setSubmitError(`Step ${s}: ${err}`);
+        setSubmitError(trf(lang, 'Step {n}: {message}', { n: s, message: err }));
         return;
       }
     }
@@ -492,10 +497,10 @@ export default function DonateFoodPage() {
     } catch (err: any) {
       setSubmitError(
         err.message === 'Failed to fetch'
-          ? 'We could not reach Provecho. Check your connection and try again. Your draft is still here.'
+          ? T('We could not reach Provecho. Check your connection and try again. Your draft is still here.')
           : /paused on your account|donor profile|open donations|could not be verified/.test(err.message || '')
             ? err.message
-            : `${err.message || 'Could not publish.'} You need to be signed in as a donor to publish.`,
+            : `${err.message || T('Could not publish.')} ${T('You need to be signed in as a donor to publish.')}`,
       );
     } finally {
       setSubmitting(false);
@@ -509,21 +514,21 @@ export default function DonateFoodPage() {
         <main id="main-content" className="flex-1 flex items-center justify-center px-4 py-16">
           <div className="max-w-md w-full card p-8 text-center space-y-5">
             <Celebration />
-            <h1 className="text-[2rem] text-provecho-text">Thank you. Your food is listed.</h1>
+            <h1 className="text-[2rem] text-provecho-text">{T('Thank you. Your food is listed.')}</h1>
             <p className="inline-flex rounded-full bg-provecho-light text-provecho-primaryDark px-4 py-2 font-bold">
-              You shared {form.quantity} {UNITS.find((u) => u.value === form.unit)?.label.toLowerCase() ?? form.unit} of {form.title.trim()}
+              {trf(lang, 'You shared {qty} {unit} of {title}', { qty: form.quantity, unit: T(UNITS.find((u) => u.value === form.unit)?.label ?? form.unit).toLowerCase(), title: form.title.trim() })}
             </p>
             <p className="text-provecho-muted">
-              Verified food receivers nearby can now see it and send a request. You choose who collects it.
+              {T('Verified food receivers nearby can now see it and send a request. You choose who collects it.')}
             </p>
             {submitted.photoSkipped && (
               <p className="text-sm rounded-2xl bg-provecho-accentTint text-provecho-accentText px-4 py-3">
-                Your photo could not be uploaded, so the listing was published without it.
+                {T('Your photo could not be uploaded, so the listing was published without it.')}
               </p>
             )}
             <div className="flex flex-col gap-3 pt-2">
               <Link href="/dashboard/donor" className="btn-primary w-full">
-                Go to my donations
+                {T('Go to my donations')}
               </Link>
               <button
                 type="button"
@@ -536,7 +541,7 @@ export default function DonateFoodPage() {
                 }}
                 className="btn-secondary w-full"
               >
-                Donate more food
+                {T('Donate more food')}
               </button>
             </div>
           </div>
@@ -547,7 +552,7 @@ export default function DonateFoodPage() {
   }
 
   const safeLabel = safeUntil && !Number.isNaN(safeUntil.getTime())
-    ? safeUntil.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
+    ? safeUntil.toLocaleTimeString(localeFor(lang), { hour: 'numeric', minute: '2-digit' })
     : null;
 
   return (
@@ -557,14 +562,14 @@ export default function DonateFoodPage() {
         {/* Progress header */}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <p className="font-bold text-provecho-muted" aria-live="polite">
-            Donate Food <span aria-hidden="true">·</span> Step {step} of {TOTAL_STEPS}
+            {T('Donate Food')} <span aria-hidden="true">·</span> {trf(lang, 'Step {step} of {total}', { step, total: TOTAL_STEPS })}
           </p>
           <button type="button" onClick={saveDraft} className="btn-secondary !py-2 !px-5 !min-h-[3rem]">
             <Save className="w-4 h-4" aria-hidden="true" />
-            Save Draft
+            {T('Save Draft')}
           </button>
         </div>
-        <ol className="grid grid-cols-7 gap-1.5 mb-8" aria-label="Donation steps">
+        <ol className="grid grid-cols-7 gap-1.5 mb-8" aria-label={T('Donation steps')}>
           {STEP_SHORT.map((label, i) => {
             const n = i + 1;
             const state = n < step ? 'done' : n === step ? 'current' : 'todo';
@@ -580,8 +585,8 @@ export default function DonateFoodPage() {
                     state === 'todo' ? 'text-provecho-muted' : 'text-provecho-primary'
                   }`}
                 >
-                  {label}
-                  <span className="sr-only">{state === 'done' ? ' (done)' : state === 'current' ? ' (current)' : ''}</span>
+                  {T(label)}
+                  <span className="sr-only">{state === 'done' ? T(' (done)') : state === 'current' ? T(' (current)') : ''}</span>
                 </span>
               </li>
             );
@@ -590,15 +595,15 @@ export default function DonateFoodPage() {
 
         {donor?.trust === 'profile_incomplete' && (
           <div role="status" className="mb-4 rounded-2xl bg-provecho-accentTint text-provecho-accentText px-4 py-3 text-sm">
-            <strong>Before you publish:</strong> finish your{' '}
-            <Link href="/dashboard/donor/profile" className="font-semibold underline">donor profile</Link> so receivers know
-            who is sharing the food. You can fill this form in first; it is saved on this device.
+            <strong>{T('Before you publish:')}</strong> {T('finish your')}{' '}
+            <Link href="/dashboard/donor/profile" className="font-semibold underline">{T('donor profile')}</Link>{' '}
+            {T('so receivers know who is sharing the food. You can fill this form in first; it is saved on this device.')}
           </div>
         )}
         {notice && (
           <p role="status" className="mb-5 flex items-center justify-between gap-3 rounded-2xl bg-provecho-light text-provecho-primaryDark px-4 py-3 text-sm font-medium">
-            {notice}
-            <button type="button" onClick={() => setNotice(null)} className="touch-target -my-3 -mr-2 flex items-center justify-center rounded-full" aria-label="Dismiss">
+            {T(notice)}
+            <button type="button" onClick={() => setNotice(null)} className="touch-target -my-3 -mr-2 flex items-center justify-center rounded-full" aria-label={T('Dismiss')}>
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
           </p>
@@ -607,15 +612,15 @@ export default function DonateFoodPage() {
         <div ref={panelRef} className="card p-6 sm:p-9 space-y-6 shadow-[0_24px_50px_rgba(28,36,31,0.06)]">
           <div className="flex items-start justify-between gap-4">
             <h1 ref={headingRef} tabIndex={-1} className="text-[clamp(1.9rem,3.6vw,2.6rem)] text-provecho-text outline-none">
-              {STEP_TITLES[step - 1]}
+              {T(STEP_TITLES[step - 1])}
             </h1>
             {photo && step !== PHOTO_STEP && step !== TOTAL_STEPS && (
               <button
                 type="button"
                 onClick={() => goTo(PHOTO_STEP)}
                 className="shrink-0 w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden ring-2 ring-provecho-border hover:ring-provecho-primary"
-                aria-label="Your food photo. Change photo"
-                title="Change photo"
+                aria-label={T('Your food photo. Change photo')}
+                title={T('Change photo')}
               >
                 <img src={photo.url} alt="" className="w-full h-full object-cover" />
               </button>
@@ -634,15 +639,15 @@ export default function DonateFoodPage() {
                 className="relative flex flex-col items-center justify-center gap-3 min-h-[280px] rounded-[24px] border-2 border-dashed border-provecho-borderStrong bg-provecho-tint cursor-pointer overflow-hidden hover:border-provecho-primary focus-within:outline focus-within:outline-[3px] focus-within:outline-provecho-primary focus-within:outline-offset-[3px]"
               >
                 {photo ? (
-                  <img src={photo.url} alt="Preview of your food photo" className="absolute inset-0 w-full h-full object-cover" />
+                  <img src={photo.url} alt={T('Preview of your food photo')} className="absolute inset-0 w-full h-full object-cover" />
                 ) : (
                   <>
                     <span className="w-16 h-16 rounded-full bg-provecho-primary text-white flex items-center justify-center">
                       <Camera className="w-8 h-8" aria-hidden="true" />
                     </span>
-                    <span className="font-bold text-lg">Snap the food to get started</span>
+                    <span className="font-bold text-lg">{T('Snap the food to get started')}</span>
                     <span className="text-sm text-provecho-muted text-center px-6">
-                      Tap here to choose a photo, or drag one in. A photo helps receivers decide quickly.
+                      {T('Tap here to choose a photo, or drag one in. A photo helps receivers decide quickly.')}
                     </span>
                   </>
                 )}
@@ -662,7 +667,7 @@ export default function DonateFoodPage() {
                 {/* Opens the back camera straight away on phones; on computers it acts like the picker above. */}
                 <label htmlFor="photo-camera" className="btn-primary cursor-pointer focus-within:outline focus-within:outline-[3px] focus-within:outline-provecho-primary focus-within:outline-offset-[3px]">
                   <Camera className="w-5 h-5" aria-hidden="true" />
-                  {photo ? 'Retake photo' : 'Take a photo'}
+                  {photo ? T('Retake photo') : T('Take a photo')}
                   <input
                     id="photo-camera"
                     type="file"
@@ -677,20 +682,18 @@ export default function DonateFoodPage() {
                 </label>
                 {photo && (
                   <button type="button" className="btn-secondary" onClick={() => setConfirmRemovePhoto(true)}>
-                    Remove photo
+                    {T('Remove photo')}
                   </button>
                 )}
               </div>
               {preparingPhoto && (
                 <p role="status" className="flex items-center gap-2 text-sm text-provecho-muted">
                   <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                  Preparing your photo…
+                  {T('Preparing your photo…')}
                 </p>
               )}
               <p className="text-sm text-provecho-muted leading-relaxed">
-                Photos are public. Show only the food: no people, faces, house numbers, vehicle plates or documents.
-                Before upload we remove hidden data such as the location your camera saved in the photo. No photo to
-                hand? Skip this step; you can come back to it before you publish.
+                {T('Photos are public. Show only the food: no people, faces, house numbers, vehicle plates or documents. Before upload we remove hidden data such as the location your camera saved in the photo. No photo to hand? Skip this step; you can come back to it before you publish.')}
               </p>
             </div>
           )}
@@ -699,28 +702,28 @@ export default function DonateFoodPage() {
             <div className="space-y-5">
               <div>
                 <label htmlFor="title" className="block font-semibold mb-2">
-                  Food name
+                  {T('Food name')}
                 </label>
                 <input
                   id="title"
                   className="field text-lg"
                   value={form.title}
                   onChange={(e) => set('title', e.target.value)}
-                  placeholder="e.g. Vegetable biryani, chapatis, bread loaves"
+                  placeholder={T('e.g. Vegetable biryani, chapatis, bread loaves')}
                   autoComplete="off"
                   maxLength={160}
                 />
               </div>
               <div>
                 <label htmlFor="note" className="block font-semibold mb-2">
-                  Short note <span className="font-normal text-provecho-muted">(optional)</span>
+                  {T('Short note')} <span className="font-normal text-provecho-muted">{T('(optional)')}</span>
                 </label>
                 <input
                   id="note"
                   className="field"
                   value={form.note}
                   onChange={(e) => set('note', e.target.value)}
-                  placeholder="e.g. Packed in sealed foil trays"
+                  placeholder={T('e.g. Packed in sealed foil trays')}
                   maxLength={200}
                 />
               </div>
@@ -730,7 +733,7 @@ export default function DonateFoodPage() {
           {step === 3 && (
             <div className="space-y-6">
               <fieldset>
-                <legend className="font-semibold mb-3">Type of food</legend>
+                <legend className="font-semibold mb-3">{T('Type of food')}</legend>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   {CATEGORIES.map(({ slug, label, unit, form: foodForm, Icon }) => {
                     const active = form.categorySlug === slug;
@@ -750,52 +753,52 @@ export default function DonateFoodPage() {
                         <span className={`w-11 h-11 rounded-2xl flex items-center justify-center ${active ? 'bg-provecho-primary text-white' : 'bg-provecho-tint text-provecho-primary'}`}>
                           <Icon className="w-6 h-6" aria-hidden="true" />
                         </span>
-                        <span className="font-bold">{label}</span>
+                        <span className="font-bold">{T(label)}</span>
                       </button>
                     );
                   })}
                 </div>
               </fieldset>
               <fieldset>
-                <legend className="font-semibold mb-3">Is it cooked, raw or packaged?</legend>
+                <legend className="font-semibold mb-3">{T('Is it cooked, raw or packaged?')}</legend>
                 <div className="flex flex-wrap gap-2">
                   {FOOD_FORMS.map((f) => (
                     <button key={f.value} type="button" role="radio" aria-checked={form.foodForm === f.value} className="chip" onClick={() => set('foodForm', f.value)}>
-                      {f.label}
+                      {T(f.label)}
                     </button>
                   ))}
                 </div>
               </fieldset>
               <div>
                 <p id="qty-label" className="font-semibold mb-3">
-                  How much?
+                  {T('How much?')}
                 </p>
                 <div className="flex flex-wrap items-center gap-3" role="group" aria-labelledby="qty-label">
-                  <button type="button" className="chip !px-5" onClick={() => set('quantity', Math.max(1, form.quantity - 5))} aria-label="Remove 5">
+                  <button type="button" className="chip !px-5" onClick={() => set('quantity', Math.max(1, form.quantity - 5))} aria-label={T('Remove 5')}>
                     −5
                   </button>
                   <input
                     type="number"
                     min={1}
                     inputMode="numeric"
-                    aria-label="Quantity"
+                    aria-label={T('Quantity')}
                     ref={qtyRef}
                     className="field !w-28 text-center text-2xl font-bold"
                     value={form.quantity}
                     onChange={(e) => set('quantity', Math.max(0, Number(e.target.value) || 0))}
                   />
                   {[5, 10, 25].map((n) => (
-                    <button key={n} type="button" className="chip !px-5" onClick={() => set('quantity', form.quantity + n)} aria-label={`Add ${n}`}>
+                    <button key={n} type="button" className="chip !px-5" onClick={() => set('quantity', form.quantity + n)} aria-label={trf(lang, 'Add {n}', { n })}>
                       +{n}
                     </button>
                   ))}
                   <label className="sr-only" htmlFor="unit">
-                    Unit
+                    {T('Unit')}
                   </label>
                   <select id="unit" className="field !w-auto" value={form.unit} onChange={(e) => set('unit', e.target.value)}>
                     {UNITS.map((u) => (
                       <option key={u.value} value={u.value}>
-                        {u.label}
+                        {T(u.label)}
                       </option>
                     ))}
                   </select>
@@ -804,7 +807,7 @@ export default function DonateFoodPage() {
               {form.unit !== 'portions' && (
                 <div>
                   <label htmlFor="servings" className="block font-semibold mb-2">
-                    About how many people can it feed? <span className="font-normal text-provecho-muted">(optional)</span>
+                    {T('About how many people can it feed?')} <span className="font-normal text-provecho-muted">{T('(optional)')}</span>
                   </label>
                   <input
                     id="servings"
@@ -823,7 +826,7 @@ export default function DonateFoodPage() {
           {step === 4 && (
             <div className="space-y-6">
               <fieldset>
-                <legend className="font-semibold mb-3">When was it prepared?</legend>
+                <legend className="font-semibold mb-3">{T('When was it prepared?')}</legend>
                 <div className="flex flex-wrap gap-2">
                   {PREPARED.map((p) => (
                     <button
@@ -837,14 +840,14 @@ export default function DonateFoodPage() {
                         if (p.key === 'custom' && !form.customPreparedAt) set('customPreparedAt', toLocalInput(new Date(Date.now() - 3 * HOUR)));
                       }}
                     >
-                      {p.label}
+                      {T(p.label)}
                     </button>
                   ))}
                 </div>
                 {form.preparedKey === 'custom' && (
                   <div className="mt-4">
                     <label htmlFor="preparedAt" className="block font-semibold mb-2">
-                      Prepared at
+                      {T('Prepared at')}
                     </label>
                     <input
                       id="preparedAt"
@@ -858,7 +861,7 @@ export default function DonateFoodPage() {
                 )}
               </fieldset>
               <fieldset>
-                <legend className="font-semibold mb-3">How long is it safe to eat?</legend>
+                <legend className="font-semibold mb-3">{T('How long is it safe to eat?')}</legend>
                 <div className="flex flex-wrap gap-2">
                   {SAFE.map((s) => (
                     <button
@@ -872,14 +875,14 @@ export default function DonateFoodPage() {
                         if (s.key === 'custom' && !form.customSafeUntil) set('customSafeUntil', toLocalInput(new Date(Date.now() + 4 * HOUR)));
                       }}
                     >
-                      {s.label}
+                      {T(s.label)}
                     </button>
                   ))}
                 </div>
                 {form.safeKey === 'custom' && (
                   <div className="mt-4">
                     <label htmlFor="safeUntil" className="block font-semibold mb-2">
-                      Safe to eat until
+                      {T('Safe to eat until')}
                     </label>
                     <input
                       id="safeUntil"
@@ -893,14 +896,14 @@ export default function DonateFoodPage() {
               </fieldset>
               {safeLabel && (
                 <p className="rounded-2xl bg-provecho-accentTint text-provecho-accentText px-4 py-3 font-semibold">
-                  Receivers will see: “Safe to eat until {safeLabel}”
+                  {trf(lang, 'Receivers will see: “Safe to eat until {time}”', { time: safeLabel })}
                 </p>
               )}
               <fieldset>
-                <legend className="font-semibold mb-3">When can it be picked up?</legend>
+                <legend className="font-semibold mb-3">{T('When can it be picked up?')}</legend>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" role="radio" aria-checked={form.pickupKey === 'until_safe'} className="chip" onClick={() => set('pickupKey', 'until_safe')}>
-                    Any time until then
+                    {T('Any time until then')}
                   </button>
                   <button
                     type="button"
@@ -916,21 +919,21 @@ export default function DonateFoodPage() {
                       }));
                     }}
                   >
-                    Set a pickup window
+                    {T('Set a pickup window')}
                   </button>
                 </div>
                 {form.pickupKey === 'custom' && (
                   <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label htmlFor="pickupStart" className="block font-semibold mb-2">From</label>
+                      <label htmlFor="pickupStart" className="block font-semibold mb-2">{T('From')}</label>
                       <input id="pickupStart" type="datetime-local" className="field" value={form.pickupStart} onChange={(e) => set('pickupStart', e.target.value)} />
                     </div>
                     <div>
-                      <label htmlFor="pickupEnd" className="block font-semibold mb-2">Until</label>
+                      <label htmlFor="pickupEnd" className="block font-semibold mb-2">{T('Until')}</label>
                       <input id="pickupEnd" type="datetime-local" className="field" value={form.pickupEnd} onChange={(e) => set('pickupEnd', e.target.value)} />
                     </div>
                     <p className="sm:col-span-2 text-sm text-provecho-muted">
-                      Requests close when the pickup window ends, even if the food is still safe.
+                      {T('Requests close when the pickup window ends, even if the food is still safe.')}
                     </p>
                   </div>
                 )}
@@ -941,28 +944,28 @@ export default function DonateFoodPage() {
           {step === 5 && (
             <div className="space-y-6">
               <fieldset>
-                <legend className="font-semibold mb-3">Vegetarian or not?</legend>
+                <legend className="font-semibold mb-3">{T('Vegetarian or not?')}</legend>
                 <div className="flex flex-wrap gap-2">
                   {DIET_TYPES.map((d) => (
                     <button key={d.value} type="button" role="radio" aria-checked={form.dietType === d.value} className="chip" onClick={() => set('dietType', d.value)}>
-                      {d.label}
+                      {T(d.label)}
                     </button>
                   ))}
                 </div>
               </fieldset>
               <fieldset>
-                <legend className="font-semibold mb-3">How is it stored?</legend>
+                <legend className="font-semibold mb-3">{T('How is it stored?')}</legend>
                 <div className="flex flex-wrap gap-2">
                   {STORAGE.map(({ value, label, Icon }) => (
                     <button key={value} type="button" role="radio" aria-checked={form.storage === value} className="chip" onClick={() => set('storage', value)}>
                       <Icon className="w-4 h-4" aria-hidden="true" />
-                      {label}
+                      {T(label)}
                     </button>
                   ))}
                 </div>
               </fieldset>
               <fieldset>
-                <legend className="font-semibold mb-3">Does it contain any of these?</legend>
+                <legend className="font-semibold mb-3">{T('Does it contain any of these?')}</legend>
                 <div className="flex flex-wrap gap-2">
                   {ALLERGENS.map((a) => {
                     const on = form.allergens.includes(a.value);
@@ -980,7 +983,7 @@ export default function DonateFoodPage() {
                           }))
                         }
                       >
-                        {a.label}
+                        {T(a.label)}
                       </button>
                     );
                   })}
@@ -990,30 +993,30 @@ export default function DonateFoodPage() {
                     className="chip"
                     onClick={() => setForm((f) => ({ ...f, noAllergens: !f.noAllergens, allergens: [] }))}
                   >
-                    None of these
+                    {T('None of these')}
                   </button>
                 </div>
                 <p className="mt-2 text-sm text-provecho-muted">
-                  Receivers will see “No allergens declared”, never “allergen-free”. If you are not sure, choose the allergens it may contain.
+                  {T('Receivers will see “No allergens declared”, never “allergen-free”. If you are not sure, choose the allergens it may contain.')}
                 </p>
               </fieldset>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor="packaging" className="block font-semibold mb-2">Packaging</label>
+                  <label htmlFor="packaging" className="block font-semibold mb-2">{T('Packaging')}</label>
                   <select id="packaging" className="field" value={form.packaging} onChange={(e) => set('packaging', e.target.value)}>
                     {PACKAGING.map((p) => (
-                      <option key={p.value} value={p.value}>{p.label}</option>
+                      <option key={p.value} value={p.value}>{T(p.label)}</option>
                     ))}
                   </select>
                 </div>
                 <div>
                   <label htmlFor="packing" className="block font-semibold mb-2">
-                    Packed as <span className="font-normal text-provecho-muted">(optional)</span>
+                    {T('Packed as')} <span className="font-normal text-provecho-muted">{T('(optional)')}</span>
                   </label>
                   <select id="packing" className="field" value={form.packingStyle} onChange={(e) => set('packingStyle', e.target.value)}>
-                    <option value="">Not sure</option>
+                    <option value="">{T('Not sure')}</option>
                     {PACKING_STYLES.map((p) => (
-                      <option key={p.value} value={p.value}>{p.label}</option>
+                      <option key={p.value} value={p.value}>{T(p.label)}</option>
                     ))}
                   </select>
                 </div>
@@ -1026,13 +1029,12 @@ export default function DonateFoodPage() {
               <div className="flex items-start gap-3 rounded-2xl bg-provecho-light text-provecho-primaryDark px-4 py-4">
                 <Lock className="w-5 h-5 mt-0.5 shrink-0" aria-hidden="true" />
                 <p>
-                  <strong>Privacy Protected:</strong> Your exact street address is shared only after you approve a verified
-                  receiver.
+                  <strong>{T('Privacy Protected:')}</strong> {T('Your exact street address is shared only after you approve a verified receiver.')}
                 </p>
               </div>
               <div>
                 <label htmlFor="addrSearch" className="block font-semibold mb-2">
-                  Search for your place
+                  {T('Search for your place')}
                 </label>
                 <div className="flex gap-2">
                   <input
@@ -1046,20 +1048,20 @@ export default function DonateFoodPage() {
                         searchAddress();
                       }
                     }}
-                    placeholder="Restaurant, landmark or street"
+                    placeholder={T('Restaurant, landmark or street')}
                     aria-describedby="addrSearch-note"
                   />
                   <button type="button" className="btn-primary !px-5 shrink-0" onClick={searchAddress} disabled={searching}>
                     {searching ? <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" /> : <Search className="w-5 h-5" aria-hidden="true" />}
-                    <span className="hidden sm:inline">Search</span>
-                    <span className="sr-only sm:hidden">Search</span>
+                    <span className="hidden sm:inline">{T('Search')}</span>
+                    <span className="sr-only sm:hidden">{T('Search')}</span>
                   </button>
                 </div>
                 <p id="addrSearch-note" className="mt-1.5 text-xs text-provecho-muted">
-                  Search uses OpenStreetMap, so what you type here is sent to its Nominatim service.
+                  {T('Search uses OpenStreetMap, so what you type here is sent to its Nominatim service.')}
                 </p>
                 {results.length > 0 && (
-                  <ul className="mt-2 rounded-2xl border border-provecho-border bg-white divide-y divide-provecho-border overflow-hidden" aria-label="Matching places">
+                  <ul className="mt-2 rounded-2xl border border-provecho-border bg-white divide-y divide-provecho-border overflow-hidden" aria-label={T('Matching places')}>
                     {results.map((r) => (
                       <li key={r.place_id}>
                         <button type="button" onClick={() => pickResult(r)} className="w-full text-left px-4 py-3 min-h-[3rem] hover:bg-provecho-tint text-sm">
@@ -1074,15 +1076,15 @@ export default function DonateFoodPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="area" className="block font-semibold mb-2">
-                    Area name <span className="font-normal text-provecho-muted">(shown to everyone)</span>
+                    {T('Area name')} <span className="font-normal text-provecho-muted">{T('(shown to everyone)')}</span>
                   </label>
-                  <input id="area" className="field" value={form.approximateArea} onChange={(e) => set('approximateArea', e.target.value)} placeholder="e.g. Indiranagar" />
+                  <input id="area" className="field" value={form.approximateArea} onChange={(e) => set('approximateArea', e.target.value)} placeholder={T('e.g. Indiranagar')} />
                 </div>
                 <div>
                   <label htmlFor="exact" className="block font-semibold mb-2">
-                    Full pickup address <span className="font-normal text-provecho-muted">(private)</span>
+                    {T('Full pickup address')} <span className="font-normal text-provecho-muted">{T('(private)')}</span>
                   </label>
-                  <input id="exact" className="field" value={form.exactAddress} onChange={(e) => set('exactAddress', e.target.value)} placeholder="Door no, street, landmark" />
+                  <input id="exact" className="field" value={form.exactAddress} onChange={(e) => set('exactAddress', e.target.value)} placeholder={T('Door no, street, landmark')} />
                 </div>
               </div>
             </div>
@@ -1090,13 +1092,13 @@ export default function DonateFoodPage() {
 
           {step === 7 && (
             <div className="space-y-6">
-              <p className="text-provecho-muted">This is exactly what verified receivers will see:</p>
+              <p className="text-provecho-muted">{T('This is exactly what verified receivers will see:')}</p>
               {!photo && (
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl bg-provecho-tint px-4 py-3 text-sm">
                   <Camera className="w-4 h-4 text-provecho-primary" aria-hidden="true" />
-                  Listings with a photo are easier for receivers to trust.
+                  {T('Listings with a photo are easier for receivers to trust.')}
                   <button type="button" onClick={() => goTo(PHOTO_STEP)} className="font-semibold text-provecho-primary underline underline-offset-2">
-                    Add a photo
+                    {T('Add a photo')}
                   </button>
                 </p>
               )}
@@ -1111,38 +1113,36 @@ export default function DonateFoodPage() {
                   onChange={(e) => set('safetyConfirmed', e.target.checked)}
                 />
                 <span>
-                  <strong>I confirm this food is safe to eat.</strong> It was prepared, stored and handled hygienically,
-                  it has not been served on plates or partly eaten, it is within its safe-to-eat time, and the details
-                  above (including allergens) are correct to the best of my knowledge.
+                  <strong>{T('I confirm this food is safe to eat.')}</strong>{' '}
+                  {T('It was prepared, stored and handled hygienically, it has not been served on plates or partly eaten, it is within its safe-to-eat time, and the details above (including allergens) are correct to the best of my knowledge.')}
                 </span>
               </label>
               <p className="text-sm text-provecho-muted leading-relaxed">
-                By publishing, you agree to the{' '}
+                {T('By publishing, you agree to the')}{' '}
                 <Link href="/terms#donors" className="font-semibold text-provecho-primary underline underline-offset-2">
-                  Terms of Use for donors
+                  {T('Terms of Use for donors')}
                 </Link>
-                . Everything above becomes public except your exact address and pickup instructions, which only the
-                receiver you approve (and their volunteer) will see. See the{' '}
+                {T('. Everything above becomes public except your exact address and pickup instructions, which only the receiver you approve (and their volunteer) will see. See the')}{' '}
                 <Link href="/privacy#sharing" className="font-semibold text-provecho-primary underline underline-offset-2">
-                  Privacy Policy
+                  {T('Privacy Policy')}
                 </Link>
                 .
               </p>
               {submitError && (
                 <p role="alert" className="rounded-2xl bg-red-50 border border-red-200 text-red-800 px-4 py-3 text-sm">
-                  {submitError}
+                  {T(submitError)}
                 </p>
               )}
               <button type="button" className="btn-primary w-full text-lg !min-h-[3.5rem]" onClick={publish} disabled={submitting}>
                 {submitting ? <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="w-5 h-5" aria-hidden="true" />}
-                {submitting ? 'Publishing…' : 'Publish Food Donation'}
+                {submitting ? T('Publishing…') : T('Publish Food Donation')}
               </button>
             </div>
           )}
 
           {stepError && (
             <p role="alert" className="rounded-2xl bg-red-50 border border-red-200 text-red-800 px-4 py-3 text-sm font-medium">
-              {stepError}
+              {T(stepError)}
             </p>
           )}
 
@@ -1154,11 +1154,11 @@ export default function DonateFoodPage() {
               className="inline-flex items-center gap-1.5 min-h-[3rem] px-4 rounded-full font-semibold text-provecho-muted hover:text-provecho-text disabled:invisible"
             >
               <ChevronLeft className="w-5 h-5" aria-hidden="true" />
-              Back
+              {T('Back')}
             </button>
             {step < TOTAL_STEPS && (
               <button type="button" onClick={() => goTo(step + 1)} className="btn-primary">
-                {step === PHOTO_STEP && !photo ? 'Skip for now' : 'Continue'}
+                {step === PHOTO_STEP && !photo ? T('Skip for now') : T('Continue')}
                 <ChevronRight className="w-5 h-5" aria-hidden="true" />
               </button>
             )}
@@ -1168,9 +1168,9 @@ export default function DonateFoodPage() {
       <ConfirmDialog
         open={confirmRemovePhoto}
         tone="danger"
-        title="Remove this photo?"
-        body="Receivers will see a plain placeholder instead. You can add a new photo before publishing."
-        confirmLabel="Remove photo"
+        title={T('Remove this photo?')}
+        body={T('Receivers will see a plain placeholder instead. You can add a new photo before publishing.')}
+        confirmLabel={T('Remove photo')}
         onConfirm={() => {
           if (photo) URL.revokeObjectURL(photo.url);
           setPhoto(null);
