@@ -92,6 +92,15 @@ Vercel → Project → Settings → Domains → add your domain and follow the D
 - `ADMIN_MFA_REQUIRED=true`: every admin must use two-step sign-in (an authenticator app) before admin tools work. Without it, it is required only for admins who have set it up on their Account page. Set it up first, then turn this on.
 - `DISABLE_RETENTION_JOB=true`: stop the daily personal-data clean-up (it can still be run from the admin console).
 
+## Road distances (backend, optional)
+
+Pickup fuel estimates and volunteer trip distances use real road distances when a routing service is set up, and fall back to straight-line distance × the road distance factor (Admin → Costs) otherwise, or whenever the service is slow or down.
+
+1. Sign up for a free key at https://account.heigit.org (OpenRouteService, OpenStreetMap data, 2,000 routes a day, 40 a minute).
+2. On Render, add `ORS_API_KEY` with that key and redeploy.
+
+Optional: `OSRM_URL` points at your own OSRM server instead (used only when `ORS_API_KEY` is empty), `ORS_BASE_URL` overrides the OpenRouteService host (default `https://api.heigit.org/openrouteservice`), `ROUTING_TIMEOUT_MS` sets the per-request timeout (default 3000). Admin → Costs says whether road distances are on. Find Food lists and volunteer task lists still show straight-line distances, so browsing doesn't use up the daily quota.
+
 ## Email notifications (backend)
 
 Notifications always appear in the app. To also send them by email, set `SMTP_HOST`, `SMTP_PORT` (587 or 465), `SMTP_USER`, `SMTP_PASS` and optionally `EMAIL_FROM` on Render, then redeploy. Admin → Security alerts shows whether email is on. Details and limits: [notifications.md](notifications.md).

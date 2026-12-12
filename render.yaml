@@ -46,6 +46,11 @@ services:
         sync: false
       - key: EMAIL_FROM
         sync: false
+      # Optional: road distances for delivery estimates. Free OpenRouteService key
+      # from https://account.heigit.org (2,000 routes a day). Leave empty and
+      # estimates use straight-line distance x the road distance factor.
+      - key: ORS_API_KEY
+        sync: false
       # Optional: phone and browser push. Firebase service account key as one line of JSON.
       - key: FIREBASE_SERVICE_ACCOUNT_JSON
         sync: false

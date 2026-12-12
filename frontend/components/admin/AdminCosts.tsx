@@ -277,6 +277,11 @@ export function AdminCosts() {
               Count the trip back
             </label>
           </div>
+          <p className="text-xs text-provecho-muted">
+            {settings.routing_provider
+              ? 'Pickup estimates use real road distances from the routing service. The factor above is only used when the service can\'t be reached.'
+              : 'No routing service is set up, so road distance is straight-line distance × the factor above.'}
+          </p>
           <p className="text-xs text-provecho-muted">Fuel price last changed {fmt(settings.fuel_price_updated_at)}.</p>
           <button type="submit" className="btn-primary !py-2" disabled={busy === 'settings'}>Save settings</button>
         </form>

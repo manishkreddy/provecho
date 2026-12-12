@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../common/database.service';
+import { roadDistanceKm, routingProvider } from '../common/road-distance';
 import {
   COST_ARRANGEMENTS,
   CostArrangement,
@@ -36,6 +37,8 @@ export async function recomputePickupEstimate(client: Queryable, pickupId: strin
   const settings = await loadSettings(client);
   const { rows } = await client.query(
     `SELECT ST_Distance(fl.location, o.location) / 1000.0 AS straight_km,
+            ST_Y(fl.location::geometry) AS from_lat, ST_X(fl.location::geometry) AS from_lng,
+            ST_Y(o.location::geometry) AS to_lat, ST_X(o.location::geometry) AS to_lng,
             (SELECT COALESCE(json_agg(json_build_object('quantity', pp.quantity, 'unit_cost', pp.unit_cost)), '[]'::json)
              FROM pickup_packaging pp WHERE pp.pickup_id = p.id) AS packaging
      FROM pickups p
@@ -46,7 +49,12 @@ export async function recomputePickupEstimate(client: Queryable, pickupId: strin
     [pickupId],
   );
   if (!rows[0]) return null;
-  const km = routeKm(Number(rows[0].straight_km), settings);
+  const r = rows[0];
+  const road = await roadDistanceKm(
+    r.from_lat == null ? null : { lat: Number(r.from_lat), lng: Number(r.from_lng) },
+    r.to_lat == null ? null : { lat: Number(r.to_lat), lng: Number(r.to_lng) },
+  );
+  const km = routeKm(Number(r.straight_km), settings, road);
   const fuel = fuelCost(km, settings, STANDARD_VEHICLE);
   const packaging = packagingCost(rows[0].packaging ?? []);
   await client.query(
@@ -133,7 +141,7 @@ export class CostsService {
     const { rows: packaging } = await this.db.query(
       `SELECT id, name, unit_cost::float AS unit_cost FROM packaging_items WHERE is_active ORDER BY name`,
     );
-    return { ...s, standard_vehicle: STANDARD_VEHICLE, packaging_items: packaging };
+    return { ...s, standard_vehicle: STANDARD_VEHICLE, routing_provider: routingProvider(), packaging_items: packaging };
   }
 
   async updateSettings(adminId: string, s: SettingsInput) {

@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 import { Pool } from 'pg';
 import { ClaimsService } from '../../backend/src/claims/claims.module';
 import { DatabaseService } from '../../backend/src/common/database.service';
+import { __setRoadDistanceFetch } from '../../backend/src/common/road-distance';
 import { costShares, fuelCost, packagingCost, routeKm } from '../../backend/src/costs/cost-rules';
 import { CostsService } from '../../backend/src/costs/costs.service';
 import { ListingsService } from '../../backend/src/listings/listings.service';
@@ -130,6 +131,27 @@ describeDb('Delivery costs and the community fund (Postgres)', () => {
     // Only people involved can see it.
     const stranger = await insertUser(pool, 'donor');
     await expect(costs.pickupCosts(as(stranger, 'donor'), d.pickupId)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('uses the routed road distance when a routing service is set up', async () => {
+    const before = process.env.ORS_API_KEY;
+    process.env.ORS_API_KEY = 'test-key';
+    __setRoadDistanceFetch(() =>
+      Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ routes: [{ summary: { distance: 9000 } }] }) }),
+    );
+    try {
+      const v = await volunteer();
+      const d = await request('volunteer');
+      const breakdown = await costs.pickupCosts(as(d.receiver.userId, 'receiver'), d.pickupId);
+      expect(breakdown.estimate.route_km).toBe(18); // 9 km each way, trip back counted, no factor
+      await logistics.acceptTask(v, d.pickupId);
+      const { rows } = await pool.query(`SELECT distance_km::float AS km FROM pickups WHERE id = $1`, [d.pickupId]);
+      expect(rows[0].km).toBe(9);
+    } finally {
+      if (before === undefined) delete process.env.ORS_API_KEY;
+      else process.env.ORS_API_KEY = before;
+      __setRoadDistanceFetch();
+    }
   });
 
   it('waits for the donor to agree, and asks again when packaging changes the total', async () => {

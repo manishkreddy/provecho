@@ -16,6 +16,7 @@ type Settings = {
   mileage_car: number;
   mileage_van: number;
   road_distance_factor: number;
+  routing_provider?: string | null;
   round_trip: boolean;
   packaging_items: { id: string; name: string; unit_cost: number }[];
 };
@@ -83,7 +84,9 @@ export default function DeliveryFundPage() {
                 <li>Fuel price: <strong>{rupees(settings.fuel_price_per_litre)}/litre</strong> (updated {fmtDate(settings.fuel_price_updated_at)})</li>
                 <li>Mileage: two-wheeler {settings.mileage_two_wheeler} km/l, car {settings.mileage_car} km/l, van {settings.mileage_van} km/l, bicycle no fuel</li>
                 <li>
-                  Road distance is estimated as {settings.road_distance_factor}× the straight-line distance
+                  {settings.routing_provider
+                    ? `Distance is the road route from the donor to the receiver (or ${settings.road_distance_factor}× the straight-line distance if the map service is down)`
+                    : `Road distance is estimated as ${settings.road_distance_factor}× the straight-line distance`}
                   {settings.round_trip ? ', counting the trip back' : ''}.
                 </li>
                 <li>Example: a 5 km delivery by two-wheeler is about <strong>{rupees(example)}</strong>.</li>
