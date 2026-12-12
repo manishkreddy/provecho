@@ -23,7 +23,8 @@ export const RECEIVER_ORG_TYPES = ['ngo', 'orphanage', 'shelter', 'old_age_home'
 import { DatabaseService } from '../common/database.service';
 import { SupabaseJwtGuard } from '../common/supabase-jwt.guard';
 import { Roles, RolesGuard } from '../common/roles.guard';
-import { DOCUMENT_KINDS, DocumentsService, MAX_DOCUMENT_BYTES } from './documents.service';
+import { DOCUMENT_KINDS, DocumentScanJob, DocumentsService, MAX_DOCUMENT_BYTES } from './documents.service';
+import { DocumentScanner } from './document-scanner';
 
 class UploadDocumentDto {
   @IsIn([...DOCUMENT_KINDS])
@@ -122,7 +123,21 @@ export class OrganizationsController {
     return this.documents.removeMine(req.user.id, id);
   }
 
-  /** The owner, or an admin, opens one file. */
+  /** Admin: whether virus scanning is set up, and how many files wait or were blocked. */
+  @Get('documents/scanner')
+  @Roles('admin')
+  scannerStatus() {
+    return this.documents.scannerStatus();
+  }
+
+  /** Admin: scan a document that is still pending again, now. */
+  @Post('documents/:id/rescan')
+  @Roles('admin')
+  rescanDocument(@Param('id', ParseUUIDPipe) id: string) {
+    return this.documents.rescan(id);
+  }
+
+  /** The owner, or an admin, opens one file. Only files that passed the virus check open. */
   @Get('documents/:id/file')
   async openDocument(@Req() req: any, @Param('id', ParseUUIDPipe) id: string, @Res({ passthrough: true }) res: any) {
     const doc = await this.documents.open(req.user, id);
@@ -295,7 +310,7 @@ async function audit(client: Client, userId: string, action: string, orgId: stri
 
 @Module({
   controllers: [OrganizationsController],
-  providers: [DocumentsService],
+  providers: [DocumentScanner, DocumentsService, DocumentScanJob],
   exports: [DocumentsService],
 })
 export class OrganizationsModule {}
