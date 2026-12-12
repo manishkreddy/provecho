@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Menu, X } from 'lucide-react';
+import { InstallAppButton } from './InstallAppButton';
 import { useApp, FontScale } from './AppContext';
 import { BrandMark } from './BrandMark';
 import { LanguageCode } from '@/services/i18n';
@@ -188,6 +189,7 @@ export function Navbar(_props: { variant?: 'light' | 'hero' }) {
               <FontControls />
               <ThemeToggle />
             </div>
+            <InstallAppButton />
             <Link href="/login" className="btn-primary w-full sm:hidden">
               {t.navSignIn}
             </Link>

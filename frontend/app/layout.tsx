@@ -38,6 +38,13 @@ export const metadata: Metadata = {
   description,
   applicationName: 'Provecho',
   manifest: '/manifest.json',
+  // Lets iPhone and iPad users add Provecho to the home screen and open it full screen.
+  // iOS ignores most of the web app manifest, so it needs these tags as well.
+  appleWebApp: {
+    capable: true,
+    title: 'Provecho',
+    statusBarStyle: 'default',
+  },
   openGraph: {
     type: 'website',
     siteName: 'Provecho',
