@@ -1,4 +1,5 @@
 import type { LanguageCode } from './i18n';
+import { RECEIVER_HI, RECEIVER_KN } from './i18n-receiver';
 
 /**
  * Kannada and Hindi for fixed English labels that come from data tables (the
@@ -169,7 +170,11 @@ const HI: Record<string, string> = {
   'No matches: show anyway': 'कोई मेल नहीं: फिर भी दिखाएँ',
 };
 
-const TABLES: Record<LanguageCode, Record<string, string>> = { en: {}, kn: KN, hi: HI };
+const TABLES: Record<LanguageCode, Record<string, string>> = {
+  en: {},
+  kn: { ...KN, ...RECEIVER_KN },
+  hi: { ...HI, ...RECEIVER_HI },
+};
 
 /** The label in the chosen language, or the English text when there is no translation. */
 export function tr(lang: LanguageCode, english: string): string {
@@ -177,7 +182,7 @@ export function tr(lang: LanguageCode, english: string): string {
 }
 
 /** Strings listed here but used by a test that checks both tables cover the same texts. */
-export const LABEL_TABLES = { kn: KN, hi: HI };
+export const LABEL_TABLES = TABLES;
 
 export function showDonations(lang: LanguageCode, n: number): string {
   if (lang === 'kn') return `${n} ದಾನ${n === 1 ? '' : 'ಗಳನ್ನು'} ತೋರಿಸಿ`;
@@ -189,4 +194,14 @@ export function withinKm(lang: LanguageCode, km: number): string {
   if (lang === 'kn') return `${km} ಕಿಮೀ ಒಳಗೆ`;
   if (lang === 'hi') return `${km} किमी के भीतर`;
   return `Within ${km} km`;
+}
+
+/** Like tr(), then fills {name}-style gaps. */
+export function trf(lang: LanguageCode, english: string, vars: Record<string, string | number>): string {
+  return tr(lang, english).replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));
+}
+
+/** Date and time in the language's usual style, e.g. "12 Dec, 6:30 pm". */
+export function localeFor(lang: LanguageCode): string {
+  return lang === 'kn' ? 'kn-IN' : lang === 'hi' ? 'hi-IN' : 'en-IN';
 }

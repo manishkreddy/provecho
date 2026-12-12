@@ -2,6 +2,8 @@
 
 import React from 'react';
 import { Check } from 'lucide-react';
+import { useApp } from './AppContext';
+import { localeFor, tr } from '@/services/i18n-labels';
 
 export const TRACKER_STAGES = ['Listed', 'Requested', 'Pickup Confirmed', 'Picked Up', 'Delivered'] as const;
 
@@ -32,32 +34,34 @@ interface PickupTrackerProps {
   stages?: readonly string[];
 }
 
-function fmt(iso?: string | null) {
+function fmt(iso: string | null | undefined, locale: string) {
   if (!iso) return null;
-  return new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  return new Date(iso).toLocaleString(locale, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 }
 
 /** Five-stage claim & pickup tracker (spec §4.C). Horizontal on wide screens, vertical on phones. */
 export function PickupTracker({ stage, timestamps = [], nextAction, title, isDemo, stages = TRACKER_STAGES }: PickupTrackerProps) {
+  const { lang } = useApp();
+  const T = (s: string) => tr(lang, s);
   const done = stage >= stages.length - 1;
   return (
     <div className="card p-5 sm:p-6 space-y-5">
       {(title || isDemo) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {title && <p className="font-bold text-provecho-text">{title}</p>}
+          {title && <p className="font-bold text-provecho-text">{T(title)}</p>}
           {isDemo && (
             <span className="rounded-full bg-provecho-tint text-provecho-muted border border-provecho-border px-2.5 py-0.5 text-xs font-semibold">
-              Demo Data
+              {T('Demo Data')}
             </span>
           )}
         </div>
       )}
 
-      <ol className="flex flex-col md:flex-row md:items-start gap-0" aria-label="Pickup progress">
+      <ol className="flex flex-col md:flex-row md:items-start gap-0" aria-label={T('Pickup progress')}>
         {stages.map((label, i) => {
           const complete = i < stage || (done && i === stage);
           const active = i === stage && !done;
-          const ts = fmt(timestamps[i]);
+          const ts = fmt(timestamps[i], localeFor(lang));
           return (
             <li
               key={label}
@@ -86,8 +90,8 @@ export function PickupTracker({ stage, timestamps = [], nextAction, title, isDem
               </span>
               <span className="pt-1.5 md:pt-0">
                 <span className={`block font-semibold leading-snug ${complete || active ? 'text-provecho-text' : 'text-provecho-muted'}`}>
-                  {i + 1}. {label}
-                  <span className="sr-only">{complete ? ' (done)' : active ? ' (current step)' : ' (not yet)'}</span>
+                  {i + 1}. {T(label)}
+                  <span className="sr-only"> {complete ? T('(done)') : active ? T('(current step)') : T('(not yet)')}</span>
                 </span>
                 {ts && <span className="block text-xs text-provecho-muted mt-0.5">{ts}</span>}
               </span>
@@ -98,7 +102,7 @@ export function PickupTracker({ stage, timestamps = [], nextAction, title, isDem
 
       {nextAction && (
         <button type="button" className="btn-primary w-full sm:w-auto" onClick={nextAction.onClick} disabled={nextAction.disabled}>
-          {nextAction.label}
+          {T(nextAction.label)}
         </button>
       )}
     </div>

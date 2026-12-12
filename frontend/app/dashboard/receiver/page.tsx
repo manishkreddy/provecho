@@ -7,6 +7,8 @@ import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { PickupTracker, trackerStageFor } from '@/components/PickupTracker';
 import { apiRequest } from '@/services/api';
+import { useApp } from '@/components/AppContext';
+import { tr, trf } from '@/services/i18n-labels';
 import { receiverTypeLabel } from '@/lib/receivers';
 import { ReviewDonation } from '@/components/ReviewDonation';
 import { HandoverCode, ReportPickupProblem } from '@/components/ReportPickupProblem';
@@ -23,6 +25,8 @@ const OPEN_PICKUP = ['confirmed', 'volunteer_assigned', 'en_route', 'picked_up']
 const HOUR = 3600_000;
 
 export default function ReceiverDashboardPage() {
+  const { t, lang } = useApp();
+  const T = (s: string) => tr(lang, s);
   const [claims, setClaims] = useState<any[] | null>(null);
   const [signedOut, setSignedOut] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -55,7 +59,7 @@ export default function ReceiverDashboardPage() {
       await apiRequest(`/pickups/${pickupId}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
       load();
     } catch (err: any) {
-      setNotice(err.message || 'Could not update the pickup. Please try again.');
+      setNotice(err.message || T('Could not update the pickup. Please try again.'));
     } finally {
       setBusy(null);
     }
@@ -68,7 +72,7 @@ export default function ReceiverDashboardPage() {
       await apiRequest(`/pickups/claims/${claimId}/delivery-mode`, { method: 'PATCH', body: JSON.stringify({ mode }) });
       load();
     } catch (err: any) {
-      setNotice(err.message || 'Could not change how this food reaches you.');
+      setNotice(err.message || T('Could not change how this food reaches you.'));
     } finally {
       setBusy(null);
     }
@@ -82,27 +86,27 @@ export default function ReceiverDashboardPage() {
       <main id="main-content" className="flex-1 w-full max-w-5xl mx-auto px-[4%] pt-10 pb-8 space-y-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-[clamp(2.2rem,4vw,3rem)] text-provecho-text">My food requests</h1>
-            <p className="mt-2 text-provecho-muted">Follow each request from approval to delivery.</p>
+            <h1 className="text-[clamp(2.2rem,4vw,3rem)] text-provecho-text">{T('My food requests')}</h1>
+            <p className="mt-2 text-provecho-muted">{T('Follow each request from approval to delivery.')}</p>
           </div>
           <Link href="/find-food" className="btn-primary">
             <Search className="w-5 h-5" aria-hidden="true" />
-            Find Food
+            {t.navFindFood}
           </Link>
         </div>
 
         {!signedOut && org === null && (
           <div role="status" className="p-5 rounded-3xl bg-provecho-accentTint text-provecho-accentText flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="font-bold">Register your organisation to request food</p>
-              <p className="text-sm">Tell us about your NGO, shelter or home. The Provecho team checks it, usually within a day or two.</p>
+              <p className="font-bold">{T('Register your organisation to request food')}</p>
+              <p className="text-sm">{T('Tell us about your NGO, shelter or home. The Provecho team checks it, usually within a day or two.')}</p>
             </div>
-            <Link href="/dashboard/receiver/organisation" className="btn-primary">Register organisation</Link>
+            <Link href="/dashboard/receiver/organisation" className="btn-primary">{T('Register organisation')}</Link>
           </div>
         )}
         {!signedOut && org && (
           <section
-            aria-label="Your organisation"
+            aria-label={T('Your organisation')}
             className={`p-5 rounded-3xl flex flex-wrap items-center justify-between gap-3 ${
               org.verification_status === 'verified'
                 ? 'card'
@@ -117,30 +121,32 @@ export default function ReceiverDashboardPage() {
                 <p className="font-bold">
                   {org.name}{' '}
                   <span className="font-normal text-sm">
-                    • {receiverTypeLabel(org.type)} •{' '}
-                    {org.verification_status === 'verified'
-                      ? 'Verified'
-                      : org.verification_status === 'pending'
-                        ? 'Waiting for verification'
-                        : org.verification_status === 'rejected'
-                          ? 'Not verified'
-                          : 'Suspended'}
+                    • {T(receiverTypeLabel(org.type))} •{' '}
+                    {T(
+                      org.verification_status === 'verified'
+                        ? 'Verified'
+                        : org.verification_status === 'pending'
+                          ? 'Waiting for verification'
+                          : org.verification_status === 'rejected'
+                            ? 'Not verified'
+                            : 'Suspended',
+                    )}
                   </span>
                 </p>
                 <p className="text-sm">
                   {org.verification_status === 'verified'
-                    ? `${org.approximate_area} • up to ${org.daily_capacity_portions ?? 50} meals a day`
+                    ? trf(lang, '{area} • up to {n} meals a day', { area: org.approximate_area, n: org.daily_capacity_portions ?? 50 })
                     : org.verification_status === 'pending'
-                      ? 'You can browse food now and request it once you are verified.'
+                      ? T('You can browse food now and request it once you are verified.')
                       : org.verification_status === 'rejected'
-                        ? `${org.rejection_reason ? `Reason: ${org.rejection_reason}. ` : ''}Update your details and send them again.`
-                        : 'Please contact Provecho.'}
+                        ? `${org.rejection_reason ? `${trf(lang, 'Reason: {reason}.', { reason: String(org.rejection_reason).replace(/\.$/, '') })} ` : ''}${T('Update your details and send them again.')}`
+                        : T('Please contact Provecho.')}
                 </p>
               </div>
             </div>
             {org.verification_status !== 'suspended' && (
               <Link href="/dashboard/receiver/organisation" className="btn-secondary !py-2.5">
-                {org.verification_status === 'rejected' ? 'Fix details' : 'Edit details'}
+                {org.verification_status === 'rejected' ? T('Fix details') : T('Edit details')}
               </Link>
             )}
           </section>
@@ -179,23 +185,23 @@ export default function ReceiverDashboardPage() {
                       <p className="font-bold text-lg text-provecho-text">{claim.listing_title}</p>
                       <p className="text-sm text-provecho-muted">
                         {claim.requested_quantity} {claim.quantity_unit}
-                        {claim.approximate_area ? ` • ${claim.approximate_area} area` : ''}
-                        {byVolunteer ? ' • brought by a volunteer' : ' • you collect it'}
+                        {claim.approximate_area ? ` • ${trf(lang, '{area} area', { area: claim.approximate_area })}` : ''}
+                        {` • ${byVolunteer ? T('brought by a volunteer') : T('you collect it')}`}
                       </p>
                     </div>
-                    <span className="tag">{deliveryStatusLabel(claim.status, claim.pickup_status, claim.delivery_mode, claim.cost_ready)}</span>
+                    <span className="tag">{T(deliveryStatusLabel(claim.status, claim.pickup_status, claim.delivery_mode, claim.cost_ready))}</span>
                   </div>
                   {claim.pickup_status === 'disputed' && (
                     <p role="status" className="rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 px-4 py-3 text-sm">
-                      <strong>On hold:</strong> a problem was reported{claim.dispute_reason ? ` ("${claim.dispute_reason}")` : ''}. The
-                      Provecho team will contact you.
+                      <strong>{T('On hold:')}</strong> {T('a problem was reported')}{claim.dispute_reason ? ` ("${claim.dispute_reason}")` : ''}.{' '}
+                      {T('The Provecho team will contact you.')}
                     </p>
                   )}
                   {!byVolunteer && claim.exact_pickup_address && (
                     <p className="flex items-start gap-2 rounded-2xl bg-provecho-light px-4 py-3 text-sm text-provecho-primaryDark">
                       <MapPin className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
                       <span>
-                        <strong>Pickup address:</strong> {claim.exact_pickup_address}
+                        <strong>{T('Pickup address:')}</strong> {claim.exact_pickup_address}
                         {claim.pickup_instructions ? ` — ${claim.pickup_instructions}` : ''}
                       </span>
                     </p>
@@ -204,17 +210,20 @@ export default function ReceiverDashboardPage() {
                     <p className="flex items-start gap-2 rounded-2xl bg-provecho-light px-4 py-3 text-sm text-provecho-primaryDark">
                       <Truck className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
                       <span>
-                        <strong>{claim.volunteer_first_name}</strong> is bringing this
-                        {claim.volunteer_vehicle_type ? ` by ${VEHICLE_LABEL[claim.volunteer_vehicle_type]?.toLowerCase() ?? 'vehicle'}` : ''}
-                        {claim.volunteer_vehicle_details ? ` (${claim.volunteer_vehicle_details})` : ''}.
+                        <strong>{trf(lang, '{name} is bringing this', { name: claim.volunteer_first_name })}</strong>
+                        {claim.volunteer_vehicle_type || claim.volunteer_vehicle_details
+                          ? ` (${[claim.volunteer_vehicle_type ? T(VEHICLE_LABEL[claim.volunteer_vehicle_type] ?? '') : '', claim.volunteer_vehicle_details]
+                              .filter(Boolean)
+                              .join(', ')})`
+                          : ''}.
                       </span>
                     </p>
                   )}
                   {claim.delivery_code && (
                     <HandoverCode
                       code={claim.delivery_code}
-                      label="Your delivery code"
-                      hint="Give this to the volunteer only when the food is in your hands. It confirms the delivery."
+                      label={T('Your delivery code')}
+                      hint={T('Give this to the volunteer only when the food is in your hands. It confirms the delivery.')}
                     />
                   )}
                   <PickupTracker
@@ -240,32 +249,34 @@ export default function ReceiverDashboardPage() {
                   )}
                   {canSwitch && (
                     <p className="text-sm text-provecho-muted">
-                      {byVolunteer
-                        ? claim.status === 'accepted'
-                          ? claim.cost_ready === false
-                            ? 'Volunteers are asked once delivery costs are agreed.'
-                            : 'Waiting for a nearby volunteer to take this.'
-                          : 'A volunteer will be asked once the donor accepts.'
-                        : 'Can\'t collect it yourselves?'}{' '}
+                      {T(
+                        byVolunteer
+                          ? claim.status === 'accepted'
+                            ? claim.cost_ready === false
+                              ? 'Volunteers are asked once delivery costs are agreed.'
+                              : 'Waiting for a nearby volunteer to take this.'
+                            : 'A volunteer will be asked once the donor accepts.'
+                          : "Can't collect it yourselves?",
+                      )}{' '}
                       <button
                         type="button"
                         className="font-semibold text-provecho-primary hover:underline underline-offset-4 touch-target"
                         disabled={busy === claim.id}
                         onClick={() => switchMode(claim.id, byVolunteer ? 'self_pickup' : 'volunteer')}
                       >
-                        {byVolunteer ? "We'll collect it ourselves" : 'Ask a volunteer to bring it'}
+                        {byVolunteer ? T("We'll collect it ourselves") : T('Ask a volunteer to bring it')}
                       </button>
                     </p>
                   )}
                   <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
                     {claim.can_review && (
                       <button type="button" className="btn-secondary !py-2 text-sm" onClick={() => setReviewing(claim)}>
-                        <Star className="w-4 h-4" aria-hidden="true" /> Rate this donation
+                        <Star className="w-4 h-4" aria-hidden="true" /> {T('Rate this donation')}
                       </button>
                     )}
                     {claim.review_id && (
                       <span className="inline-flex items-center gap-1.5 text-sm text-provecho-primary font-semibold">
-                        <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> You reviewed this donation
+                        <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> {T('You reviewed this donation')}
                       </span>
                     )}
                     {['accepted', 'completed'].includes(claim.status) && (
@@ -273,7 +284,7 @@ export default function ReceiverDashboardPage() {
                         href={`/food/${claim.listing_id}?report=1`}
                         className="inline-flex items-center text-sm font-semibold text-red-700 hover:underline underline-offset-4 touch-target"
                       >
-                        Report a food safety issue with this food
+                        {T('Report a food safety issue with this food')}
                       </Link>
                     )}
                     {claim.pickup_id && OPEN_PICKUP.includes(claim.pickup_status) && (
@@ -290,12 +301,12 @@ export default function ReceiverDashboardPage() {
               {signedOut ? (
                 <>
                   <Link href="/login" className="font-semibold text-provecho-primary underline underline-offset-4">
-                    Sign in
+                    {T('Sign in to see your requests')}
                   </Link>{' '}
-                  as a verified food receiver to see your requests. Here is how tracking will look:
+                  {T('You need a verified food receiver account. Here is how tracking will look:')}
                 </>
               ) : (
-                'You have no requests yet. When you request food, you can follow it here. Here is how tracking will look:'
+                T('You have no requests yet. When you request food, you can follow it here. Here is how tracking will look:')
               )}
             </p>
             <PickupTracker
