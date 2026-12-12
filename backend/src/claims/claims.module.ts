@@ -14,10 +14,11 @@ import {
   Module,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+import { IsIn, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 import { DatabaseService } from '../common/database.service';
 import { SupabaseJwtGuard } from '../common/supabase-jwt.guard';
 import { Roles, RolesGuard } from '../common/roles.guard';
+import { DELIVERY_MODES, DeliveryMode, notifyNearbyVolunteers } from '../pickups/logistics.service';
 
 class CreateClaimDto {
   @IsUUID()
@@ -36,6 +37,11 @@ class CreateClaimDto {
   @IsString()
   @MaxLength(1000)
   notes?: string;
+
+  /** Collect it themselves (default) or ask for a volunteer to bring it. */
+  @IsOptional()
+  @IsIn(DELIVERY_MODES as unknown as string[])
+  deliveryMode?: DeliveryMode;
 }
 
 class DecisionDto {
@@ -74,7 +80,14 @@ export class ClaimsService {
           dto.notes ?? null,
         ],
       );
-      return rows[0];
+      const claim: any = rows[0];
+      if (claim?.claim_id && dto.deliveryMode) {
+        await this.db.query(
+          `UPDATE claims SET delivery_mode = $3 WHERE id = $1 AND receiver_user_id = $2 AND status = 'pending'`,
+          [claim.claim_id, receiverUserId, dto.deliveryMode],
+        );
+      }
+      return claim ? { ...claim, delivery_mode: dto.deliveryMode ?? 'self_pickup' } : claim;
     } catch (err: any) {
       // P0001 = a message our own claim function raised on purpose (e.g. "exceeds available
       // quantity"). Anything else is an internal database error, which we don't echo back.
@@ -98,6 +111,13 @@ export class ClaimsService {
            CASE WHEN c.status IN ('accepted', 'completed') THEN fl.pickup_instructions ELSE NULL END AS pickup_instructions,
            p.status AS pickup_status,
            p.id AS pickup_id,
+           COALESCE(p.delivery_mode, c.delivery_mode) AS delivery_mode,
+           p.volunteer_assigned_at, p.en_route_at, p.picked_up_at, p.delivered_at,
+           p.distance_km::float AS trip_km, p.dispute_reason,
+           -- The receiver gives this code to the volunteer at drop-off.
+           CASE WHEN p.status IN ('volunteer_assigned', 'en_route', 'picked_up') THEN p.delivery_code ELSE NULL END AS delivery_code,
+           split_part(vu.full_name, ' ', 1) AS volunteer_first_name,
+           v.vehicle_type AS volunteer_vehicle_type, v.vehicle_details AS volunteer_vehicle_details,
            (SELECT r.id FROM ratings r WHERE r.listing_id = c.listing_id AND r.receiver_org_id = c.receiver_org_id LIMIT 1) AS review_id,
            (c.status = 'completed' AND NOT fl.is_demo AND c.completed_at > NOW() - INTERVAL '30 days'
              AND NOT EXISTS (SELECT 1 FROM ratings r WHERE r.listing_id = c.listing_id AND r.receiver_org_id = c.receiver_org_id)
@@ -105,6 +125,8 @@ export class ClaimsService {
          FROM claims c
          JOIN food_listings fl ON fl.id = c.listing_id
          LEFT JOIN pickups p ON p.claim_id = c.id
+         LEFT JOIN users vu ON vu.id = p.volunteer_user_id
+         LEFT JOIN volunteers v ON v.user_id = p.volunteer_user_id
          WHERE c.receiver_user_id = $1
          ORDER BY c.created_at DESC`,
         [userId],
@@ -121,11 +143,19 @@ export class ClaimsService {
          o.name AS receiver_org_name,
          o.verification_status AS receiver_verification_status,
          p.status AS pickup_status,
-         p.id AS pickup_id
+         p.id AS pickup_id,
+         COALESCE(p.delivery_mode, c.delivery_mode) AS delivery_mode,
+         p.volunteer_assigned_at, p.picked_up_at, p.delivered_at, p.dispute_reason,
+         -- The donor gives this code to the volunteer when they collect the food.
+         CASE WHEN p.status IN ('volunteer_assigned', 'en_route') THEN p.pickup_code ELSE NULL END AS pickup_code,
+         split_part(vu.full_name, ' ', 1) AS volunteer_first_name,
+         v.vehicle_type AS volunteer_vehicle_type, v.vehicle_details AS volunteer_vehicle_details
        FROM claims c
        JOIN food_listings fl ON fl.id = c.listing_id
        JOIN organizations o ON o.id = c.receiver_org_id
        LEFT JOIN pickups p ON p.claim_id = c.id
+       LEFT JOIN users vu ON vu.id = p.volunteer_user_id
+       LEFT JOIN volunteers v ON v.user_id = p.volunteer_user_id
        WHERE fl.donor_user_id = $1
        ORDER BY c.created_at DESC`,
       [userId],
@@ -142,8 +172,9 @@ export class ClaimsService {
         receiver_user_id: string;
         status: string;
         listing_status: string;
+        delivery_mode: string;
       }>(
-        `SELECT c.id, c.listing_id, fl.donor_user_id, c.receiver_user_id, c.status, fl.status AS listing_status
+        `SELECT c.id, c.listing_id, fl.donor_user_id, c.receiver_user_id, c.status, fl.status AS listing_status, c.delivery_mode
          FROM claims c
          JOIN food_listings fl ON fl.id = c.listing_id
          WHERE c.id = $1 FOR UPDATE OF c`,
@@ -166,11 +197,16 @@ export class ClaimsService {
         `UPDATE inventory_reservations SET status = 'confirmed' WHERE claim_id = $1`,
         [claimId],
       );
-      await client.query(
-        `INSERT INTO pickups (claim_id, is_direct_collection, status)
-         VALUES ($1, TRUE, 'confirmed') ON CONFLICT (claim_id) DO NOTHING`,
-        [claimId],
+      const { rows: pickupRows } = await client.query<{ id: string }>(
+        `INSERT INTO pickups (claim_id, is_direct_collection, status, delivery_mode, transport_requested_at)
+         VALUES ($1, $2 = 'self_pickup', 'confirmed', $2, CASE WHEN $2 = 'volunteer' THEN NOW() ELSE NULL END)
+         ON CONFLICT (claim_id) DO NOTHING
+         RETURNING id`,
+        [claimId, claim.delivery_mode ?? 'self_pickup'],
       );
+      if (claim.delivery_mode === 'volunteer' && pickupRows[0]) {
+        await notifyNearbyVolunteers(client, pickupRows[0].id);
+      }
       await client.query(
         `INSERT INTO notifications (user_id, type, title, body, action_url)
          VALUES ($1, 'request_accepted', 'Food request accepted', 'Your food request was accepted. Exact pickup details are now available.', '/dashboard/receiver')`,

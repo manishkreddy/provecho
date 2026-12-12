@@ -6,6 +6,8 @@ import { PlusCircle, Check, X, Package, HeartHandshake, Clock, Pencil, UserCog, 
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { apiRequest } from '@/services/api';
+import { HandoverCode, ReportPickupProblem } from '@/components/ReportPickupProblem';
+import { VEHICLE_LABEL, VOLUNTEER_TRACKER_STAGES, deliveryStatusLabel, volunteerTrackerStage } from '@/lib/logistics';
 import { PickupTracker, trackerStageFor } from '@/components/PickupTracker';
 import { DEMO_NGOS } from '@/lib/demoNgos';
 import { DonorSafetyReviews } from '@/components/DonorSafetyReviews';
@@ -267,11 +269,44 @@ export default function DonorDashboardPage() {
                     </div>
                   )}
                 </div>
-                {['accepted', 'completed'].includes(claim.status) && (
+                {['accepted', 'completed'].includes(claim.status) && claim.delivery_mode === 'volunteer' && (
+                  <>
+                    <p className="text-sm text-provecho-muted">
+                      {deliveryStatusLabel(claim.status, claim.pickup_status, 'volunteer')}
+                      {claim.volunteer_first_name && ['volunteer_assigned', 'en_route'].includes(claim.pickup_status)
+                        ? `: ${claim.volunteer_first_name} will collect it${
+                            claim.volunteer_vehicle_type ? ` by ${VEHICLE_LABEL[claim.volunteer_vehicle_type]?.toLowerCase() ?? 'vehicle'}` : ''
+                          }${claim.volunteer_vehicle_details ? ` (${claim.volunteer_vehicle_details})` : ''}.`
+                        : '.'}
+                    </p>
+                    {claim.pickup_code && (
+                      <HandoverCode
+                        code={claim.pickup_code}
+                        label="Pickup code for the volunteer"
+                        hint="Give this to the volunteer when you hand over the food. It confirms they collected it."
+                      />
+                    )}
+                    <PickupTracker
+                      stage={volunteerTrackerStage(claim.status, claim.pickup_status)}
+                      stages={VOLUNTEER_TRACKER_STAGES}
+                      timestamps={[claim.created_at, claim.accepted_at, claim.volunteer_assigned_at, claim.picked_up_at, claim.completed_at]}
+                    />
+                  </>
+                )}
+                {['accepted', 'completed'].includes(claim.status) && claim.delivery_mode !== 'volunteer' && (
                   <PickupTracker
                     stage={trackerStageFor(claim.status, claim.pickup_status)}
                     timestamps={[null, claim.created_at, claim.accepted_at, null, claim.completed_at]}
                   />
+                )}
+                {claim.pickup_status === 'disputed' && (
+                  <p role="status" className="rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 px-4 py-3 text-sm">
+                    <strong>On hold:</strong> a problem was reported{claim.dispute_reason ? ` ("${claim.dispute_reason}")` : ''}. The
+                    Provecho team will contact you.
+                  </p>
+                )}
+                {claim.pickup_id && ['confirmed', 'volunteer_assigned', 'en_route', 'picked_up'].includes(claim.pickup_status) && !claim.is_demo && (
+                  <ReportPickupProblem pickupId={claim.pickup_id} onDone={loadData} />
                 )}
                 </div>
               ))}

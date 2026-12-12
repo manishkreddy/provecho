@@ -171,7 +171,10 @@ export class AdminController {
       let released = 0;
       if (dto.status !== 'verified') {
         const res = await client.query(
-          `UPDATE pickups SET volunteer_user_id = NULL, is_direct_collection = TRUE, status = 'confirmed', updated_at = NOW()
+          `UPDATE pickups
+           SET volunteer_user_id = NULL, status = 'confirmed', volunteer_assigned_at = NULL, en_route_at = NULL,
+               pickup_code = NULL, delivery_code = NULL, pickup_code_attempts = 0, delivery_code_attempts = 0,
+               updated_at = NOW()
            WHERE volunteer_user_id = $1 AND status IN ('volunteer_assigned', 'en_route')`,
           [userId],
         );

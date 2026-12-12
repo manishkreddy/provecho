@@ -28,6 +28,8 @@ interface PickupTrackerProps {
   nextAction?: { label: string; onClick: () => void; disabled?: boolean };
   title?: string;
   isDemo?: boolean;
+  /** Step names. Defaults to the self-pickup steps; volunteer deliveries pass their own. */
+  stages?: readonly string[];
 }
 
 function fmt(iso?: string | null) {
@@ -36,8 +38,8 @@ function fmt(iso?: string | null) {
 }
 
 /** Five-stage claim & pickup tracker (spec §4.C). Horizontal on wide screens, vertical on phones. */
-export function PickupTracker({ stage, timestamps = [], nextAction, title, isDemo }: PickupTrackerProps) {
-  const done = stage >= TRACKER_STAGES.length - 1;
+export function PickupTracker({ stage, timestamps = [], nextAction, title, isDemo, stages = TRACKER_STAGES }: PickupTrackerProps) {
+  const done = stage >= stages.length - 1;
   return (
     <div className="card p-5 sm:p-6 space-y-5">
       {(title || isDemo) && (
@@ -52,7 +54,7 @@ export function PickupTracker({ stage, timestamps = [], nextAction, title, isDem
       )}
 
       <ol className="flex flex-col md:flex-row md:items-start gap-0" aria-label="Pickup progress">
-        {TRACKER_STAGES.map((label, i) => {
+        {stages.map((label, i) => {
           const complete = i < stage || (done && i === stage);
           const active = i === stage && !done;
           const ts = fmt(timestamps[i]);
@@ -63,7 +65,7 @@ export function PickupTracker({ stage, timestamps = [], nextAction, title, isDem
               aria-current={active ? 'step' : undefined}
             >
               {/* connector */}
-              {i < TRACKER_STAGES.length - 1 && (
+              {i < stages.length - 1 && (
                 <span
                   aria-hidden="true"
                   className={`absolute left-[19px] top-10 bottom-0 w-[3px] md:left-[calc(50%+22px)] md:right-[calc(-50%+22px)] md:top-[19px] md:bottom-auto md:w-auto md:h-[3px] rounded-full ${

@@ -40,7 +40,7 @@ describe('ClaimsService.createClaim', () => {
       queryResults: [{ rows: [{ id: 'o1', verification_status: 'verified' }] }, { rows: [created] }],
     });
 
-    await expect(new ClaimsService(db).createClaim('u1', dto)).resolves.toEqual(created);
+    await expect(new ClaimsService(db).createClaim('u1', dto)).resolves.toEqual({ ...created, delivery_mode: 'self_pickup' });
     const [sql, params] = query.mock.calls[1];
     expect(sql).toContain('create_atomic_claim');
     expect(params).toEqual(['listing-1', 'u1', 'o1', 3, 'key-1', null]);
