@@ -16,6 +16,10 @@ export interface NotificationPrefs {
   pickup_reminders: boolean;
   nearby_food_alerts: boolean;
   email_configured: boolean;
+  /** Push is on and a device is registered. */
+  push_enabled?: boolean;
+  /** The backend can send pushes (Firebase set up on the server). */
+  push_configured?: boolean;
 }
 
 export type NotificationTone = 'safety' | 'delivery' | 'request' | 'money' | 'reminder' | 'info';
