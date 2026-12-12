@@ -316,7 +316,7 @@ describeDb('Food safety incidents and volunteer vetting (Postgres)', () => {
        VALUES ($1, 'Bengaluru', 'Indiranagar', ST_SetSRID(ST_MakePoint(77.64, 12.97), 4326)::geography)`,
       [volunteerId],
     );
-    await pool.query(`UPDATE pickups SET delivery_mode = 'volunteer', is_direct_collection = FALSE WHERE id = $1`, [pickupId]);
+    await pool.query(`UPDATE pickups SET delivery_mode = 'volunteer', cost_arrangement = 'volunteer', is_direct_collection = FALSE WHERE id = $1`, [pickupId]);
     const req = { user: { id: volunteerId, role: 'volunteer' } };
 
     expect((await pickups.getVolunteerProfile(req)).verification_status).toBe('pending');

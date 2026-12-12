@@ -7,6 +7,7 @@ import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { apiRequest } from '@/services/api';
 import { HandoverCode, ReportPickupProblem } from '@/components/ReportPickupProblem';
+import { CostPanel } from '@/components/CostPanel';
 import { VEHICLE_LABEL, VOLUNTEER_TRACKER_STAGES, deliveryStatusLabel, volunteerTrackerStage } from '@/lib/logistics';
 import { PickupTracker, trackerStageFor } from '@/components/PickupTracker';
 import { DEMO_NGOS } from '@/lib/demoNgos';
@@ -272,7 +273,7 @@ export default function DonorDashboardPage() {
                 {['accepted', 'completed'].includes(claim.status) && claim.delivery_mode === 'volunteer' && (
                   <>
                     <p className="text-sm text-provecho-muted">
-                      {deliveryStatusLabel(claim.status, claim.pickup_status, 'volunteer')}
+                      {deliveryStatusLabel(claim.status, claim.pickup_status, 'volunteer', claim.cost_ready)}
                       {claim.volunteer_first_name && ['volunteer_assigned', 'en_route'].includes(claim.pickup_status)
                         ? `: ${claim.volunteer_first_name} will collect it${
                             claim.volunteer_vehicle_type ? ` by ${VEHICLE_LABEL[claim.volunteer_vehicle_type]?.toLowerCase() ?? 'vehicle'}` : ''
@@ -285,6 +286,9 @@ export default function DonorDashboardPage() {
                         label="Pickup code for the volunteer"
                         hint="Give this to the volunteer when you hand over the food. It confirms they collected it."
                       />
+                    )}
+                    {claim.pickup_id && !claim.is_demo && ['confirmed', 'volunteer_assigned', 'en_route', 'picked_up', 'delivered'].includes(claim.pickup_status) && (
+                      <CostPanel pickupId={claim.pickup_id} role="donor" onChange={loadData} />
                     )}
                     <PickupTracker
                       stage={volunteerTrackerStage(claim.status, claim.pickup_status)}

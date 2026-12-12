@@ -8,6 +8,8 @@ export interface Listing {
   approximateArea: string;
   city?: string;
   distanceKm?: number | null;
+  /** Estimated two-wheeler fuel for a round trip from the searcher's location, in rupees. */
+  estTransportCost?: number | null;
   preparedAt: string;
   safeUntil: string;
   categoryName: string;
@@ -43,6 +45,7 @@ export function mapApiListing(item: any): Listing {
     approximateArea: item.approximate_area,
     city: item.city,
     distanceKm: item.distance_km != null ? Number(item.distance_km) : null,
+    estTransportCost: item.est_transport_cost != null ? Number(item.est_transport_cost) : null,
     preparedAt: item.prepared_at,
     safeUntil: item.safe_until,
     categoryName: item.category_name,
