@@ -181,16 +181,6 @@ const EMPTY: DraftForm = {
   safetyConfirmed: false,
 };
 
-/** The photo preview only ever uses a browser-made `blob:` address for the donor's own file. */
-function isBlobUrl(url: string) {
-  return url.startsWith('blob:');
-}
-
-/** `src` for a preview image: the `blob:` address, or nothing if it is anything else. */
-function previewSrc(url: string) {
-  return isBlobUrl(url) ? url : undefined;
-}
-
 function toLocalInput(d: Date) {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -200,7 +190,9 @@ export default function DonateFoodPage() {
   const [step, setStep] = useState(1);
   const [form, setForm] = useState<DraftForm>(EMPTY);
   const [startedAt, setStartedAt] = useState(() => Date.now());
-  const [photo, setPhoto] = useState<{ file: File; url: string } | null>(null);
+  /** The photo as it will be uploaded: already re-drawn without hidden data (see stripImageMetadata). */
+  const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [confirmRemovePhoto, setConfirmRemovePhoto] = useState(false);
   const [stepError, setStepError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -387,21 +379,27 @@ export default function DonateFoodPage() {
     setResults([]);
   };
 
-  const onPhoto = (file?: File | null) => {
+  const onPhoto = async (file?: File | null) => {
     if (!file) return;
     if (!file.type.startsWith('image/')) {
       setStepError('Please choose a photo (JPG or PNG).');
       return;
     }
-    const url = URL.createObjectURL(file);
-    if (!isBlobUrl(url)) {
-      URL.revokeObjectURL(url);
-      setStepError('This photo could not be shown. Please try another one.');
+    setStepError(null);
+    setPreparingPhoto(true);
+    // Re-draw the photo straight away, so the preview shows exactly what will be uploaded
+    // (upright, without the camera's hidden location data) and a photo the browser
+    // can't read is caught now rather than at publish time.
+    const clean = await stripImageMetadata(file);
+    setPreparingPhoto(false);
+    if (!clean) {
+      setStepError('This photo could not be opened. Please try another one.');
       return;
     }
-    if (photo) URL.revokeObjectURL(photo.url);
-    setPhoto({ file, url });
-    setStepError(null);
+    setPhoto((prev) => {
+      if (prev) URL.revokeObjectURL(prev.url);
+      return { blob: clean, url: URL.createObjectURL(clean) };
+    });
   };
 
   const previewListing: Listing = {
@@ -427,9 +425,9 @@ export default function DonateFoodPage() {
   const uploadPhoto = async (): Promise<string | null> => {
     if (!photo || !supabase) return null;
     try {
-      // Never upload the original: it can hold the camera's GPS position (the donor's exact address).
-      const clean = await stripImageMetadata(photo.file);
-      if (!clean) return null;
+      // photo.blob is already the re-drawn copy: never upload the original, which can hold the
+      // camera's GPS position (the donor's exact address).
+      const clean = photo.blob;
       const path = `listings/${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`;
       const { error } = await supabase.storage
         .from('food-photos')
@@ -619,7 +617,7 @@ export default function DonateFoodPage() {
                 aria-label="Your food photo. Change photo"
                 title="Change photo"
               >
-                <img src={previewSrc(photo.url)} alt="" className="w-full h-full object-cover" />
+                <img src={photo.url} alt="" className="w-full h-full object-cover" />
               </button>
             )}
           </div>
@@ -636,7 +634,7 @@ export default function DonateFoodPage() {
                 className="relative flex flex-col items-center justify-center gap-3 min-h-[280px] rounded-[24px] border-2 border-dashed border-provecho-borderStrong bg-provecho-tint cursor-pointer overflow-hidden hover:border-provecho-primary focus-within:outline focus-within:outline-[3px] focus-within:outline-provecho-primary focus-within:outline-offset-[3px]"
               >
                 {photo ? (
-                  <img src={previewSrc(photo.url)} alt="Preview of your food photo" className="absolute inset-0 w-full h-full object-cover" />
+                  <img src={photo.url} alt="Preview of your food photo" className="absolute inset-0 w-full h-full object-cover" />
                 ) : (
                   <>
                     <span className="w-16 h-16 rounded-full bg-provecho-primary text-white flex items-center justify-center">
@@ -683,6 +681,12 @@ export default function DonateFoodPage() {
                   </button>
                 )}
               </div>
+              {preparingPhoto && (
+                <p role="status" className="flex items-center gap-2 text-sm text-provecho-muted">
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  Preparing your photo…
+                </p>
+              )}
               <p className="text-sm text-provecho-muted leading-relaxed">
                 Photos are public. Show only the food: no people, faces, house numbers, vehicle plates or documents.
                 Before upload we remove hidden data such as the location your camera saved in the photo. No photo to
