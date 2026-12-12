@@ -5,7 +5,7 @@ import { ArrowUp, Mail, MessageCircle, ShieldCheck, X } from 'lucide-react';
 import { useApp } from './AppContext';
 import { CopyButton } from './CopyButton';
 import { prefersReducedMotion } from '@/lib/motion';
-import { Consent, OPEN_PRIVACY_EVENT, getConsent, setConsent } from '@/lib/consent';
+import { Consent, OPEN_PRIVACY_EVENT, getConsent, recordConsentOnServer, setConsent } from '@/lib/consent';
 import { captureUtm, clearStoredUtm, persistPendingUtm } from '@/lib/utm';
 
 export const SUPPORT_EMAIL = 'support@provecho.org';
@@ -220,6 +220,7 @@ export function SiteChrome() {
 
   const choose = (c: Consent) => {
     setConsent(c);
+    void recordConsentOnServer(c);
     if (c === 'all') persistPendingUtm();
     else clearStoredUtm();
     setBannerOpen(false);

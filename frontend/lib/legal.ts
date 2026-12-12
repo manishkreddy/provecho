@@ -34,3 +34,9 @@ export const LEGAL_PAGES = [
   { href: '/cookies', title: 'Cookie & Storage Policy' },
   { href: '/refunds', title: 'Payments & Refunds' },
 ] as const;
+
+/**
+ * Version of the Terms and Privacy Policy people agree to. Stored with each
+ * consent record on the server, so change it whenever the text changes.
+ */
+export const LEGAL_VERSION = '2026-12-11-draft';

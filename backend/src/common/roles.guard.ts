@@ -25,6 +25,21 @@ export class RolesGuard implements CanActivate {
       throw new ForbiddenException('You do not have permission to perform this action');
     }
 
+    // Admin tools need the second sign-in step once an admin has set it up
+    // (or always, with ADMIN_MFA_REQUIRED=true).
+    if (requiredRoles.includes('admin') && user.role === 'admin') {
+      const mfa = request.adminMfa;
+      if (mfa?.required && !mfa.satisfied) {
+        throw new ForbiddenException({
+          statusCode: 403,
+          code: 'mfa_required',
+          message: mfa.enrolled
+            ? 'Enter the code from your authenticator app to use admin tools.'
+            : 'Set up two-step sign-in on your Account page to use admin tools.',
+        });
+      }
+    }
+
     return true;
   }
 }
