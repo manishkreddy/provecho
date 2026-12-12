@@ -10,6 +10,7 @@ import { apiRequest } from '@/services/api';
 import { receiverTypeLabel } from '@/lib/receivers';
 import { ReviewDonation } from '@/components/ReviewDonation';
 import { HandoverCode, ReportPickupProblem } from '@/components/ReportPickupProblem';
+import { CostPanel } from '@/components/CostPanel';
 import {
   VEHICLE_LABEL,
   VOLUNTEER_TRACKER_STAGES,
@@ -182,7 +183,7 @@ export default function ReceiverDashboardPage() {
                         {byVolunteer ? ' • brought by a volunteer' : ' • you collect it'}
                       </p>
                     </div>
-                    <span className="tag">{deliveryStatusLabel(claim.status, claim.pickup_status, claim.delivery_mode)}</span>
+                    <span className="tag">{deliveryStatusLabel(claim.status, claim.pickup_status, claim.delivery_mode, claim.cost_ready)}</span>
                   </div>
                   {claim.pickup_status === 'disputed' && (
                     <p role="status" className="rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 px-4 py-3 text-sm">
@@ -234,11 +235,16 @@ export default function ReceiverDashboardPage() {
                         : undefined
                     }
                   />
+                  {byVolunteer && claim.pickup_id && OPEN_PICKUP.includes(claim.pickup_status) && (
+                    <CostPanel pickupId={claim.pickup_id} role="receiver" onChange={load} />
+                  )}
                   {canSwitch && (
                     <p className="text-sm text-provecho-muted">
                       {byVolunteer
                         ? claim.status === 'accepted'
-                          ? 'Waiting for a nearby volunteer to take this.'
+                          ? claim.cost_ready === false
+                            ? 'Volunteers are asked once delivery costs are agreed.'
+                            : 'Waiting for a nearby volunteer to take this.'
                           : 'A volunteer will be asked once the donor accepts.'
                         : 'Can\'t collect it yourselves?'}{' '}
                       <button

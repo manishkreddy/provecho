@@ -90,3 +90,15 @@ See [docs/logistics.md](../logistics.md) for the full flow.
 | POST | `/pickups/:id/problem` | any party | `{ reason }`; puts the pickup on hold (`disputed`) |
 | GET | `/admin/logistics` | admin | Counts, live pickups (areas only), approved volunteers |
 | PATCH | `/admin/pickups/:id/resolve` | admin | `{ outcome: resume \| delivered \| cancelled, note }` |
+
+## Costs and delivery fund (Phase 6)
+
+No money moves through the API; amounts are estimates or admin-entered records. See `docs/cost-model.md`.
+
+- `GET /costs/settings`, `GET /costs/fund`: public estimate settings, packaging prices and fund totals.
+- `GET /pickups/:id/costs`: breakdown, shares and missing agreements (donor, receiver, admin only).
+- `PATCH /pickups/:id/cost-arrangement` (receiver), `POST /pickups/:id/cost-agreement` (receiver or donor), `POST /pickups/:id/cost-decline` (donor), `PUT /pickups/:id/packaging` (donor).
+- `GET /pickups/volunteer/reimbursements` (volunteer).
+- Admin: `PUT /admin/costs/settings`, `GET|POST|PATCH /admin/packaging-items`, `GET /admin/costs/queue`, `POST /admin/pickups/:id/approve-funding`, `POST /admin/pickups/:id/reimbursement-paid`, `GET /admin/fund`, `POST /admin/fund/contributions`.
+- `POST /claims` and `PATCH /pickups/claims/:id/delivery-mode` accept `costArrangement` and `donorSharePercent`.
+- Listing cards include `est_transport_cost`; `sort=transport_cost` is accepted.

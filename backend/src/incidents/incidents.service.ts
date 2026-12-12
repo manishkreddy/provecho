@@ -7,6 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PoolClient } from 'pg';
+import { releaseFundAllocation } from '../costs/costs.service';
 import { DatabaseService } from '../common/database.service';
 
 export const INCIDENT_CATEGORIES = [
@@ -373,7 +374,7 @@ export class IncidentsService {
           `UPDATE pickups SET status = 'cancelled', updated_at = NOW()
            WHERE id = $1 AND status NOT IN ('delivered', 'no_show', 'cancelled')`,
           [c.pickup_id],
-        );
+        );        await releaseFundAllocation(client, c.pickup_id, null, 'Pickup cancelled for a food safety check');
       }
       await this.notify(client, c.receiver_user_id, 'request_cancelled', 'Food request cancelled for a safety check',
         `Your request for "${c.listing_title}" was cancelled because the donation was paused for a food safety check. ` +

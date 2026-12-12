@@ -13,6 +13,7 @@ type Overview = {
 };
 
 const COUNT_TILES: { key: string; label: string }[] = [
+  { key: 'awaiting_cost_agreement', label: 'Agreeing costs' },
   { key: 'awaiting_volunteer', label: 'Waiting for a volunteer' },
   { key: 'assigned', label: 'Volunteer assigned' },
   { key: 'in_transit', label: 'In transit' },
@@ -157,7 +158,7 @@ export function AdminLogistics() {
                   <th scope="col" className="py-2 pr-3 font-semibold">From → to</th>
                   <th scope="col" className="py-2 pr-3 font-semibold">How</th>
                   <th scope="col" className="py-2 pr-3 font-semibold">Status</th>
-                  <th scope="col" className="py-2 pr-3 font-semibold">Distance</th>
+                  <th scope="col" className="py-2 pr-3 font-semibold">Distance • cost</th>
                   <th scope="col" className="py-2 font-semibold">Safe until</th>
                 </tr>
               </thead>
@@ -169,8 +170,8 @@ export function AdminLogistics() {
                       {p.pickup_area} → {p.receiver_org_name} ({p.drop_area})
                     </td>
                     <td className="py-2 pr-3">{p.delivery_mode === 'volunteer' ? `Volunteer${p.volunteer_name ? `: ${p.volunteer_name}` : ''}` : 'Self pickup'}</td>
-                    <td className="py-2 pr-3">{deliveryStatusLabel(p.status === 'delivered' ? 'completed' : 'accepted', p.status, p.delivery_mode)}</td>
-                    <td className="py-2 pr-3">{formatKm(p.trip_km)}</td>
+                    <td className="py-2 pr-3">{deliveryStatusLabel(p.status === 'delivered' ? 'completed' : 'accepted', p.status, p.delivery_mode, p.cost_ready)}</td>
+                    <td className="py-2 pr-3">{formatKm(p.trip_km)}{p.delivery_mode === 'volunteer' && p.est_total_cost > 0 ? ` • ₹${Math.round(p.est_total_cost)}` : ''}</td>
                     <td className="py-2">{fmt(p.safe_until)}</td>
                   </tr>
                 ))}

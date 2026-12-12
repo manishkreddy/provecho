@@ -3,6 +3,7 @@ import { DatabaseService } from '../common/database.service';
 import { DonorsService } from '../donors/donors.service';
 import { CURRENT_DECLARATION_VERSION, CreateListingDto, UpdateListingDto } from './listings.dto';
 import { SearchFilters, buildSearchWhere, orderBySql } from './search-filters';
+import { LISTING_TRANSPORT_COST_SQL } from '../costs/cost-rules';
 
 /**
  * A listing can be requested only while it is open, has food left, is inside its
@@ -51,7 +52,12 @@ const LISTING_CARD_COLUMNS = `         fl.id,
          CASE WHEN $1::double precision IS NOT NULL AND $2::double precision IS NOT NULL
            THEN ROUND((ST_Distance(fl.location, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography) / 1000.0)::numeric, 1)
            ELSE NULL
-         END AS distance_km`;
+         END AS distance_km,
+         -- Estimated two-wheeler fuel for a round trip from the searcher's point (spec Part 9). An estimate only.
+         CASE WHEN $1::double precision IS NOT NULL AND $2::double precision IS NOT NULL
+           THEN ${LISTING_TRANSPORT_COST_SQL}::float
+           ELSE NULL
+         END AS est_transport_cost`;
 
 @Injectable()
 export class ListingsService {

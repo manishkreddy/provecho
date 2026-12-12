@@ -28,14 +28,19 @@ export const ASSIGNED_NOT_COLLECTED = ['volunteer_assigned', 'en_route'];
  * (spec Part 7: pending, accepted, awaiting transport, volunteer assigned,
  * picked up, in transit, delivered, completed, cancelled, problem reported).
  */
-export function deliveryStatusLabel(claimStatus?: string, pickupStatus?: string | null, mode?: string | null): string {
+export function deliveryStatusLabel(
+  claimStatus?: string,
+  pickupStatus?: string | null,
+  mode?: string | null,
+  costReady?: boolean | null,
+): string {
   if (pickupStatus === 'disputed') return 'Problem reported';
   if (claimStatus === 'completed' || pickupStatus === 'delivered') return 'Delivered';
   if (claimStatus === 'pending') return 'Waiting for the donor';
   if (['rejected', 'cancelled', 'expired'].includes(String(claimStatus)) || pickupStatus === 'cancelled') return 'Cancelled';
   if (pickupStatus === 'no_show') return 'Not collected';
   if (mode === 'volunteer') {
-    if (pickupStatus === 'confirmed') return 'Looking for a volunteer';
+    if (pickupStatus === 'confirmed') return costReady === false ? 'Agreeing delivery costs' : 'Looking for a volunteer';
     if (pickupStatus === 'volunteer_assigned') return 'Volunteer assigned';
     if (pickupStatus === 'en_route') return 'Volunteer on the way to the donor';
     if (pickupStatus === 'picked_up') return 'Picked up, on the way to you';

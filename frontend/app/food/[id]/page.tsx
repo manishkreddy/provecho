@@ -22,6 +22,7 @@ import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { apiRequest } from '@/services/api';
 import { DELIVERY_MODE_OPTIONS, DeliveryMode } from '@/lib/logistics';
+import { COST_ARRANGEMENT_OPTIONS, CostArrangement } from '@/lib/costs';
 import { ReportSafetyIssue } from '@/components/ReportSafetyIssue';
 import { DIET_TYPES, FOOD_FORMS, PACKING_STYLES, donorCategoryLabel, labelFor } from '@/lib/donors';
 import { allergenLabel } from '@/lib/listings';
@@ -52,6 +53,8 @@ export default function FoodDetailsPage() {
   const [listing, setListing] = useState<any>(null);
   const [requestedQty, setRequestedQty] = useState(10);
   const [deliveryMode, setDeliveryMode] = useState<DeliveryMode>('self_pickup');
+  const [costArrangement, setCostArrangement] = useState<CostArrangement>('volunteer');
+  const [donorShare, setDonorShare] = useState(50);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -109,6 +112,9 @@ export default function FoodDetailsPage() {
           requestedQuantity: requestedQty,
           idempotencyKey,
           deliveryMode,
+          ...(deliveryMode === 'volunteer'
+            ? { costArrangement, donorSharePercent: costArrangement === 'shared' ? donorShare : undefined }
+            : {}),
         }),
       });
       setStatusMsg('Request submitted! You can track approval and pickup status in your Receiver Dashboard.');
@@ -348,6 +354,32 @@ export default function FoodDetailsPage() {
                     </label>
                   ))}
                 </div>
+                {deliveryMode === 'volunteer' && (
+                  <div className="space-y-2 pt-1">
+                    <label className="block space-y-1">
+                      <span className="text-sm font-semibold">Who covers fuel and packaging?</span>
+                      <select
+                        className="field"
+                        value={costArrangement}
+                        onChange={(e) => setCostArrangement(e.target.value as CostArrangement)}
+                      >
+                        {COST_ARRANGEMENT_OPTIONS.map((o) => (
+                          <option key={o.value} value={o.value}>{o.label}</option>
+                        ))}
+                      </select>
+                      <span className="block text-xs text-provecho-muted">
+                        {COST_ARRANGEMENT_OPTIONS.find((o) => o.value === costArrangement)?.hint} You&apos;ll see the estimate once the
+                        donor accepts{['receiver', 'shared'].includes(costArrangement) ? ' and agree to it then. Nothing is owed before that' : ''}. The food is free and Provecho charges nothing.
+                      </span>
+                    </label>
+                    {costArrangement === 'shared' && (
+                      <label className="block space-y-1">
+                        <span className="text-sm font-semibold">Ask the donor to cover {donorShare}%</span>
+                        <input type="range" min={10} max={90} step={10} value={donorShare} onChange={(e) => setDonorShare(Number(e.target.value))} className="w-full h-11 accent-[rgb(var(--pv-primary))]" />
+                      </label>
+                    )}
+                  </div>
+                )}
               </fieldset>
               )}
               {!statusMsg && listing.status !== 'suspended' && !unavailableReason(listing) && (
