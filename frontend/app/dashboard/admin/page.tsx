@@ -19,10 +19,14 @@ import { AdminUsers } from '@/components/admin/AdminUsers';
 import { TwoStepCode } from '@/components/TwoStepCode';
 import { OrgDocuments } from '@/components/admin/OrgDocuments';
 import Link from 'next/link';
+import { useApp } from '@/components/AppContext';
+import { tr, trf } from '@/services/i18n-labels';
 
 type Decision = { org: any; status: 'verified' | 'rejected' };
 
 export default function AdminDashboardPage() {
+  const { lang } = useApp();
+  const T = (s: string) => tr(lang, s);
   const [overview, setOverview] = useState<any>(null);
   const [pendingOrgs, setPendingOrgs] = useState<any[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
@@ -49,7 +53,7 @@ export default function AdminDashboardPage() {
       setPendingOrgs(orgs);
       setLive(true);
     } catch {
-      setNotice('Sign in with an Administrator account for live moderation. Showing clearly labelled Demo Data.');
+      setNotice(T('Sign in with an Administrator account for live moderation. Showing clearly labelled Demo Data.'));
       setOverview({
         users: { total_users: 42, total_donors: 18, total_receivers: 15, total_volunteers: 9 },
         organizations: { verified_orgs: 12, pending_verifications: 2 },
@@ -75,12 +79,12 @@ export default function AdminDashboardPage() {
         tone: 'success',
         text:
           status === 'verified'
-            ? `${org.name} is now verified${org.owner_role === 'donor' ? ' and gets the verified donor badge' : ' and can request food'}.`
-            : `${org.name} was rejected.`,
+            ? trf(lang, org.owner_role === 'donor' ? '{name} is now verified and gets the verified donor badge.' : '{name} is now verified and can request food.', { name: org.name })
+            : trf(lang, '{name} was rejected.', { name: org.name }),
       });
       await loadAdmin();
     } catch (err: any) {
-      setResult({ tone: 'error', text: err?.message || 'Could not save that decision. Please try again.' });
+      setResult({ tone: 'error', text: err?.message || T('Could not save that decision. Please try again.') });
     } finally {
       setPending(null);
     }
@@ -92,17 +96,17 @@ export default function AdminDashboardPage() {
       <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-semibold text-provecho-text">Administration Console</h1>
+            <h1 className="text-3xl font-semibold text-provecho-text">{T('Administration Console')}</h1>
             <p className="text-sm text-provecho-muted mt-1">
-              Verify donor and receiver organizations, monitor city-wise activity, and review safety reports.
+              {T('Verify donor and receiver organizations, monitor city-wise activity, and review safety reports.')}
             </p>
           </div>
           <div className="flex items-center gap-3">
             <Link href="/dashboard/account" className="text-sm font-semibold text-provecho-primary underline underline-offset-2">
-              Account and two-step sign-in
+              {T('Account and two-step sign-in')}
             </Link>
             <span className="px-3 py-1 rounded-full bg-provecho-light text-provecho-primary text-xs font-bold">
-              Protected Admin View
+              {T('Protected Admin View')}
             </span>
           </div>
         </div>
@@ -118,7 +122,7 @@ export default function AdminDashboardPage() {
         {result && <FormAlert tone={result.tone}>{result.text}</FormAlert>}
 
         {!overview && !twoStep && (
-          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" aria-busy="true" aria-label="Loading figures">
+          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" aria-busy="true" aria-label={T('Loading figures')}>
             {[0, 1, 2, 3].map((i) => (
               <SkeletonBlock key={i} className="h-32" />
             ))}
@@ -130,39 +134,39 @@ export default function AdminDashboardPage() {
           <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white rounded-2xl p-5 border border-emerald-100 space-y-1">
               <div className="flex items-center justify-between text-provecho-muted text-xs font-semibold">
-                <span>Total Users</span>
+                <span>{T('Total Users')}</span>
                 <Users className="w-4 h-4 text-provecho-primary" aria-hidden="true" />
               </div>
               <p className="text-3xl font-extrabold">{overview.users.total_users}</p>
               <p className="text-xs text-provecho-muted">
-                {overview.users.total_donors} Donors • {overview.users.total_receivers} Receivers
+                {trf(lang, '{donors} Donors • {receivers} Receivers', { donors: overview.users.total_donors, receivers: overview.users.total_receivers })}
               </p>
             </div>
             <div className="bg-white rounded-2xl p-5 border border-emerald-100 space-y-1">
               <div className="flex items-center justify-between text-provecho-muted text-xs font-semibold">
-                <span>Verified Organizations</span>
+                <span>{T('Verified Organizations')}</span>
                 <ShieldCheck className="w-4 h-4 text-provecho-primary" aria-hidden="true" />
               </div>
               <p className="text-3xl font-extrabold">{overview.organizations.verified_orgs}</p>
               <p className="text-xs text-amber-700 font-medium">
-                {overview.organizations.pending_verifications} pending verification
+                {trf(lang, '{n} pending verification', { n: overview.organizations.pending_verifications })}
               </p>
             </div>
             <div className="bg-white rounded-2xl p-5 border border-emerald-100 space-y-1">
               <div className="flex items-center justify-between text-provecho-muted text-xs font-semibold">
-                <span>Completed Donations</span>
+                <span>{T('Completed Donations')}</span>
                 <BarChart3 className="w-4 h-4 text-provecho-primary" aria-hidden="true" />
               </div>
               <p className="text-3xl font-extrabold">{overview.listings.completed_donations}</p>
-              <p className="text-xs text-provecho-muted">{overview.listings.active_listings} active listings</p>
+              <p className="text-xs text-provecho-muted">{trf(lang, '{n} active listings', { n: overview.listings.active_listings })}</p>
             </div>
             <div className="bg-white rounded-2xl p-5 border border-emerald-100 space-y-1">
               <div className="flex items-center justify-between text-provecho-muted text-xs font-semibold">
-                <span>Expired Listings</span>
+                <span>{T('Expired Listings')}</span>
                 <AlertTriangle className="w-4 h-4 text-provecho-accent" aria-hidden="true" />
               </div>
               <p className="text-3xl font-extrabold">{overview.listings.expired_donations}</p>
-              <p className="text-xs text-provecho-muted">Expired automatically every minute</p>
+              <p className="text-xs text-provecho-muted">{T('Expired automatically every minute')}</p>
             </div>
           </section>
         )}
@@ -175,9 +179,9 @@ export default function AdminDashboardPage() {
 
         {!twoStep && (
         <section className="bg-white rounded-3xl border border-emerald-100 p-6 space-y-4">
-          <h2 className="text-xl font-bold">Pending Organization Verifications</h2>
+          <h2 className="text-xl font-bold">{T('Pending Organization Verifications')}</h2>
           {pendingOrgs.length === 0 ? (
-            <p className="text-sm text-provecho-muted">No pending verification requests at the moment.</p>
+            <p className="text-sm text-provecho-muted">{T('No pending verification requests at the moment.')}</p>
           ) : (
             <div className="divide-y divide-emerald-100">
               {pendingOrgs.map((org) => (
@@ -186,17 +190,17 @@ export default function AdminDashboardPage() {
                     <p className="font-bold flex flex-wrap items-center gap-2">
                       {org.name}
                       <span className="rounded-full bg-provecho-tint border border-provecho-border px-2 py-0.5 text-xs font-semibold capitalize">
-                        {org.owner_role === 'donor' ? 'Donor' : 'Receiver'}
+                        {org.owner_role === 'donor' ? T('Donor') : T('Receiver')}
                       </span>
                     </p>
                     <p className="text-sm text-provecho-muted capitalize">
                       {String(org.donor_subtype || org.type).replace(/_/g, ' ')} • {org.approximate_area}, {org.city} ({org.owner_email})
                     </p>
                     <p className="text-sm text-provecho-muted">
-                      {org.fssai_number ? `FSSAI ${org.fssai_number}` : 'No FSSAI number given'}
-                      {org.registration_number ? ` • Reg. ${org.registration_number}` : ''}
+                      {org.fssai_number ? trf(lang, 'FSSAI {n}', { n: org.fssai_number }) : T('No FSSAI number given')}
+                      {org.registration_number ? ` • ${trf(lang, 'Reg. {n}', { n: org.registration_number })}` : ''}
                     </p>
-                    <p className="text-sm text-provecho-muted">Address: {org.exact_address}</p>
+                    <p className="text-sm text-provecho-muted">{trf(lang, 'Address: {address}', { address: org.exact_address })}</p>
                     <OrgDocuments docs={org.documents} />
                   </div>
                   <div className="flex items-center gap-2">
@@ -206,7 +210,7 @@ export default function AdminDashboardPage() {
                       className="touch-target px-4 py-2 rounded-xl bg-provecho-primary text-white text-sm font-semibold flex items-center gap-1.5 hover:bg-provecho-primaryDark transition-colors"
                     >
                       <Check className="w-4 h-4" aria-hidden="true" />
-                      <span>Approve</span>
+                      <span>{T('Approve')}</span>
                     </button>
                     <button
                       type="button"
@@ -214,7 +218,7 @@ export default function AdminDashboardPage() {
                       className="touch-target px-4 py-2 rounded-xl border border-red-200 text-red-700 text-sm font-semibold flex items-center gap-1.5 hover:bg-red-50 transition-colors"
                     >
                       <X className="w-4 h-4" aria-hidden="true" />
-                      <span>Reject</span>
+                      <span>{T('Reject')}</span>
                     </button>
                   </div>
                 </div>
@@ -231,14 +235,14 @@ export default function AdminDashboardPage() {
         {/* City-wise Activity */}
         {overview?.cityStats && (
           <section className="bg-white rounded-3xl border border-emerald-100 p-6 space-y-4">
-            <h2 className="text-xl font-bold">City-Wise Redistribution Summary</h2>
+            <h2 className="text-xl font-bold">{T('City-Wise Redistribution Summary')}</h2>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-emerald-100 text-xs uppercase text-provecho-muted">
-                    <th className="py-2 pr-4">City</th>
-                    <th className="py-2 pr-4">Total Listings</th>
-                    <th className="py-2">Portions Collected</th>
+                    <th className="py-2 pr-4">{T('City')}</th>
+                    <th className="py-2 pr-4">{T('Total Listings')}</th>
+                    <th className="py-2">{T('Portions Collected')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-emerald-50">
@@ -258,17 +262,17 @@ export default function AdminDashboardPage() {
       <ConfirmDialog
         open={pending !== null}
         tone={pending?.status === 'rejected' ? 'danger' : 'primary'}
-        title={pending?.status === 'rejected' ? `Reject ${pending?.org.name}?` : `Approve ${pending?.org.name ?? ''}?`}
+        title={pending?.status === 'rejected' ? trf(lang, 'Reject {name}?', { name: pending?.org.name ?? '' }) : trf(lang, 'Approve {name}?', { name: pending?.org.name ?? '' })}
         body={
           pending?.status === 'rejected'
             ? pending?.org.owner_role === 'donor'
-              ? 'They will not be able to publish donations until they update their details and are reviewed again.'
-              : 'They will not be able to request food. They would need to apply again to be reviewed.'
+              ? T('They will not be able to publish donations until they update their details and are reviewed again.')
+              : T('They will not be able to request food. They would need to apply again to be reviewed.')
             : pending?.org.owner_role === 'donor'
-              ? 'They will get the verified donor badge and no limit on open donations. Check the FSSAI number first.'
-              : 'They will be marked as a verified receiver and can start requesting food from donors.'
+              ? T('They will get the verified donor badge and no limit on open donations. Check the FSSAI number first.')
+              : T('They will be marked as a verified receiver and can start requesting food from donors.')
         }
-        confirmLabel={pending?.status === 'rejected' ? 'Reject organization' : 'Approve organization'}
+        confirmLabel={pending?.status === 'rejected' ? T('Reject organization') : T('Approve organization')}
         onConfirm={() => (pending ? handleVerify(pending) : undefined)}
         onCancel={() => setPending(null)}
       />

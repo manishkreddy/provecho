@@ -27,6 +27,7 @@ live Supabase project first.
 | Push alerts | #1, #44 | 013 | Phone and browser push through Firebase Cloud Messaging; people turn it on per device on the Notifications page. Live with Firebase keys on Vercel and Render |
 | Road distances | #45 | none | Fuel estimates and volunteer trip distances use OpenRouteService road distances (`ORS_API_KEY`, live); straight-line fallback |
 | 17. Security scan, maps, fair share | this PR | none | Live security scan (`SECURITY_AUDIT.md`), `/analytics/schema-info` made admin-only, task and pickup maps with directions for volunteers and self-pickup receivers, "Fair share" tag and ordering on donors' incoming requests |
+| 18. Admin console (first part) in Kannada and Hindi | this PR | none | Console page and its verification list, People, Volunteer approvals, Review disputes, Security alerts and clean-up, Audit log, document list in Kannada and Hindi (services/i18n-admin.ts); tested. Raw data (audit action names, alert texts, server errors) stays English. Incidents, Logistics and Costs panels are still English. |
 
 ## Spec coverage
 

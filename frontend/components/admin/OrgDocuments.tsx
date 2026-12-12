@@ -4,6 +4,8 @@ import React, { useEffect, useState } from 'react';
 import { FileText, Loader2, RefreshCw, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { apiRequest } from '@/services/api';
 import { VerificationDocument, canOpenDocument, fileSizeLabel, kindLabel, openDocument } from '@/lib/documents';
+import { useApp } from '@/components/AppContext';
+import { tr } from '@/services/i18n-labels';
 
 interface ScannerStatus {
   engine: string | null;
@@ -26,6 +28,8 @@ function useScannerStatus() {
 
 /** The papers an organisation sent. Only files that passed the virus check open, and opening one is recorded in the audit log. */
 export function OrgDocuments({ docs }: { docs?: VerificationDocument[] }) {
+  const { lang } = useApp();
+  const T = (s: string) => tr(lang, s);
   const [error, setError] = useState<string | null>(null);
   const [list, setList] = useState<VerificationDocument[]>(docs ?? []);
   const [retrying, setRetrying] = useState<string | null>(null);
@@ -33,7 +37,7 @@ export function OrgDocuments({ docs }: { docs?: VerificationDocument[] }) {
   useEffect(() => setList(docs ?? []), [docs]);
 
   if (list.length === 0) {
-    return <p className="text-sm text-provecho-muted">No documents sent.</p>;
+    return <p className="text-sm text-provecho-muted">{T('No documents sent.')}</p>;
   }
 
   const retry = async (id: string) => {
@@ -57,7 +61,7 @@ export function OrgDocuments({ docs }: { docs?: VerificationDocument[] }) {
 
   return (
     <div className="mt-1">
-      <p className="text-sm text-provecho-muted">Documents (opening one is recorded):</p>
+      <p className="text-sm text-provecho-muted">{T('Documents (opening one is recorded):')}</p>
       {scanner && !scanner.configured && (
         <p role="alert" className="text-xs text-red-700 mt-1">
           A virus scanner is required (DOCUMENT_SCAN_REQUIRED) but none is set up, so documents can&apos;t be opened. Add
@@ -85,7 +89,7 @@ export function OrgDocuments({ docs }: { docs?: VerificationDocument[] }) {
               }
               onClick={() => {
                 setError(null);
-                openDocument(d.id).catch((e) => setError(e.message || 'Could not open the file.'));
+                openDocument(d.id).catch((e) => setError(e.message || T('Could not open the file.')));
               }}
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
                 d.scan_status === 'blocked'
