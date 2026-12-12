@@ -32,7 +32,13 @@ export default function DatabaseExplorerPage() {
   const [liveStatus, setLiveStatus] = useState<'checking' | 'connected' | 'offline'>('checking');
   const [liveTables, setLiveTables] = useState<Record<string, number>>({});
 
+  const [countsVisible, setCountsVisible] = useState(false);
+
   useEffect(() => {
+    // The API health check is public; row counts are admin-only, so others just see "Admin only".
+    apiRequest('/health')
+      .then(() => setLiveStatus('connected'))
+      .catch(() => setLiveStatus('offline'));
     apiRequest<{ engine: string; tables: { table_name: string; estimated_rows: number }[] }>('/analytics/schema-info')
       .then((res) => {
         const counts: Record<string, number> = {};
@@ -40,11 +46,9 @@ export default function DatabaseExplorerPage() {
           counts[t.table_name] = Number(t.estimated_rows || 0);
         });
         setLiveTables(counts);
-        setLiveStatus('connected');
+        setCountsVisible(true);
       })
-      .catch(() => {
-        setLiveStatus('offline');
-      });
+      .catch(() => setCountsVisible(false));
   }, []);
 
   return (
@@ -155,7 +159,7 @@ export default function DatabaseExplorerPage() {
                       )}
                     </td>
                     <td className="py-3 pr-4 font-medium">
-                      {liveStatus === 'connected' ? liveTables[tbl.name] ?? 0 : 'Demo / Offline'}
+                      {countsVisible ? liveTables[tbl.name] ?? 0 : liveStatus === 'connected' ? 'Admin only' : 'Demo / Offline'}
                     </td>
                     <td className="py-3 text-provecho-muted">{tbl.purpose}</td>
                   </tr>

@@ -97,6 +97,9 @@ export const VOLUNTEER_KN: Record<string, string> = {
   'That did not work. Please try again.': 'ಅದು ಕೆಲಸ ಮಾಡಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
   'Confirm': 'ದೃಢೀಕರಿಸಿ',
   'Cancelled': 'ರದ್ದುಗೊಳಿಸಲಾಗಿದೆ',
+  'Map of this delivery': 'ಈ ವಿತರಣೆಯ ನಕ್ಷೆ',
+  'Open directions': 'ದಾರಿ ತೋರಿಸಿ',
+  '1 is the pickup, 2 the drop-off. The dashed line is straight, not the road.': '1 ಪಿಕಪ್, 2 ತಲುಪಿಸುವ ಸ್ಥಳ. ಚುಕ್ಕೆ ರೇಖೆ ನೇರ ರೇಖೆ, ರಸ್ತೆ ಅಲ್ಲ.',
 };
 
 export const VOLUNTEER_HI: Record<string, string> = {
@@ -193,4 +196,7 @@ export const VOLUNTEER_HI: Record<string, string> = {
   'That did not work. Please try again.': 'यह नहीं हो सका। कृपया फिर कोशिश करें।',
   'Confirm': 'पुष्टि करें',
   'Cancelled': 'रद्द',
+  'Map of this delivery': 'इस डिलीवरी का नक्शा',
+  'Open directions': 'रास्ता देखें',
+  '1 is the pickup, 2 the drop-off. The dashed line is straight, not the road.': '1 पिकअप है, 2 पहुँचाने की जगह। बिंदुदार रेखा सीधी है, सड़क नहीं।',
 };

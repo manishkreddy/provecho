@@ -25,6 +25,19 @@ A volunteer can hand a task back before collecting the food. It goes back to the
 
 Self pickup works as before: the receiver confirms pickup and handover on their dashboard.
 
+## Maps and fair allocation
+
+- **Task map.** Once a volunteer takes a task, their dashboard shows a small map with the pickup (1) and the
+  drop-off (2) joined by a dashed straight line, and an **Open directions** button that opens Google Maps with
+  both stops for turn-by-turn navigation. Open task offers still show areas only, never map points.
+- **Self pickup map.** After the donor accepts, a receiver collecting the food sees their own organisation (1)
+  and the exact pickup point (2) with the same directions button. Nothing is shown while the request is pending,
+  and nothing once the address has been blurred by the retention clean-up.
+- **Fair share.** On the donor's incoming requests, receivers who have had no food through Provecho for 7 days
+  (or ever) get a **Fair share** tag and are listed first among pending requests, with how many times they got
+  food in the last 30 days. The donor still decides; the tag is a nudge, not a rule. The same "time since last
+  food" counts for 15% of the donor-side matching score (`backend/src/matching`).
+
 ## Problems
 
 Anyone involved can **Report a problem**. The pickup goes to `disputed` (on hold) and admins are notified.
@@ -57,6 +70,6 @@ it themselves can claim the fuel estimate, recorded by an admin as paid outside 
 
 ## Not built yet
 
-- Road distances and routing: distances are straight-line estimates (the cost estimate multiplies by 1.30).
-- A map on the admin logistics view, live GPS tracking, and SMS/email alerts (in-app notifications only).
-- Kannada and Hindi strings for the new screens.
+- Live GPS tracking of volunteers, multi-stop route planning (the ml-service routing is not wired in) and a map on
+  the admin logistics view.
+- Road distances need `ORS_API_KEY` on Render (straight-line fallback otherwise; see `docs/IMPLEMENTATION_REPORT.md`).

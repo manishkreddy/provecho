@@ -266,7 +266,11 @@ export class LogisticsService {
               fl.exact_pickup_address, fl.pickup_instructions, fl.safe_until, fl.pickup_window_end,
               c.requested_quantity, fl.quantity_unit,
               COALESCE(NULLIF(dp.display_name, ''), split_part(du.full_name, ' ', 1)) AS donor_name,
-              o.name AS receiver_org_name, o.approximate_area AS drop_area, o.exact_address AS drop_address
+              o.name AS receiver_org_name, o.approximate_area AS drop_area, o.exact_address AS drop_address,
+              -- Exact points for the task map; this volunteer already sees both exact addresses.
+              ST_Y(fl.location::geometry) AS pickup_lat, ST_X(fl.location::geometry) AS pickup_lng,
+              CASE WHEN o.location IS NULL THEN NULL ELSE ST_Y(o.location::geometry) END AS drop_lat,
+              CASE WHEN o.location IS NULL THEN NULL ELSE ST_X(o.location::geometry) END AS drop_lng
        FROM pickups p
        JOIN claims c ON c.id = p.claim_id
        JOIN food_listings fl ON fl.id = c.listing_id
