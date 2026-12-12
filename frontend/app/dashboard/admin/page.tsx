@@ -10,6 +10,7 @@ import { FormAlert } from '@/components/FormAlert';
 import { SkeletonBlock } from '@/components/Skeletons';
 import { AdminIncidents } from '@/components/admin/AdminIncidents';
 import { AdminVolunteers } from '@/components/admin/AdminVolunteers';
+import { AdminReviewDisputes } from '@/components/admin/AdminReviewDisputes';
 
 type Decision = { org: any; status: 'verified' | 'rejected' };
 
@@ -195,6 +196,7 @@ export default function AdminDashboardPage() {
         </section>
 
         {live && <AdminVolunteers />}
+        {live && <AdminReviewDisputes />}
 
         {/* City-wise Activity */}
         {overview?.cityStats && (

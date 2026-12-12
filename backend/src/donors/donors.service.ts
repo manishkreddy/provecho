@@ -9,6 +9,7 @@ import {
   UNVERIFIED_ACTIVE_LISTING_LIMIT,
   orgTypeFor,
 } from './donor-categories';
+import { BADGE_EXTRA_SQL, MIN_REVIEWS_FOR_ESTABLISHED_RATING, earnedBadges, ratingSummarySql } from '../reviews/review-rules';
 
 export interface DonorOrganizationInput {
   name: string;
@@ -54,7 +55,9 @@ const DONOR_STATS_SQL = `
   (SELECT COUNT(*) FROM food_listings fl
     WHERE fl.donor_user_id = dp.user_id AND NOT fl.is_demo
       AND (fl.status IN ('completed', 'expired', 'cancelled', 'removed', 'suspended')
-           OR EXISTS (SELECT 1 FROM claims c WHERE c.listing_id = fl.id AND c.status = 'completed')))::int AS finished_listings`;
+           OR EXISTS (SELECT 1 FROM claims c WHERE c.listing_id = fl.id AND c.status = 'completed')))::int AS finished_listings,
+  ${ratingSummarySql('dp.user_id')} AS rating,
+  ${BADGE_EXTRA_SQL}`;
 
 @Injectable()
 export class DonorsService {
@@ -87,7 +90,7 @@ export class DonorsService {
     return {
       ...p,
       active_listing_limit: p.trust === 'verified' ? null : UNVERIFIED_ACTIVE_LISTING_LIMIT,
-      success_rate: successRate(p),
+      ...withBadges(p),
     };
   }
 
@@ -214,7 +217,7 @@ export class DonorsService {
       ),
     ]);
     return {
-      items: rows.map((r: any) => ({ ...withoutUserId(r), success_rate: successRate(r) })),
+      items: rows.map((r: any) => withBadges(withoutUserId(r))),
       total: countRows[0].total,
       page,
       limit,
@@ -269,13 +272,84 @@ export class DonorsService {
     ]);
 
     return {
-      ...withoutUserId(p),
-      success_rate: successRate(p),
+      ...withBadges(withoutUserId(p)),
       is_established: p.completed_donations >= MIN_ESTABLISHED_DONATIONS,
       min_established_donations: MIN_ESTABLISHED_DONATIONS,
       monthly: fillMonths(monthly.rows as any),
       yearly: yearly.rows,
       recent_donations: recent.rows,
+    };
+  }
+
+  /**
+   * Contribution report / certificate data for a month (YYYY-MM) or year (YYYY).
+   * Counts only food a receiver actually collected, never demo listings.
+   */
+  async report(userId: string, period: string) {
+    const m = /^(\d{4})(?:-(\d{2}))?$/.exec(period);
+    if (!m) throw new BadRequestException('Period must look like 2026 or 2026-11');
+    const year = Number(m[1]);
+    const month = m[2] ? Number(m[2]) : null;
+    if (year < 2024 || year > 2100 || (month !== null && (month < 1 || month > 12))) {
+      throw new BadRequestException('That period is out of range');
+    }
+    const start = new Date(Date.UTC(year, month ? month - 1 : 0, 1));
+    const end = new Date(Date.UTC(month ? year : year + 1, month ? month : 0, 1));
+    if (start.getTime() > Date.now()) throw new BadRequestException('That period has not started yet');
+
+    const { rows: prof } = await this.db.query(
+      `SELECT ${PUBLIC_DONOR_FIELDS}, dp.profile_completed_at FROM donor_profiles dp
+       LEFT JOIN organizations o ON o.owner_user_id = dp.user_id WHERE dp.user_id = $1`,
+      [userId],
+    );
+    const p: any = prof[0];
+    if (!p?.profile_completed_at) throw new BadRequestException('Finish your donor profile first');
+
+    const window = [userId, start.toISOString(), end.toISOString()];
+    const [totals, byCategory, rating] = await Promise.all([
+      this.db.query(
+        `SELECT COUNT(DISTINCT c.listing_id)::int AS donations,
+                COUNT(DISTINCT c.receiver_org_id)::int AS receivers_helped,
+                COALESCE(SUM(c.requested_quantity) FILTER (WHERE fl.quantity_unit = 'portions'), 0)::float AS meals,
+                COALESCE(SUM(c.requested_quantity) FILTER (WHERE fl.quantity_unit = 'kg'), 0)::float AS kg
+         FROM claims c JOIN food_listings fl ON fl.id = c.listing_id
+         WHERE fl.donor_user_id = $1 AND c.status = 'completed' AND NOT fl.is_demo
+           AND c.completed_at >= $2 AND c.completed_at < $3`,
+        window,
+      ),
+      this.db.query(
+        `SELECT fc.name_en AS category, COUNT(DISTINCT c.listing_id)::int AS donations
+         FROM claims c JOIN food_listings fl ON fl.id = c.listing_id JOIN food_categories fc ON fc.id = fl.category_id
+         WHERE fl.donor_user_id = $1 AND c.status = 'completed' AND NOT fl.is_demo
+           AND c.completed_at >= $2 AND c.completed_at < $3
+         GROUP BY fc.name_en ORDER BY 2 DESC`,
+        window,
+      ),
+      this.db.query(
+        `SELECT COUNT(*)::int AS count, ROUND(AVG(overall)::numeric, 2) AS average
+         FROM ratings WHERE rated_user_id = $1 AND status IN ('published', 'disputed')
+           AND created_at >= $2 AND created_at < $3`,
+        window,
+      ),
+    ]);
+    // Stable reference so a printed certificate can be matched to these figures.
+    const ref = `PRV-${period.replace('-', '')}-${String(p.id).replace(/-/g, '').slice(0, 8).toUpperCase()}`;
+    return {
+      reference: ref,
+      period,
+      period_start: start.toISOString(),
+      period_end: end.toISOString(),
+      generated_at: new Date().toISOString(),
+      donor: {
+        display_name: p.display_name,
+        donor_category: p.donor_category,
+        donor_subtype: p.donor_subtype,
+        city: p.city,
+        is_verified: p.is_verified,
+      },
+      totals: totals.rows[0],
+      by_category: byCategory.rows,
+      rating: rating.rows[0],
     };
   }
 
@@ -310,6 +384,30 @@ export class DonorsService {
     }
     return trust;
   }
+}
+
+/** Adds success rate, badges and the small-sample flag; drops the internal badge inputs. */
+function withBadges<T extends Record<string, any>>(p: T) {
+  const success_rate = successRate(p as any);
+  const rating = p.rating ?? { count: 0, average: null, criteria: null };
+  const badges = earnedBadges({
+    donor_category: p.donor_category,
+    is_verified: Boolean(p.is_verified),
+    completed_donations: p.completed_donations ?? 0,
+    meals_donated: p.meals_donated ?? 0,
+    finished_listings: p.finished_listings ?? 0,
+    success_rate,
+    active_months_6: p.active_months_6 ?? 0,
+    open_incidents_12m: p.open_incidents_12m ?? 0,
+    rating,
+  });
+  const { active_months_6: _a, open_incidents_12m: _o, ...rest } = p;
+  return {
+    ...rest,
+    success_rate,
+    rating: { ...rating, is_established: rating.count >= MIN_REVIEWS_FOR_ESTABLISHED_RATING },
+    badges,
+  };
 }
 
 function withoutUserId<T extends Record<string, any>>(row: T) {

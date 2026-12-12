@@ -18,6 +18,8 @@ export interface Listing {
   donorProfileId?: string | null;
   donorCategory?: string | null;
   donorVerified?: boolean;
+  donorRating?: number | null;
+  donorReviewCount?: number;
   dietType?: string | null;
   foodForm?: string | null;
   dietaryTags: string[];
@@ -50,6 +52,8 @@ export function mapApiListing(item: any): Listing {
     donorProfileId: item.donor_profile_id ?? null,
     donorCategory: item.donor_category ?? null,
     donorVerified: Boolean(item.donor_verified),
+    donorRating: item.donor_rating != null ? Number(item.donor_rating) : null,
+    donorReviewCount: Number(item.donor_review_count ?? 0),
     dietType: item.diet_type ?? null,
     foodForm: item.food_form ?? null,
     dietaryTags: item.dietary_tags ?? [],
