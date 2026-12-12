@@ -8,6 +8,8 @@ import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { FormAlert } from '@/components/FormAlert';
 import { VerifiedDonorBadge } from '@/components/DonorBadge';
+import { DonorBadges } from '@/components/DonorBadges';
+import { RatingSummaryCard, ReviewList } from '@/components/DonorRating';
 import { apiRequest } from '@/services/api';
 import { donorCategoryLabel, donorSubtypeLabel, sampleSizeNote } from '@/lib/donors';
 
@@ -63,6 +65,7 @@ export default function DonorProfilePublicPage() {
                 </span>
               </p>
               {p.about && <p className="pt-1">{p.about}</p>}
+              <DonorBadges badges={p.badges} />
             </header>
 
             <section aria-label="Impact" className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -76,8 +79,10 @@ export default function DonorProfilePublicPage() {
             </section>
             <p className="text-sm text-provecho-muted">
               {sampleSizeNote(p.completed_donations, p.min_established_donations)}. Totals count only donations a receiver
-              collected. Ratings from receivers are coming soon.
+              collected.
             </p>
+
+            <RatingSummaryCard rating={p.rating} />
 
             <section className="card p-6 space-y-4">
               <h2 className="text-xl font-bold">Meals shared in the last 12 months</h2>
@@ -124,6 +129,15 @@ export default function DonorProfilePublicPage() {
               )}
               <p className="text-xs text-provecho-muted">Receivers are never named here.</p>
             </section>
+
+            <ReviewList profileId={p.id} />
+
+            {p.badges?.length > 0 && (
+              <section className="card p-6 space-y-3">
+                <h2 className="text-xl font-bold">How these badges were earned</h2>
+                <DonorBadges badges={p.badges} showRules />
+              </section>
+            )}
           </>
         )}
       </main>

@@ -2,7 +2,7 @@
 
 import React, { forwardRef, useState } from 'react';
 import Link from 'next/link';
-import { Clock, MapPin, Package, Leaf, Snowflake, Flame, AlertTriangle, Utensils, BadgeCheck } from 'lucide-react';
+import { Clock, MapPin, Package, Leaf, Snowflake, Flame, AlertTriangle, Utensils, BadgeCheck, Star } from 'lucide-react';
 import { DIET_TYPES, donorCategoryLabel, labelFor } from '@/lib/donors';
 import { useApp } from './AppContext';
 import {
@@ -123,6 +123,16 @@ export const FoodCard = forwardRef<HTMLElement, FoodCardProps>(function FoodCard
               {listing.donorVerified && (
                 <BadgeCheck className="w-4 h-4 text-provecho-primary" aria-label="Verified donor" role="img" />
               )}
+            </span>
+          )}
+          {listing.donorRating != null && (listing.donorReviewCount ?? 0) > 0 && (
+            <span
+              className="inline-flex items-center gap-1 text-sm text-provecho-muted"
+              aria-label={`Donor rated ${listing.donorRating.toFixed(1)} out of 5 from ${listing.donorReviewCount} review${listing.donorReviewCount === 1 ? '' : 's'}`}
+            >
+              <Star className="w-4 h-4 text-amber-500 fill-amber-400" aria-hidden="true" />
+              <strong className="text-provecho-text">{listing.donorRating.toFixed(1)}</strong>
+              <span aria-hidden="true">({listing.donorReviewCount})</span>
             </span>
           )}
         </div>

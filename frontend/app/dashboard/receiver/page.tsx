@@ -2,12 +2,13 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Search, MapPin, Building2 } from 'lucide-react';
+import { Search, MapPin, Building2, Star, CheckCircle2 } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { PickupTracker, trackerStageFor } from '@/components/PickupTracker';
 import { apiRequest } from '@/services/api';
 import { receiverTypeLabel } from '@/lib/receivers';
+import { ReviewDonation } from '@/components/ReviewDonation';
 
 const HOUR = 3600_000;
 
@@ -19,6 +20,7 @@ export default function ReceiverDashboardPage() {
   const [demoStage, setDemoStage] = useState(2);
   // undefined = still loading, null = no organisation yet
   const [org, setOrg] = useState<any>(undefined);
+  const [reviewing, setReviewing] = useState<any>(null);
 
   const load = useCallback(() => {
     apiRequest<any[]>('/claims/mine')
@@ -173,14 +175,26 @@ export default function ReceiverDashboardPage() {
                         : undefined
                     }
                   />
-                  {['accepted', 'completed'].includes(claim.status) && (
-                    <Link
-                      href={`/food/${claim.listing_id}?report=1`}
-                      className="inline-flex items-center text-sm font-semibold text-red-700 hover:underline underline-offset-4 touch-target"
-                    >
-                      Report a food safety issue with this food
-                    </Link>
-                  )}
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                    {claim.can_review && (
+                      <button type="button" className="btn-secondary !py-2 text-sm" onClick={() => setReviewing(claim)}>
+                        <Star className="w-4 h-4" aria-hidden="true" /> Rate this donation
+                      </button>
+                    )}
+                    {claim.review_id && (
+                      <span className="inline-flex items-center gap-1.5 text-sm text-provecho-primary font-semibold">
+                        <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> You reviewed this donation
+                      </span>
+                    )}
+                    {['accepted', 'completed'].includes(claim.status) && (
+                      <Link
+                        href={`/food/${claim.listing_id}?report=1`}
+                        className="inline-flex items-center text-sm font-semibold text-red-700 hover:underline underline-offset-4 touch-target"
+                      >
+                        Report a food safety issue with this food
+                      </Link>
+                    )}
+                  </div>
                 </li>
               );
             })}
@@ -221,6 +235,14 @@ export default function ReceiverDashboardPage() {
           </div>
         )}
       </main>
+      <ReviewDonation
+        claim={reviewing}
+        onClose={() => setReviewing(null)}
+        onSaved={() => {
+          setNotice(null);
+          load();
+        }}
+      />
       <Footer />
     </div>
   );
