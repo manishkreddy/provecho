@@ -2,12 +2,15 @@
 
 import React from 'react';
 import { Star } from 'lucide-react';
+import { useApp } from './AppContext';
+import { tr, trf } from '@/services/i18n-labels';
 
 /** Read-only stars for a 0-5 score, with the number as text for screen readers. */
 export function Stars({ value, size = 'w-4 h-4', className = '' }: { value: number; size?: string; className?: string }) {
+  const { lang } = useApp();
   const v = Math.max(0, Math.min(5, value));
   return (
-    <span className={`inline-flex items-center gap-0.5 ${className}`} role="img" aria-label={`${v.toFixed(1)} out of 5`}>
+    <span className={`inline-flex items-center gap-0.5 ${className}`} role="img" aria-label={trf(lang, '{v} out of 5', { v: v.toFixed(1) })}>
       {[1, 2, 3, 4, 5].map((i) => {
         const fill = Math.max(0, Math.min(1, v - (i - 1)));
         return (
@@ -37,7 +40,8 @@ export function StarInput({
   value: number;
   onChange: (v: number) => void;
 }) {
-  const words = ['', 'Poor', 'Below average', 'OK', 'Good', 'Excellent'];
+  const { lang } = useApp();
+  const words = ['', 'Poor', 'Below average', 'OK', 'Good', 'Excellent'].map((w) => tr(lang, w));
   return (
     <fieldset className="grid grid-cols-1 sm:grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1">
       <legend className="sr-only">{label}</legend>
@@ -55,7 +59,7 @@ export function StarInput({
               checked={value === i}
               onChange={() => onChange(i)}
               className="sr-only peer"
-              aria-label={`${label}: ${i} of 5, ${words[i]}`}
+              aria-label={trf(lang, '{label}: {i} of 5, {word}', { label, i, word: words[i] })}
             />
             <Star
               aria-hidden="true"
@@ -66,7 +70,7 @@ export function StarInput({
           </label>
         ))}
         <span className="w-20 text-xs text-provecho-muted text-right" aria-hidden="true">
-          {value ? words[value] : 'Not rated'}
+          {value ? words[value] : tr(lang, 'Not rated')}
         </span>
       </div>
     </fieldset>
