@@ -1,4 +1,3 @@
-import { noMatches, pushStub } from './helpers/push-stub';
 import { BadRequestException, ForbiddenException, HttpException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { Pool } from 'pg';
@@ -43,9 +42,9 @@ describeDb('Food safety incidents and volunteer vetting (Postgres)', () => {
     process.env.DATABASE_URL = testDb.url;
     db = new DatabaseService();
     incidents = new IncidentsService(db);
-    claims = new ClaimsService(db, pushStub());
-    listings = new ListingsService(db, noMatches(), pushStub());
-    pickups = new PickupsController(db, new LogisticsService(db, pushStub()));
+    claims = new ClaimsService(db);
+    listings = new ListingsService(db);
+    pickups = new PickupsController(db, new LogisticsService(db));
     adminId = await insertUser(pool, 'admin');
   });
 

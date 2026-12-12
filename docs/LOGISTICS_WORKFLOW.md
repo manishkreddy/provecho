@@ -1,4 +1,4 @@
-# Logistics: self pickup and volunteer delivery
+# Logistics workflow: self pickup and volunteer delivery
 
 Phase 5 of the Provecho 2.0 spec (Parts 7 and 8). Migration: `database/migrations/008_logistics.sql`.
 Code: `backend/src/pickups/logistics.service.ts`, `backend/src/pickups/pickups.module.ts`.
@@ -39,9 +39,24 @@ In **Admin → Logistics** an admin adds a note (everyone involved sees it) and 
 Waiting for the donor → Looking for a volunteer → Volunteer assigned → Volunteer on the way to the donor →
 Picked up, on the way to you → Delivered. Plus Ready to collect (self pickup), Cancelled and Problem reported.
 
-## Not in this phase
+## Costs (Phase 6)
 
-- Reimbursement: distance is recorded, nothing is paid. That needs the cost model and fund (Phase 6).
-- Road distances and routing: distances are straight-line estimates.
+Volunteer delivery has a fuel and packaging estimate before anyone is asked to carry it. The receiver chooses who
+covers it (themselves, the donor, a split, the community fund, an admin subsidy, or the volunteer), and **volunteers
+only see the task once whoever pays has agreed to the current total**. Once delivered, a volunteer who wasn't covering
+it themselves can claim the fuel estimate, recorded by an admin as paid outside the site. Full rules:
+[cost-model.md](cost-model.md).
+
+## Privacy in the handover
+
+- Exact addresses are shown only to the volunteer who took the task, and only until it is finished.
+- Phone numbers are never shown to the other parties.
+- Pickup and delivery codes are cleared 7 days after the handover ends, and the exact pickup address of a finished
+  donation is blurred to the area after 180 days ([PERSONAL_DATA_SECURITY.md](PERSONAL_DATA_SECURITY.md)).
+- Admins see repeated wrong codes as a security alert.
+
+## Not built yet
+
+- Road distances and routing: distances are straight-line estimates (the cost estimate multiplies by 1.30).
 - A map on the admin logistics view, live GPS tracking, and SMS/email alerts (in-app notifications only).
 - Kannada and Hindi strings for the new screens.

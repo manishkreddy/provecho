@@ -1,141 +1,159 @@
-import { PushService } from '../../backend/src/notifications/push.service';
-import { ListingsService } from '../../backend/src/listings/listings.service';
-import { LogisticsService } from '../../backend/src/pickups/logistics.service';
+import { Pool } from 'pg';
+import { DatabaseService } from '../../backend/src/common/database.service';
+import { notifyUsers } from '../../backend/src/notifications/notify';
+import { PushMessage, PushSender, deliverQueuedPushes, fcmSender, pushLink } from '../../backend/src/notifications/push.service';
+import { TEST_DATABASE_URL, TestDatabase, createTestDatabase, insertUser } from './helpers/test-database';
 
-const prefs = (overrides: Record<string, unknown> = {}) => ({
-  user_id: 'u1',
-  push_enabled: true,
-  fcm_token: 'tok-1',
-  nearby_food_alerts: true,
-  claim_updates: true,
-  pickup_reminders: true,
-  ...overrides,
-});
-
-describe('PushService', () => {
-  const OLD_ENV = process.env;
-  beforeEach(() => {
-    process.env = { ...OLD_ENV };
-    delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-  });
-  afterAll(() => {
-    process.env = OLD_ENV;
+describe('push setup', () => {
+  it('is off without FIREBASE_SERVICE_ACCOUNT_JSON', () => {
+    expect(fcmSender({} as any)).toBeNull();
+    expect(fcmSender({ FIREBASE_SERVICE_ACCOUNT_JSON: '  ' } as any)).toBeNull();
   });
 
-  it('is a silent no-op when FIREBASE_SERVICE_ACCOUNT_JSON is not set', async () => {
-    const db = { query: jest.fn() } as any;
-    const push = new PushService(db);
-    expect(push.isEnabled).toBe(false);
-    await push.sendPush(['u1'], { type: 't', title: 'x', body: 'y' }, null);
-    expect(db.query).not.toHaveBeenCalled();
+  it('is off, without throwing, when the key is not valid JSON', () => {
+    expect(fcmSender({ FIREBASE_SERVICE_ACCOUNT_JSON: 'not json' } as any)).toBeNull();
   });
 
-  it('still records in-app notifications when push is disabled', async () => {
-    const db = { query: jest.fn().mockResolvedValue({ rows: [] }) } as any;
-    const push = new PushService(db);
-    await push.notifyUsers(['u1', 'u1', 'u2'], {
-      type: 'new_nearby_food',
-      title: 'New food',
-      body: 'b',
-      category: 'nearby_food_alerts',
-    });
-    expect(db.query).toHaveBeenCalledTimes(1);
-    expect(db.query.mock.calls[0][0]).toContain('INSERT INTO notifications');
-    expect(db.query.mock.calls[0][1][0]).toEqual(['u1', 'u2']);
-  });
-
-  it('sends only to users whose category toggle is on', async () => {
-    const db = {
-      query: jest.fn().mockResolvedValue({
-        rows: [prefs(), prefs({ user_id: 'u2', fcm_token: 'tok-2', claim_updates: false })],
-      }),
-    } as any;
-    const send = jest.fn().mockResolvedValue('msg-id');
-    const push = new PushService(db);
-    push.setMessagingClient({ send } as any);
-
-    await push.sendPush(['u1', 'u2'], { type: 'request_accepted', title: 'T', body: 'B', actionUrl: '/x' }, 'claim_updates');
-
-    expect(send).toHaveBeenCalledTimes(1);
-    expect(send.mock.calls[0][0]).toMatchObject({
-      token: 'tok-1',
-      notification: { title: 'T', body: 'B' },
-      data: { type: 'request_accepted', actionUrl: '/x' },
-    });
-  });
-
-  it('adds an absolute click link when FRONTEND_URL is https', async () => {
-    process.env.FRONTEND_URL = 'https://provecho.example/';
-    const db = { query: jest.fn().mockResolvedValue({ rows: [prefs()] }) } as any;
-    const send = jest.fn().mockResolvedValue('msg-id');
-    const push = new PushService(db);
-    push.setMessagingClient({ send } as any);
-
-    await push.sendPush(['u1'], { type: 't', title: 'T', body: 'B', actionUrl: '/food/1' }, null);
-    expect(send.mock.calls[0][0].webpush).toEqual({ fcmOptions: { link: 'https://provecho.example/food/1' } });
-  });
-
-  it('clears a dead FCM token and never throws', async () => {
-    const db = {
-      query: jest.fn().mockResolvedValueOnce({ rows: [prefs()] }).mockResolvedValue({ rows: [] }),
-    } as any;
-    const send = jest.fn().mockRejectedValue({ code: 'messaging/registration-token-not-registered' });
-    const push = new PushService(db);
-    push.setMessagingClient({ send } as any);
-
-    await expect(push.sendPush(['u1'], { type: 't', title: 'T', body: 'B' }, null)).resolves.toBeUndefined();
-    expect(db.query).toHaveBeenLastCalledWith(expect.stringContaining('SET fcm_token = NULL'), ['u1', 'tok-1']);
+  it('turns relative action URLs into links on the site', () => {
+    const old = process.env.FRONTEND_URL;
+    process.env.FRONTEND_URL = 'https://provecho.example/, http://localhost:3000';
+    expect(pushLink('/food/1')).toBe('https://provecho.example/food/1');
+    expect(pushLink(null)).toBe('https://provecho.example');
+    process.env.FRONTEND_URL = old;
   });
 });
 
-describe('ListingsService match alerts', () => {
-  it('alerts the top-ranked matching receivers', async () => {
-    const matches = Array.from({ length: 25 }, (_, i) => ({ receiverUserId: `r${i}` }));
-    const matching = { findEligibleReceivers: jest.fn().mockResolvedValue(matches) } as any;
-    const push = { notifyUsers: jest.fn().mockResolvedValue(undefined) } as any;
-    const service = new ListingsService({} as any, matching, push);
+const describeDb = TEST_DATABASE_URL ? describe : describe.skip;
 
-    await service.alertMatchingReceivers('l1', 'Biryani', 'Koramangala');
+describeDb('Push queue (Postgres)', () => {
+  jest.setTimeout(60_000);
 
-    const [ids, opts] = push.notifyUsers.mock.calls[0];
-    expect(ids).toHaveLength(ListingsService.MAX_MATCH_ALERTS);
-    expect(ids[0]).toBe('r0');
-    expect(opts).toMatchObject({ type: 'new_nearby_food', category: 'nearby_food_alerts', actionUrl: '/food/l1' });
+  let testDb: TestDatabase;
+  let pool: Pool;
+  let db: DatabaseService;
+
+  beforeAll(async () => {
+    testDb = await createTestDatabase();
+    pool = testDb.pool;
+    process.env.DATABASE_URL = testDb.url;
+    db = new DatabaseService();
   });
 
-  it('swallows matching errors', async () => {
-    const matching = { findEligibleReceivers: jest.fn().mockRejectedValue(new Error('boom')) } as any;
-    const push = { notifyUsers: jest.fn() } as any;
-    const service = new ListingsService({} as any, matching, push);
-    await expect(service.alertMatchingReceivers('l1', 't', 'a')).resolves.toBeUndefined();
-    expect(push.notifyUsers).not.toHaveBeenCalled();
+  afterAll(async () => {
+    await db?.onModuleDestroy();
+    await testDb?.drop();
   });
-});
 
-describe('LogisticsService volunteer-assigned push', () => {
-  it('pushes the donor and receiver after the task is taken', async () => {
-    const client = {
-      query: jest.fn().mockImplementation((sql: string) =>
-        Promise.resolve(
-          sql.trim().startsWith('UPDATE pickups')
-            ? { rows: [{ id: 'p1', status: 'volunteer_assigned', claim_id: 'c1', receiver_user_id: 'r1', donor_user_id: 'd1', title: 'Biryani' }] }
-            : { rows: [] },
-        ),
-      ),
+  const outbox = async (userId: string) =>
+    (await pool.query(`SELECT * FROM push_outbox WHERE user_id = $1 ORDER BY created_at`, [userId])).rows;
+  const prefs = (userId: string, cols: Record<string, unknown>) => {
+    const keys = Object.keys(cols);
+    return pool.query(
+      `INSERT INTO notification_preferences (user_id, ${keys.join(', ')}) VALUES ($1, ${keys.map((_, i) => `$${i + 2}`).join(', ')})
+       ON CONFLICT (user_id) DO UPDATE SET ${keys.map((k) => `${k} = EXCLUDED.${k}`).join(', ')}`,
+      [userId, ...keys.map((k) => cols[k])],
+    );
+  };
+  const fakeSender = (impl?: (m: PushMessage) => Promise<void>) => {
+    const sent: PushMessage[] = [];
+    const sender: PushSender = {
+      async send(m) {
+        if (impl) await impl(m);
+        sent.push(m);
+      },
     };
-    const db = {
-      query: jest.fn().mockResolvedValue({ rows: [{ verification_status: 'verified', is_available: true }] }),
-      withTransaction: (fn: any) => fn(client),
-    } as any;
-    const push = { sendPush: jest.fn().mockResolvedValue(undefined) } as any;
+    return { sender, sent };
+  };
+  const drain = (sender: PushSender | null) => deliverQueuedPushes(db, sender, 500);
+  const notifyOne = (userId: string, type = 'request_received', url = '/dashboard/donor') =>
+    notifyUsers(db, [userId], type, 'New request', 'A shelter asked for your food.', url);
 
-    const result = await new LogisticsService(db, push).acceptTask('v1', 'p1');
+  it('queues a push only for people with push on and a device token', async () => {
+    const on = await insertUser(pool, 'receiver');
+    const noToken = await insertUser(pool, 'receiver');
+    const off = await insertUser(pool, 'receiver');
+    await prefs(on, { push_enabled: true, fcm_token: 'tok-on' });
+    await prefs(noToken, { push_enabled: true });
+    await prefs(off, { push_enabled: false, fcm_token: 'tok-off' });
 
-    expect(result).toEqual({ id: 'p1', status: 'volunteer_assigned', claim_id: 'c1' });
-    const [ids, payload, category] = push.sendPush.mock.calls[0];
-    expect(ids).toEqual(['d1', 'r1']);
-    expect(payload).toMatchObject({ type: 'volunteer_assigned', actionUrl: '/dashboard' });
-    expect(payload.body).toContain('Biryani');
-    expect(category).toBe('pickup_reminders');
+    await notifyUsers(db, [on, noToken, off], 'request_accepted', 'Food request accepted', 'Accepted.', '/dashboard/receiver');
+
+    expect(await outbox(on)).toHaveLength(1);
+    expect(await outbox(noToken)).toHaveLength(0);
+    expect(await outbox(off)).toHaveLength(0);
+  });
+
+  it('respects the category switches, because switched-off notifications are never created', async () => {
+    const u = await insertUser(pool, 'receiver');
+    await prefs(u, { push_enabled: true, fcm_token: 'tok', nearby_food_alerts: false });
+    await notifyOne(u, 'new_nearby_food', '/food/x');
+    expect(await outbox(u)).toHaveLength(0);
+  });
+
+  it('sends with the current token and a link, then marks it sent', async () => {
+    const u = await insertUser(pool, 'donor');
+    await prefs(u, { push_enabled: true, fcm_token: 'old-token' });
+    await notifyOne(u);
+    await prefs(u, { fcm_token: 'new-token' });
+
+    const { sender, sent } = fakeSender();
+    await drain(sender);
+
+    expect(sent.find((m) => m.token === 'old-token')).toBeUndefined();
+    const mine = sent.filter((m) => m.token === 'new-token');
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toMatchObject({ type: 'request_received', title: 'New request' });
+    expect(mine[0].link).toMatch(/\/dashboard\/donor$/);
+    expect((await outbox(u))[0].status).toBe('sent');
+  });
+
+  it('skips the queue when push is not set up', async () => {
+    const u = await insertUser(pool, 'donor');
+    await prefs(u, { push_enabled: true, fcm_token: 'tok' });
+    await notifyOne(u);
+    await drain(null);
+    expect((await outbox(u))[0].status).toBe('skipped');
+  });
+
+  it('removes a dead token and stops trying', async () => {
+    const u = await insertUser(pool, 'donor');
+    await prefs(u, { push_enabled: true, fcm_token: 'dead' });
+    await notifyOne(u);
+
+    const { sender } = fakeSender(async (m) => {
+      if (m.token === 'dead') throw Object.assign(new Error('gone'), { code: 'messaging/registration-token-not-registered' });
+    });
+    await drain(sender);
+
+    expect((await outbox(u))[0].status).toBe('failed');
+    const { rows } = await pool.query(`SELECT fcm_token FROM notification_preferences WHERE user_id = $1`, [u]);
+    expect(rows[0].fcm_token).toBeNull();
+  });
+
+  it('retries other errors, then gives up', async () => {
+    const u = await insertUser(pool, 'donor');
+    await prefs(u, { push_enabled: true, fcm_token: 'flaky' });
+    await notifyOne(u);
+
+    const { sender } = fakeSender(async (m) => {
+      if (m.token === 'flaky') throw new Error('Firebase unavailable');
+    });
+    await drain(sender);
+    expect((await outbox(u))[0]).toMatchObject({ status: 'queued', attempts: 1 });
+    await drain(sender);
+    await drain(sender);
+    expect((await outbox(u))[0]).toMatchObject({ status: 'failed', attempts: 3 });
+  });
+
+  it('drops pushes that waited too long', async () => {
+    const u = await insertUser(pool, 'donor');
+    await prefs(u, { push_enabled: true, fcm_token: 'late' });
+    await notifyOne(u);
+    await pool.query(`UPDATE push_outbox SET created_at = NOW() - INTERVAL '1 hour' WHERE user_id = $1`, [u]);
+
+    const { sender, sent } = fakeSender();
+    await drain(sender);
+    expect(sent.find((m) => m.token === 'late')).toBeUndefined();
+    expect((await outbox(u))[0].status).toBe('skipped');
   });
 });

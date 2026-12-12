@@ -12,9 +12,9 @@ import { InventoryModule } from './inventory/inventory.module';
 import { MatchingModule } from './matching/matching.module';
 import { ClaimsModule } from './claims/claims.module';
 import { PickupsModule } from './pickups/pickups.module';
+import { PrivacyModule } from './privacy/privacy.module';
 import { CostsModule } from './costs/costs.module';
 import { NotificationsModule } from './notifications/notifications.module';
-import { PushModule } from './notifications/push.service';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { AdminModule } from './admin/admin.module';
 import { IncidentsModule } from './incidents/incidents.module';
@@ -47,7 +47,6 @@ export class HealthController {
     ThrottlerModule.forRoot([{ ttl: 60000, limit: 60 }]),
     ...redisImports,
     CommonModule,
-    PushModule,
     AuthModule,
     UsersModule,
     OrganizationsModule,
@@ -56,6 +55,7 @@ export class HealthController {
     MatchingModule,
     ClaimsModule,
     PickupsModule,
+    PrivacyModule,
     CostsModule,
     NotificationsModule,
     AnalyticsModule,

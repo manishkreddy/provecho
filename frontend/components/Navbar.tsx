@@ -10,6 +10,7 @@ import { BrandMark } from './BrandMark';
 import { LanguageCode } from '@/services/i18n';
 import { ThemeToggle } from './ThemeToggle';
 import { SiteSearch } from './SiteSearch';
+import { NotificationBell } from './NotificationBell';
 
 const LANGS: { code: LanguageCode; label: string; name: string }[] = [
   { code: 'en', label: 'EN', name: 'English' },
@@ -143,6 +144,7 @@ export function Navbar(_props: { variant?: 'light' | 'hero' }) {
             <LanguageSwitcher />
             <FontControls />
             <ThemeToggle />
+            <NotificationBell />
             <Link href="/login" className="btn-primary !py-2.5 !px-5">
               {t.navSignIn}
             </Link>
@@ -153,6 +155,7 @@ export function Navbar(_props: { variant?: 'light' | 'hero' }) {
               {t.navSignIn}
             </Link>
             <SiteSearch />
+            <NotificationBell />
             <button
               ref={menuButtonRef}
               type="button"

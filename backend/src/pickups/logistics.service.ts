@@ -1,7 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { randomInt } from 'crypto';
 import { DatabaseService } from '../common/database.service';
-import { PushService } from '../notifications/push.service';
 import { COST_AGREED_SQL, COST_ARRANGEMENTS, CostArrangement } from '../costs/cost-rules';
 import { recomputePickupEstimate, releaseFundAllocation, setReimbursementOnDelivery } from '../costs/costs.service';
 
@@ -76,10 +75,6 @@ const LOCK_PICKUP_SQL = `
   JOIN food_listings fl ON fl.id = c.listing_id
   WHERE p.id = $1
   FOR UPDATE OF p`;
-
-const VOLUNTEER_ASSIGNED_TITLE = 'A volunteer is on this delivery';
-const volunteerAssignedBody = (title: string) =>
-  `A Provecho volunteer has taken the delivery of "${title}". Show them your code when they arrive.`;
 
 async function notify(client: Queryable, userIds: (string | null | undefined)[], type: string, title: string, body: string, url: string) {
   const ids = [...new Set(userIds.filter((u): u is string => !!u))];
@@ -181,10 +176,7 @@ export async function completeDelivery(
 
 @Injectable()
 export class LogisticsService {
-  constructor(
-    private readonly db: DatabaseService,
-    private readonly push: PushService,
-  ) {}
+  constructor(private readonly db: DatabaseService) {}
 
   // ---------------------------------------------------------------- volunteers
 
@@ -326,7 +318,7 @@ export class LogisticsService {
   async acceptTask(userId: string, pickupId: string) {
     const v = await this.requireVerifiedVolunteer(userId);
     if (!v.is_available) throw new BadRequestException('Set yourself as available before taking a task.');
-    const r = await this.db.withTransaction(async (client) => {
+    return this.db.withTransaction(async (client) => {
       const { rows } = await client.query(
         `UPDATE pickups p
          SET volunteer_user_id = $2, is_direct_collection = FALSE, status = 'volunteer_assigned',
@@ -349,20 +341,12 @@ export class LogisticsService {
         client,
         [r.donor_user_id, r.receiver_user_id],
         'volunteer_assigned',
-        VOLUNTEER_ASSIGNED_TITLE,
-        volunteerAssignedBody(r.title),
+        'A volunteer is on this delivery',
+        `A Provecho volunteer has taken the delivery of "${r.title}". Show them your code when they arrive.`,
         '/dashboard',
       );
-      return r;
+      return { id: r.id, status: r.status, claim_id: r.claim_id };
     });
-
-    // The in-app rows are written in the transaction above; push only after commit.
-    void this.push.sendPush(
-      [r.donor_user_id, r.receiver_user_id],
-      { type: 'volunteer_assigned', title: VOLUNTEER_ASSIGNED_TITLE, body: volunteerAssignedBody(r.title), actionUrl: '/dashboard' },
-      'pickup_reminders',
-    );
-    return { id: r.id, status: r.status, claim_id: r.claim_id };
   }
 
   async declineTask(userId: string, pickupId: string) {

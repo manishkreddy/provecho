@@ -54,6 +54,7 @@ export function Footer() {
               <CopyButton text="support@provecho.org" label={`${t.copy}: support@provecho.org`} compact className="copy-btn-on-dark" />
             </li>
             <li><Link href="/privacy" className="hover:text-white underline-offset-4 hover:underline">Privacy Policy</Link></li>
+            <li><Link href="/dashboard/account" className="hover:text-white underline-offset-4 hover:underline">Your account &amp; data</Link></li>
             <li><Link href="/terms" className="hover:text-white underline-offset-4 hover:underline">Terms of Use</Link></li>
             <li><Link href="/cookies" className="hover:text-white underline-offset-4 hover:underline">Cookie &amp; Storage Policy</Link></li>
             <li><Link href="/refunds" className="hover:text-white underline-offset-4 hover:underline">Payments &amp; Refunds</Link></li>

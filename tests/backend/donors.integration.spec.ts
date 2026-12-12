@@ -1,4 +1,3 @@
-import { noMatches, pushStub } from './helpers/push-stub';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { Pool } from 'pg';
@@ -58,8 +57,8 @@ describeDb('Donor profiles, verification and donation details (Postgres)', () =>
     process.env.DATABASE_URL = testDb.url;
     db = new DatabaseService();
     donors = new DonorsService(db);
-    listings = new ListingsService(db, noMatches(), pushStub());
-    claims = new ClaimsService(db, pushStub());
+    listings = new ListingsService(db);
+    claims = new ClaimsService(db);
     adminId = await insertUser(pool, 'admin');
     const { rows } = await pool.query(`SELECT id FROM food_categories WHERE slug = 'rice-dishes'`);
     categoryId = rows[0].id;

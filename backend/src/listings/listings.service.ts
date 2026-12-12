@@ -1,8 +1,7 @@
-import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../common/database.service';
 import { DonorsService } from '../donors/donors.service';
-import { MatchingService } from '../matching/matching.module';
-import { PushService } from '../notifications/push.service';
+import { alertNearbyReceivers } from '../notifications/scheduled-alerts';
 import { CURRENT_DECLARATION_VERSION, CreateListingDto, UpdateListingDto } from './listings.dto';
 import { SearchFilters, buildSearchWhere, orderBySql } from './search-filters';
 import { LISTING_TRANSPORT_COST_SQL } from '../costs/cost-rules';
@@ -63,15 +62,7 @@ const LISTING_CARD_COLUMNS = `         fl.id,
 
 @Injectable()
 export class ListingsService {
-  /** How many top-ranked receivers get a "new food nearby" alert per listing. */
-  static readonly MAX_MATCH_ALERTS = 20;
-  private readonly logger = new Logger(ListingsService.name);
-
-  constructor(
-    private readonly db: DatabaseService,
-    private readonly matching: MatchingService,
-    private readonly push: PushService,
-  ) {}
+  constructor(private readonly db: DatabaseService) {}
 
   async getCategories() {
     const { rows } = await this.db.query(
@@ -233,7 +224,7 @@ ${LISTING_CARD_COLUMNS}
     }
     checkPickupWindow(dto.pickupWindowStart, dto.pickupWindowEnd, dto.safeUntil);
 
-    const listing = await this.db.withTransaction(async (client) => {
+    return this.db.withTransaction(async (client) => {
       // A donor under review after a food safety report can't publish new food (drafts are fine).
       const { rows: donorRows } = await client.query<{ posting_restricted_at: string | null }>(
         `SELECT posting_restricted_at FROM users WHERE id = $1`,
@@ -333,32 +324,10 @@ ${LISTING_CARD_COLUMNS}
          VALUES ($1, $2, $3, $4)`,
         [listing.id, donorUserId, dto.isDraft ? 'draft_saved' : 'listed', JSON.stringify({ title: dto.title })],
       );
+      if (!dto.isDraft) await alertNearbyReceivers(client, listing.id);
 
       return listing;
     });
-
-    if (listing.status === 'active') {
-      void this.alertMatchingReceivers(listing.id, listing.title, listing.approximate_area);
-    }
-    return listing;
-  }
-
-  /** Notifies the best-matching receivers that new food is available nearby. */
-  async alertMatchingReceivers(listingId: string, title: string, area: string) {
-    try {
-      const matches = await this.matching.findEligibleReceivers(listingId);
-      const receiverIds = matches.slice(0, ListingsService.MAX_MATCH_ALERTS).map((m) => m.receiverUserId);
-      await this.push.notifyUsers(receiverIds, {
-        type: 'new_nearby_food',
-        title: 'New food available nearby',
-        body: `"${title}" was just listed in ${area}.`,
-        actionUrl: `/food/${listingId}`,
-        category: 'nearby_food_alerts',
-        metadata: { listingId },
-      });
-    } catch (err: any) {
-      this.logger.warn(`Match alerts for listing ${listingId} failed: ${err?.message ?? err}`);
-    }
   }
 
   async getDonorListings(donorUserId: string) {

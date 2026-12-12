@@ -13,6 +13,11 @@ import { AdminVolunteers } from '@/components/admin/AdminVolunteers';
 import { AdminReviewDisputes } from '@/components/admin/AdminReviewDisputes';
 import { AdminLogistics } from '@/components/admin/AdminLogistics';
 import { AdminCosts } from '@/components/admin/AdminCosts';
+import { AdminSecurity } from '@/components/admin/AdminSecurity';
+import { AdminAuditLog } from '@/components/admin/AdminAuditLog';
+import { AdminUsers } from '@/components/admin/AdminUsers';
+import { TwoStepCode } from '@/components/TwoStepCode';
+import Link from 'next/link';
 
 type Decision = { org: any; status: 'verified' | 'rejected' };
 
@@ -24,9 +29,17 @@ export default function AdminDashboardPage() {
   const [result, setResult] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   // True once the admin endpoints answered, i.e. a real admin is signed in (not the demo preview).
   const [live, setLive] = useState(false);
+  // Set when admin tools need the authenticator code first.
+  const [twoStep, setTwoStep] = useState<{ enrolled: boolean } | null>(null);
 
   const loadAdmin = async () => {
     try {
+      const me = await apiRequest('/auth/me').catch(() => null);
+      if (me?.user?.role === 'admin' && me.mfa?.required && !me.mfa.satisfied) {
+        setTwoStep({ enrolled: me.mfa.enrolled });
+        return;
+      }
+      setTwoStep(null);
       const [ov, orgs] = await Promise.all([
         apiRequest('/analytics/admin-overview'),
         apiRequest<any[]>('/admin/organizations/pending'),
@@ -83,10 +96,17 @@ export default function AdminDashboardPage() {
               Verify donor and receiver organizations, monitor city-wise activity, and review safety reports.
             </p>
           </div>
-          <span className="px-3 py-1 rounded-full bg-provecho-light text-provecho-primary text-xs font-bold">
-            Protected Admin View
-          </span>
+          <div className="flex items-center gap-3">
+            <Link href="/dashboard/account" className="text-sm font-semibold text-provecho-primary underline underline-offset-2">
+              Account and two-step sign-in
+            </Link>
+            <span className="px-3 py-1 rounded-full bg-provecho-light text-provecho-primary text-xs font-bold">
+              Protected Admin View
+            </span>
+          </div>
         </div>
+
+        {twoStep && <TwoStepCode enrolled={twoStep.enrolled} onDone={loadAdmin} />}
 
         {notice && (
           <div role="status" className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-sm">
@@ -96,7 +116,7 @@ export default function AdminDashboardPage() {
 
         {result && <FormAlert tone={result.tone}>{result.text}</FormAlert>}
 
-        {!overview && (
+        {!overview && !twoStep && (
           <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" aria-busy="true" aria-label="Loading figures">
             {[0, 1, 2, 3].map((i) => (
               <SkeletonBlock key={i} className="h-32" />
@@ -149,8 +169,10 @@ export default function AdminDashboardPage() {
         {live && <AdminIncidents />}
         {live && <AdminLogistics />}
         {live && <AdminCosts />}
+        {live && <AdminSecurity />}
+        {live && <AdminUsers />}
 
-        {/* Pending Organization Verifications */}
+        {!twoStep && (
         <section className="bg-white rounded-3xl border border-emerald-100 p-6 space-y-4">
           <h2 className="text-xl font-bold">Pending Organization Verifications</h2>
           {pendingOrgs.length === 0 ? (
@@ -198,9 +220,11 @@ export default function AdminDashboardPage() {
             </div>
           )}
         </section>
+        )}
 
         {live && <AdminVolunteers />}
         {live && <AdminReviewDisputes />}
+        {live && <AdminAuditLog />}
 
         {/* City-wise Activity */}
         {overview?.cityStats && (

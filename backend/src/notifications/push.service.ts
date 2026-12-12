@@ -1,33 +1,29 @@
-import { Global, Injectable, Logger, Module } from '@nestjs/common';
-import { App, cert, getApps, initializeApp } from 'firebase-admin/app';
-import { getMessaging, Messaging } from 'firebase-admin/messaging';
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { cert, getApps, initializeApp } from 'firebase-admin/app';
+import { getMessaging } from 'firebase-admin/messaging';
 import { DatabaseService } from '../common/database.service';
+import { siteUrl } from './email.service';
 
-/**
- * Which per-user preference toggle gates a push. `null` means the push is gated
- * only by `push_enabled` (e.g. donor-facing expiry warnings).
- */
-export type PushCategory = 'nearby_food_alerts' | 'claim_updates' | 'pickup_reminders' | null;
-
-export interface PushPayload {
+export interface PushMessage {
+  token: string;
   type: string;
   title: string;
   body: string;
-  actionUrl?: string;
+  /** Absolute link opened when the person taps the notification. */
+  link: string;
 }
 
-export interface NotifyOptions extends PushPayload {
-  category: PushCategory;
-  metadata?: Record<string, unknown>;
+/** Something that can send one push. Firebase in production, a fake in tests. */
+export interface PushSender {
+  send(message: PushMessage): Promise<void>;
 }
 
-interface PushTarget {
-  push_enabled: boolean;
-  fcm_token: string | null;
-  nearby_food_alerts: boolean;
-  claim_updates: boolean;
-  pickup_reminders: boolean;
-}
+export const MAX_PUSH_ATTEMPTS = 3;
+const BATCH = 50;
+/** Push is for "now": a queued push older than this is dropped instead of sent late. */
+const MAX_AGE_MINUTES = 15;
+/** Finished queue rows are kept this long for troubleshooting, then deleted. */
+const KEEP_FINISHED_HOURS = 24;
 
 // FCM error codes meaning the stored token will never work again.
 const DEAD_TOKEN_CODES = new Set([
@@ -35,134 +31,164 @@ const DEAD_TOKEN_CODES = new Set([
   'messaging/invalid-registration-token',
 ]);
 
+export function pushLink(actionUrl: string | null): string {
+  const site = siteUrl();
+  if (!actionUrl) return site;
+  return `${site}${actionUrl.startsWith('/') ? '' : '/'}${actionUrl}`;
+}
+
 /**
- * Sends Firebase Cloud Messaging pushes. Push is optional: when
- * FIREBASE_SERVICE_ACCOUNT_JSON is not set, every send is a silent no-op so
- * local dev and tests work without credentials. Sends never throw, so a push
- * failure can't break the request or job that triggered it.
+ * Sends queued pushes (push_outbox, migration 012). Without a sender (Firebase
+ * not set up) every queued push is marked 'skipped', so switching push on later
+ * never sends a pile of old alerts. A token Firebase says is dead is removed
+ * from the person's preferences.
  */
-@Injectable()
-export class PushService {
-  private readonly logger = new Logger(PushService.name);
-  private messaging: Messaging | null | undefined;
+export async function deliverQueuedPushes(db: DatabaseService, sender: PushSender | null, limit = BATCH) {
+  return db.withTransaction(async (client) => {
+    await client.query(
+      `DELETE FROM push_outbox WHERE status <> 'queued' AND created_at < NOW() - make_interval(hours => $1)`,
+      [KEEP_FINISHED_HOURS],
+    );
+    await client.query(
+      `UPDATE push_outbox SET status = 'skipped', last_error = 'Too old to send'
+       WHERE status = 'queued' AND created_at < NOW() - make_interval(mins => $1)`,
+      [MAX_AGE_MINUTES],
+    );
+    const { rows } = await client.query(
+      `SELECT o.id, o.user_id, o.type, o.title, o.body, o.action_url, o.attempts,
+              p.fcm_token, COALESCE(p.push_enabled, FALSE) AS push_enabled, u.is_suspended
+       FROM push_outbox o
+       JOIN users u ON u.id = o.user_id AND u.deleted_at IS NULL
+       LEFT JOIN notification_preferences p ON p.user_id = o.user_id
+       WHERE o.status = 'queued'
+       ORDER BY o.created_at
+       LIMIT $1
+       FOR UPDATE OF o SKIP LOCKED`,
+      [limit],
+    );
+    const result = { sent: 0, failed: 0, skipped: 0, retry: 0 };
+    const skip = async (id: string, reason: string) => {
+      await client.query(`UPDATE push_outbox SET status = 'skipped', last_error = $2 WHERE id = $1`, [id, reason]);
+      result.skipped++;
+    };
 
-  constructor(private readonly db: DatabaseService) {}
-
-  /** Test seam: inject a messaging client instead of initialising firebase-admin. */
-  setMessagingClient(client: Messaging | null) {
-    this.messaging = client;
-  }
-
-  private getMessagingClient(): Messaging | null {
-    if (this.messaging !== undefined) return this.messaging;
-
-    const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-    if (!raw) {
-      this.logger.log('FIREBASE_SERVICE_ACCOUNT_JSON not set; push notifications disabled');
-      this.messaging = null;
-      return null;
-    }
-
-    try {
-      const existing = getApps().find((a) => a.name === 'provecho-push');
-      const app: App =
-        existing ?? initializeApp({ credential: cert(JSON.parse(raw)) }, 'provecho-push');
-      this.messaging = getMessaging(app);
-    } catch (err: any) {
-      this.logger.error(`Failed to initialise firebase-admin: ${err?.message ?? err}`);
-      this.messaging = null;
-    }
-    return this.messaging;
-  }
-
-  get isEnabled(): boolean {
-    return this.getMessagingClient() !== null;
-  }
-
-  /**
-   * Records an in-app notification and sends a push to each user, honouring
-   * their notification preferences. Call after the triggering transaction has
-   * committed.
-   */
-  async notifyUsers(userIds: string[], opts: NotifyOptions): Promise<void> {
-    const unique = [...new Set(userIds.filter(Boolean))];
-    if (unique.length === 0) return;
-
-    try {
-      await this.db.query(
-        `INSERT INTO notifications (user_id, type, title, body, action_url, metadata)
-         SELECT unnest($1::uuid[]), $2, $3, $4, $5, $6::jsonb`,
-        [unique, opts.type, opts.title, opts.body, opts.actionUrl ?? null, JSON.stringify(opts.metadata ?? {})],
-      );
-    } catch (err: any) {
-      this.logger.error(`Failed to record ${opts.type} notifications: ${err?.message ?? err}`);
-    }
-
-    await this.sendPush(unique, opts, opts.category);
-  }
-
-  /** Sends a push only (for callers that already wrote the in-app row). */
-  async sendPush(userIds: string[], payload: PushPayload, category: PushCategory): Promise<void> {
-    const messaging = this.getMessagingClient();
-    if (!messaging) return;
-    const unique = [...new Set(userIds.filter(Boolean))];
-    if (unique.length === 0) return;
-
-    let targets: (PushTarget & { user_id: string })[];
-    try {
-      const { rows } = await this.db.query<PushTarget & { user_id: string }>(
-        `SELECT user_id, push_enabled, fcm_token, nearby_food_alerts, claim_updates, pickup_reminders
-         FROM notification_preferences
-         WHERE user_id = ANY($1::uuid[]) AND push_enabled = TRUE AND fcm_token IS NOT NULL`,
-        [unique],
-      );
-      targets = rows.filter((r) => category === null || r[category]);
-    } catch (err: any) {
-      this.logger.error(`Failed to load push targets: ${err?.message ?? err}`);
-      return;
-    }
-
-    await Promise.all(targets.map((t) => this.sendOne(messaging, t.user_id, t.fcm_token!, payload)));
-  }
-
-  private async sendOne(messaging: Messaging, userId: string, token: string, payload: PushPayload) {
-    const link = this.absoluteLink(payload.actionUrl);
-    try {
-      await messaging.send({
-        token,
-        notification: { title: payload.title, body: payload.body },
-        data: { type: payload.type, actionUrl: payload.actionUrl ?? '' },
-        webpush: link ? { fcmOptions: { link } } : undefined,
-      });
-    } catch (err: any) {
-      const code = err?.code ?? err?.errorInfo?.code;
-      if (DEAD_TOKEN_CODES.has(code)) {
-        await this.db
-          .query(
-            `UPDATE notification_preferences SET fcm_token = NULL, updated_at = NOW()
-             WHERE user_id = $1 AND fcm_token = $2`,
-            [userId, token],
-          )
-          .catch(() => undefined);
-      } else {
-        this.logger.warn(`Push ${payload.type} to ${userId} failed: ${code ?? err?.message ?? err}`);
+    for (const row of rows) {
+      if (!sender) {
+        await skip(row.id, 'Push sending is not set up');
+        continue;
+      }
+      if (row.is_suspended || !row.push_enabled || !row.fcm_token) {
+        await skip(row.id, 'Push is off for this person');
+        continue;
+      }
+      try {
+        await sender.send({
+          token: row.fcm_token,
+          type: row.type,
+          title: row.title,
+          body: row.body,
+          link: pushLink(row.action_url),
+        });
+        await client.query(
+          `UPDATE push_outbox SET status = 'sent', sent_at = NOW(), attempts = attempts + 1, last_error = NULL WHERE id = $1`,
+          [row.id],
+        );
+        result.sent++;
+      } catch (err: any) {
+        const code = err?.code ?? err?.errorInfo?.code;
+        const message = String(code ?? err?.message ?? err).slice(0, 300);
+        if (DEAD_TOKEN_CODES.has(code)) {
+          await client.query(
+            `UPDATE notification_preferences SET fcm_token = NULL, updated_at = NOW() WHERE user_id = $1 AND fcm_token = $2`,
+            [row.user_id, row.fcm_token],
+          );
+          await client.query(
+            `UPDATE push_outbox SET status = 'failed', attempts = attempts + 1, last_error = $2 WHERE id = $1`,
+            [row.id, message],
+          );
+          result.failed++;
+          continue;
+        }
+        const attempts = row.attempts + 1;
+        const final = attempts >= MAX_PUSH_ATTEMPTS;
+        await client.query(`UPDATE push_outbox SET attempts = $2, status = $3, last_error = $4 WHERE id = $1`, [
+          row.id,
+          attempts,
+          final ? 'failed' : 'queued',
+          message,
+        ]);
+        if (final) result.failed++;
+        else result.retry++;
       }
     }
-  }
+    return result;
+  });
+}
 
-  // FCM web push requires an absolute HTTPS link to open on click.
-  private absoluteLink(actionUrl?: string): string | undefined {
-    if (!actionUrl) return undefined;
-    if (/^https:\/\//.test(actionUrl)) return actionUrl;
-    const base = process.env.FRONTEND_URL;
-    if (!base || !base.startsWith('https://')) return undefined;
-    return base.replace(/\/$/, '') + (actionUrl.startsWith('/') ? actionUrl : `/${actionUrl}`);
+/**
+ * Firebase Cloud Messaging from FIREBASE_SERVICE_ACCOUNT_JSON (the service
+ * account key as one line of JSON). Returns null when push isn't set up or the
+ * key can't be read.
+ */
+export function fcmSender(env = process.env, logger?: Logger): PushSender | null {
+  const raw = env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim();
+  if (!raw) return null;
+  try {
+    const app =
+      getApps().find((a) => a.name === 'provecho-push') ??
+      initializeApp({ credential: cert(JSON.parse(raw)) }, 'provecho-push');
+    const messaging = getMessaging(app);
+    return {
+      async send(m) {
+        await messaging.send({
+          token: m.token,
+          notification: { title: m.title, body: m.body },
+          data: { type: m.type, link: m.link },
+          // Web push only opens https links on tap.
+          webpush: m.link.startsWith('https://') ? { fcmOptions: { link: m.link } } : undefined,
+        });
+      },
+    };
+  } catch (err: any) {
+    logger?.error(`Push sending is off: FIREBASE_SERVICE_ACCOUNT_JSON could not be used (${err?.message ?? err})`);
+    return null;
   }
 }
 
-@Global()
-@Module({
-  providers: [PushService],
-  exports: [PushService],
-})
-export class PushModule {}
+@Injectable()
+export class PushWorker implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(PushWorker.name);
+  private timer: NodeJS.Timeout | null = null;
+  private running = false;
+  readonly sender = fcmSender(process.env, this.logger);
+
+  constructor(private readonly db: DatabaseService) {}
+
+  isConfigured() {
+    return this.sender !== null;
+  }
+
+  onModuleInit() {
+    if (process.env.NODE_ENV === 'test' || process.env.DISABLE_PUSH_JOB === 'true') return;
+    this.logger.log(this.sender ? 'Push sending is on (Firebase)' : 'Push sending is off: FIREBASE_SERVICE_ACCOUNT_JSON is not set');
+    this.timer = setInterval(() => void this.tick(), 15_000);
+    this.timer.unref();
+  }
+
+  onModuleDestroy() {
+    if (this.timer) clearInterval(this.timer);
+  }
+
+  async tick() {
+    if (this.running) return;
+    this.running = true;
+    try {
+      const r = await deliverQueuedPushes(this.db, this.sender);
+      if (r.sent || r.failed) this.logger.log(`Pushes: ${JSON.stringify(r)}`);
+    } catch (err: any) {
+      this.logger.warn(`Push run failed: ${err?.message ?? err}`);
+    } finally {
+      this.running = false;
+    }
+  }
+}

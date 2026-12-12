@@ -1,7 +1,7 @@
 import { ForbiddenException, UnauthorizedException, BadRequestException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import * as jwt from 'jsonwebtoken';
-import { SupabaseJwtGuard, ALLOW_WITHOUT_PROFILE_KEY } from '../../backend/src/common/supabase-jwt.guard';
+import { SupabaseJwtGuard, ALLOW_WITHOUT_PROFILE_KEY, ALLOW_WITHOUT_MFA_KEY } from '../../backend/src/common/supabase-jwt.guard';
 import { PickupsController } from '../../backend/src/pickups/pickups.module';
 import { LogisticsService } from '../../backend/src/pickups/logistics.service';
 import { ClaimsService } from '../../backend/src/claims/claims.module';
@@ -52,6 +52,40 @@ describe('SupabaseJwtGuard', () => {
     await expect(guard.canActivate(httpContext(req, true))).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
+  describe('admin two-step sign-in', () => {
+    const adminRow = { id: 'a1', auth_user_id: 'u1', email: 'a@b.c', role: 'admin', full_name: 'Admin', is_suspended: false };
+    const adminDb = (enrolled: boolean) =>
+      ({
+        query: jest.fn(async (sql: string) =>
+          sql.includes('mfa_factors') ? { rows: [{ enrolled }] } : { rows: [adminRow] },
+        ),
+      }) as any;
+    const ctx = (req: any, allowWithoutMfa = false) => {
+      const handler = () => undefined;
+      if (allowWithoutMfa) Reflect.defineMetadata(ALLOW_WITHOUT_MFA_KEY, true, handler);
+      return { switchToHttp: () => ({ getRequest: () => req }), getHandler: () => handler, getClass: () => class {} } as any;
+    };
+    const req = (aal: string) => ({ headers: { authorization: `Bearer ${token({ sub: 'u1', aud: 'authenticated', aal })}` } });
+
+    it('blocks every route for an enrolled admin until the second step, except the account routes', async () => {
+      const guard = new SupabaseJwtGuard(adminDb(true), new Reflector());
+      await expect(guard.canActivate(ctx(req('aal1')))).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(guard.canActivate(ctx(req('aal1'), true))).resolves.toBe(true);
+      await expect(guard.canActivate(ctx(req('aal2')))).resolves.toBe(true);
+    });
+
+    it('lets an admin without an authenticator through unless ADMIN_MFA_REQUIRED is set', async () => {
+      const guard = new SupabaseJwtGuard(adminDb(false), new Reflector());
+      await expect(guard.canActivate(ctx(req('aal1')))).resolves.toBe(true);
+      process.env.ADMIN_MFA_REQUIRED = 'true';
+      try {
+        await expect(guard.canActivate(ctx(req('aal1')))).rejects.toBeInstanceOf(ForbiddenException);
+      } finally {
+        delete process.env.ADMIN_MFA_REQUIRED;
+      }
+    });
+  });
+
   it('rejects tokens signed with the wrong key', async () => {
     const guard = new SupabaseJwtGuard(noProfileDb, new Reflector());
     const forged = jwt.sign({ sub: 'u1', aud: 'authenticated' }, 'not-the-secret', { algorithm: 'HS256' });
@@ -78,7 +112,7 @@ describe('PATCH /pickups/:id/status access control', () => {
       }),
     };
     const db = { withTransaction: (fn: any) => fn(client) } as any;
-    return { controller: new PickupsController(db, new LogisticsService(db, { sendPush: jest.fn(), notifyUsers: jest.fn() } as any)), client };
+    return { controller: new PickupsController(db, new LogisticsService(db)), client };
   }
 
   const as = (id: string, role = 'volunteer') => ({ user: { id, role } });
@@ -133,7 +167,7 @@ describe('Claim errors', () => {
         .mockResolvedValueOnce({ rows: [{ id: 'org-1', verification_status: 'verified' }] })
         .mockRejectedValueOnce(dbError),
     } as any;
-    const service = new ClaimsService(db, { sendPush: jest.fn(), notifyUsers: jest.fn() } as any);
+    const service = new ClaimsService(db);
     try {
       await service.createClaim('r1', { listingId: 'l1', requestedQuantity: 1, idempotencyKey: 'k' } as any);
     } catch (e: any) {

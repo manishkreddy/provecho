@@ -1,4 +1,3 @@
-import { noMatches, pushStub } from './helpers/push-stub';
 import { randomUUID } from 'crypto';
 import { Pool } from 'pg';
 import { ClaimsService } from '../../backend/src/claims/claims.module';
@@ -52,8 +51,8 @@ describeDb('Find Food search and recommendations (Postgres)', () => {
     pool = testDb.pool;
     process.env.DATABASE_URL = testDb.url;
     db = new DatabaseService();
-    listings = new ListingsService(db, noMatches(), pushStub());
-    claims = new ClaimsService(db, pushStub());
+    listings = new ListingsService(db);
+    claims = new ClaimsService(db);
 
     const caterer = await insertUser(pool, 'donor');
     const home = await insertUser(pool, 'donor');

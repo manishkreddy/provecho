@@ -1,4 +1,3 @@
-import { pushStub } from './helpers/push-stub';
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { Pool } from 'pg';
@@ -72,7 +71,7 @@ describeDb('Donor reviews and disputes (Postgres)', () => {
     db = new DatabaseService();
     reviews = new ReviewsService(db);
     donors = new DonorsService(db);
-    claims = new ClaimsService(db, pushStub());
+    claims = new ClaimsService(db);
     adminId = await insertUser(pool, 'admin');
   });
 

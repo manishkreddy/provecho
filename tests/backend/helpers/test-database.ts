@@ -24,6 +24,10 @@ const SUPABASE_AUTH_STUB = `
   END $$;
   CREATE SCHEMA IF NOT EXISTS auth;
   CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS 'SELECT NULL::uuid';
+  CREATE TABLE IF NOT EXISTS auth.users (id uuid PRIMARY KEY, email text);
+  CREATE TABLE IF NOT EXISTS auth.mfa_factors (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL, factor_type text, status text
+  );
   CREATE SCHEMA IF NOT EXISTS storage;
   CREATE TABLE IF NOT EXISTS storage.buckets (
     id text PRIMARY KEY, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]

@@ -1,4 +1,3 @@
-import { pushStub } from './helpers/push-stub';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { ClaimsService } from '../../backend/src/claims/claims.module';
 
@@ -25,13 +24,13 @@ const dto = { listingId: 'listing-1', requestedQuantity: 3, idempotencyKey: 'key
 describe('ClaimsService.createClaim', () => {
   it('requires the receiver to have an organization', async () => {
     const { db, query } = mockDb({ queryResults: [{ rows: [] }] });
-    await expect(new ClaimsService(db, pushStub()).createClaim('u1', dto)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(new ClaimsService(db).createClaim('u1', dto)).rejects.toBeInstanceOf(ForbiddenException);
     expect(query).toHaveBeenCalledTimes(1);
   });
 
   it('blocks unverified receivers before touching inventory', async () => {
     const { db, query } = mockDb({ queryResults: [{ rows: [{ id: 'o1', verification_status: 'pending' }] }] });
-    await expect(new ClaimsService(db, pushStub()).createClaim('u1', dto)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(new ClaimsService(db).createClaim('u1', dto)).rejects.toBeInstanceOf(ForbiddenException);
     expect(query).toHaveBeenCalledTimes(1);
   });
 
@@ -41,7 +40,7 @@ describe('ClaimsService.createClaim', () => {
       queryResults: [{ rows: [{ id: 'o1', verification_status: 'verified' }] }, { rows: [created] }],
     });
 
-    await expect(new ClaimsService(db, pushStub()).createClaim('u1', dto)).resolves.toEqual({ ...created, delivery_mode: 'self_pickup' });
+    await expect(new ClaimsService(db).createClaim('u1', dto)).resolves.toEqual({ ...created, delivery_mode: 'self_pickup' });
     const [sql, params] = query.mock.calls[1];
     expect(sql).toContain('create_atomic_claim');
     expect(params).toEqual(['listing-1', 'u1', 'o1', 3, 'key-1', null]);
@@ -53,7 +52,7 @@ describe('ClaimsService.createClaim', () => {
       Object.assign(new Error('Requested quantity (3) exceeds available quantity (1)'), { code: 'P0001' }),
     );
 
-    const err = await new ClaimsService(db, pushStub()).createClaim('u1', dto).catch((e) => e);
+    const err = await new ClaimsService(db).createClaim('u1', dto).catch((e) => e);
     expect(err).toBeInstanceOf(BadRequestException);
     expect(err.message).toMatch(/exceeds available quantity/);
   });
@@ -62,7 +61,7 @@ describe('ClaimsService.createClaim', () => {
     const { db } = mockDb({ queryResults: [{ rows: [{ id: 'o1', verification_status: 'verified' }] }] });
     db.query.mockRejectedValueOnce(Object.assign(new Error('relation "secret" does not exist'), { code: '42P01' }));
 
-    const err = await new ClaimsService(db, pushStub()).createClaim('u1', dto).catch((e) => e);
+    const err = await new ClaimsService(db).createClaim('u1', dto).catch((e) => e);
     expect(err).toBeInstanceOf(BadRequestException);
     expect(err.message).not.toMatch(/secret/);
   });
@@ -73,23 +72,23 @@ describe('ClaimsService.acceptClaim', () => {
 
   it('rejects a missing claim', async () => {
     const { db } = mockDb({ txRows: [] });
-    await expect(new ClaimsService(db, pushStub()).acceptClaim('d1', 'c1')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(new ClaimsService(db).acceptClaim('d1', 'c1')).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('only lets the listing owner accept', async () => {
     const { db, clientQuery } = mockDb({ txRows: [pending] });
-    await expect(new ClaimsService(db, pushStub()).acceptClaim('someone-else', 'c1')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(new ClaimsService(db).acceptClaim('someone-else', 'c1')).rejects.toBeInstanceOf(ForbiddenException);
     expect(clientQuery).toHaveBeenCalledTimes(1);
   });
 
   it('refuses claims that are no longer pending', async () => {
     const { db } = mockDb({ txRows: [{ ...pending, status: 'cancelled' }] });
-    await expect(new ClaimsService(db, pushStub()).acceptClaim('d1', 'c1')).rejects.toThrow('Claim is not pending');
+    await expect(new ClaimsService(db).acceptClaim('d1', 'c1')).rejects.toThrow('Claim is not pending');
   });
 
   it('locks the claim row and confirms the reservation', async () => {
     const { db, clientQuery } = mockDb({ txRows: [pending] });
-    await expect(new ClaimsService(db, pushStub()).acceptClaim('d1', 'c1')).resolves.toEqual({ claimId: 'c1', status: 'accepted' });
+    await expect(new ClaimsService(db).acceptClaim('d1', 'c1')).resolves.toEqual({ claimId: 'c1', status: 'accepted' });
 
     const sql = clientQuery.mock.calls.map((c) => c[0] as string);
     expect(sql[0]).toMatch(/FOR UPDATE/);
@@ -109,21 +108,21 @@ describe('ClaimsService.rejectOrCancelClaim', () => {
 
   it('only the donor can reject', async () => {
     const { db } = mockDb({ txRows: [claim] });
-    await expect(new ClaimsService(db, pushStub()).rejectOrCancelClaim('u1', 'c1', 'rejected')).rejects.toBeInstanceOf(
+    await expect(new ClaimsService(db).rejectOrCancelClaim('u1', 'c1', 'rejected')).rejects.toBeInstanceOf(
       ForbiddenException,
     );
   });
 
   it('only the receiver can cancel', async () => {
     const { db } = mockDb({ txRows: [claim] });
-    await expect(new ClaimsService(db, pushStub()).rejectOrCancelClaim('d1', 'c1', 'cancelled')).rejects.toBeInstanceOf(
+    await expect(new ClaimsService(db).rejectOrCancelClaim('d1', 'c1', 'cancelled')).rejects.toBeInstanceOf(
       ForbiddenException,
     );
   });
 
   it.each(['rejected', 'cancelled', 'completed', 'expired'])('does not release quantity again for a %s claim', async (status) => {
     const { db, clientQuery } = mockDb({ txRows: [{ ...claim, status }] });
-    await expect(new ClaimsService(db, pushStub()).rejectOrCancelClaim('u1', 'c1', 'cancelled')).rejects.toBeInstanceOf(
+    await expect(new ClaimsService(db).rejectOrCancelClaim('u1', 'c1', 'cancelled')).rejects.toBeInstanceOf(
       BadRequestException,
     );
     expect(clientQuery).toHaveBeenCalledTimes(1);
@@ -131,7 +130,7 @@ describe('ClaimsService.rejectOrCancelClaim', () => {
 
   it('releases the reservation and returns the claimed quantity to the listing', async () => {
     const { db, clientQuery } = mockDb({ txRows: [claim] });
-    await new ClaimsService(db, pushStub()).rejectOrCancelClaim('u1', 'c1', 'cancelled', 'plans changed');
+    await new ClaimsService(db).rejectOrCancelClaim('u1', 'c1', 'cancelled', 'plans changed');
 
     const restore = clientQuery.mock.calls.find((c) => /UPDATE food_listings/.test(c[0]));
     expect(restore?.[1]).toEqual(['l1', 4]);

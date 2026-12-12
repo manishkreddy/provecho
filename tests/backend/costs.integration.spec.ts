@@ -1,4 +1,3 @@
-import { noMatches, pushStub } from './helpers/push-stub';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { Pool } from 'pg';
@@ -66,10 +65,10 @@ describeDb('Delivery costs and the community fund (Postgres)', () => {
     pool = testDb.pool;
     process.env.DATABASE_URL = testDb.url;
     db = new DatabaseService();
-    claims = new ClaimsService(db, pushStub());
+    claims = new ClaimsService(db);
     costs = new CostsService(db);
-    logistics = new LogisticsService(db, pushStub());
-    listings = new ListingsService(db, noMatches(), pushStub());
+    logistics = new LogisticsService(db);
+    listings = new ListingsService(db);
     adminId = await insertUser(pool, 'admin');
   });
 

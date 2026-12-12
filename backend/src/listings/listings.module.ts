@@ -4,7 +4,6 @@ import { SupabaseJwtGuard } from '../common/supabase-jwt.guard';
 import { Roles, RolesGuard } from '../common/roles.guard';
 import { CreateListingDto, UpdateListingDto } from './listings.dto';
 import { ListingsService } from './listings.service';
-import { MatchingModule } from '../matching/matching.module';
 import { Throttle } from '@nestjs/throttler';
 import {
   AVAILABILITY_FILTERS,
@@ -136,7 +135,6 @@ export class ListingsController {
 }
 
 @Module({
-  imports: [MatchingModule],
   controllers: [ListingsController],
   providers: [ListingsService],
   exports: [ListingsService],

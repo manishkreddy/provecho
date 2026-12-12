@@ -86,3 +86,12 @@ The free Render plan sleeps after 15 minutes without traffic, so the first reque
 ## Custom domain (optional)
 
 Vercel → Project → Settings → Domains → add your domain and follow the DNS instructions. Then update `NEXT_PUBLIC_SITE_URL` in Vercel, `FRONTEND_URL` in Render, and the Site URL in Supabase to the new domain.
+
+## Optional security and privacy settings (backend)
+
+- `ADMIN_MFA_REQUIRED=true`: every admin must use two-step sign-in (an authenticator app) before admin tools work. Without it, it is required only for admins who have set it up on their Account page. Set it up first, then turn this on.
+- `DISABLE_RETENTION_JOB=true`: stop the daily personal-data clean-up (it can still be run from the admin console).
+
+## Email notifications (backend)
+
+Notifications always appear in the app. To also send them by email, set `SMTP_HOST`, `SMTP_PORT` (587 or 465), `SMTP_USER`, `SMTP_PASS` and optionally `EMAIL_FROM` on Render, then redeploy. Admin → Security alerts shows whether email is on. Details and limits: [notifications.md](notifications.md).
