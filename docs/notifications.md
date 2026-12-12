@@ -77,7 +77,7 @@ reminders. Nearby alerts go out when a donation is published (`ListingsService.c
 
 ## Push (Firebase Cloud Messaging)
 
-Migration: `database/migrations/012_push_notifications.sql`. Code: `backend/src/notifications/push.service.ts`.
+Migration: `database/migrations/013_push_notifications.sql`. Code: `backend/src/notifications/push.service.ts`.
 
 Push is a third channel next to in-app and email, built the same way. A trigger on `notifications` queues a row in
 `push_outbox` for every notification that survived the person's preferences, if they have `push_enabled` and an

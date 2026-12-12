@@ -38,7 +38,7 @@ export function pushLink(actionUrl: string | null): string {
 }
 
 /**
- * Sends queued pushes (push_outbox, migration 012). Without a sender (Firebase
+ * Sends queued pushes (push_outbox, migration 013). Without a sender (Firebase
  * not set up) every queued push is marked 'skipped', so switching push on later
  * never sends a pile of old alerts. A token Firebase says is dead is removed
  * from the person's preferences.
