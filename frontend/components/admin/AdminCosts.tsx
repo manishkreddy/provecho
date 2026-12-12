@@ -5,9 +5,11 @@ import { IndianRupee } from 'lucide-react';
 import { apiRequest } from '@/services/api';
 import { FormAlert } from '@/components/FormAlert';
 import { COST_ARRANGEMENT_LABEL, rupees } from '@/lib/costs';
+import { useApp } from '@/components/AppContext';
+import { localeFor, tr, trf } from '@/services/i18n-labels';
 
-function fmt(iso?: string | null) {
-  return iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '–';
+function fmt(iso?: string | null, loc = 'en-IN') {
+  return iso ? new Date(iso).toLocaleString(loc, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '–';
 }
 
 const ENTRY_LABEL: Record<string, string> = {
@@ -23,6 +25,9 @@ const ENTRY_LABEL: Record<string, string> = {
  * Nothing here moves money; it records what happened outside the site.
  */
 export function AdminCosts() {
+  const { lang } = useApp();
+  const T = (s: string) => tr(lang, s);
+  const when = (iso?: string | null) => fmt(iso, localeFor(lang));
   const [settings, setSettings] = useState<any>(null);
   const [items, setItems] = useState<any[]>([]);
   const [queue, setQueue] = useState<{ approvals: any[]; reimbursements: any[] } | null>(null);
@@ -46,7 +51,7 @@ export function AdminCosts() {
       setQueue(q);
       setFund(f);
     } catch (err: any) {
-      setMsg({ tone: 'error', text: err?.message || 'Could not load costs.' });
+      setMsg({ tone: 'error', text: err?.message || T('Could not load costs.') });
     }
   }, []);
 
@@ -62,7 +67,7 @@ export function AdminCosts() {
       setMsg({ tone: 'success', text: ok });
       await load();
     } catch (err: any) {
-      setMsg({ tone: 'error', text: err?.message || 'Could not save that.' });
+      setMsg({ tone: 'error', text: err?.message || T('Could not save that.') });
     } finally {
       setBusy(null);
     }
@@ -84,7 +89,7 @@ export function AdminCosts() {
             roundTrip: Boolean(settings.round_trip),
           }),
         }),
-      'Saved. Deliveries whose costs are not settled yet use the new figures.',
+      T('Saved. Deliveries whose costs are not settled yet use the new figures.'),
     );
   };
 
@@ -104,16 +109,16 @@ export function AdminCosts() {
   return (
     <section id="costs" className="bg-white rounded-3xl border border-emerald-100 p-6 space-y-6" aria-labelledby="costs-heading">
       <h2 id="costs-heading" className="text-xl font-bold flex items-center gap-2">
-        <IndianRupee className="w-5 h-5 text-provecho-primary" aria-hidden="true" /> Costs and delivery fund
+        <IndianRupee className="w-5 h-5 text-provecho-primary" aria-hidden="true" /> {T('Costs and delivery fund')}
       </h2>
       <p className="text-sm text-provecho-muted">
-        No money moves through Provecho. Record contributions and payments made outside the site so the public books stay accurate.
+        {T('No money moves through Provecho. Record contributions and payments made outside the site so the public books stay accurate.')}
       </p>
       {msg && <FormAlert tone={msg.tone}>{msg.text}</FormAlert>}
 
       {queue && queue.approvals.length > 0 && (
         <div className="space-y-2">
-          <h3 className="font-bold">Support requests</h3>
+          <h3 className="font-bold">{T('Support requests')}</h3>
           <ul className="space-y-2">
             {queue.approvals.map((a) => (
               <li key={a.id} className="rounded-2xl border border-amber-200 bg-amber-50 p-4 flex flex-wrap items-center justify-between gap-3">
@@ -122,17 +127,23 @@ export function AdminCosts() {
                     {a.food_title}: {a.pickup_area} → {a.receiver_org_name}
                   </p>
                   <p>
-                    {COST_ARRANGEMENT_LABEL[a.cost_arrangement]} • {rupees(a.total)} ({rupees(a.fuel_cost)} fuel for ~{a.route_km} km,{' '}
-                    {rupees(a.packaging_cost)} packaging) • safe until {fmt(a.safe_until)}
+                    {trf(lang, '{arrangement} • {total} ({fuel} fuel for ~{km} km, {packaging} packaging) • safe until {when}', {
+                      arrangement: T(COST_ARRANGEMENT_LABEL[a.cost_arrangement] ?? ''),
+                      total: rupees(a.total),
+                      fuel: rupees(a.fuel_cost),
+                      km: a.route_km,
+                      packaging: rupees(a.packaging_cost),
+                      when: when(a.safe_until),
+                    })}
                   </p>
                 </div>
                 <button
                   type="button"
                   className="btn-primary !py-2"
                   disabled={busy === a.id}
-                  onClick={() => run(a.id, () => apiRequest(`/admin/pickups/${a.id}/approve-funding`, { method: 'POST', body: '{}' }), 'Approved. Volunteers nearby are being asked.')}
+                  onClick={() => run(a.id, () => apiRequest(`/admin/pickups/${a.id}/approve-funding`, { method: 'POST', body: '{}' }), T('Approved. Volunteers nearby are being asked.'))}
                 >
-                  Approve {rupees(a.total)}
+                  {trf(lang, 'Approve {amount}', { amount: rupees(a.total) })}
                 </button>
               </li>
             ))}
@@ -142,21 +153,21 @@ export function AdminCosts() {
 
       {queue && queue.reimbursements.length > 0 && (
         <div className="space-y-2">
-          <h3 className="font-bold">Volunteer travel costs to pay</h3>
+          <h3 className="font-bold">{T('Volunteer travel costs to pay')}</h3>
           <ul className="space-y-2">
             {queue.reimbursements.map((r) => (
               <li key={r.id} className="rounded-2xl border border-provecho-border p-4 space-y-2 text-sm">
                 <p>
-                  <strong>{r.volunteer_name}</strong>: {rupees(r.amount)} for {r.food_title} ({COST_ARRANGEMENT_LABEL[r.cost_arrangement]}), delivered {fmt(r.delivered_at)}
+                  {trf(lang, '{name}: {amount} for {food} ({arrangement}), delivered {when}', { name: r.volunteer_name, amount: rupees(r.amount), food: r.food_title, arrangement: T(COST_ARRANGEMENT_LABEL[r.cost_arrangement] ?? ''), when: when(r.delivered_at) })}
                 </p>
                 <div className="flex flex-wrap gap-2 items-end">
                   <label className="flex-1 min-w-[14rem] space-y-1">
-                    <span className="font-semibold">How it was paid</span>
+                    <span className="font-semibold">{T('How it was paid')}</span>
                     <input
                       className="field"
                       maxLength={500}
                       value={notes[r.id] ?? ''}
-                      placeholder="For example: UPI from the fund account, 12 Dec"
+                      placeholder={T('For example: UPI from the fund account, 12 Dec')}
                       onChange={(e) => setNotes((n) => ({ ...n, [r.id]: e.target.value }))}
                     />
                   </label>
@@ -168,11 +179,11 @@ export function AdminCosts() {
                       run(
                         r.id,
                         () => apiRequest(`/admin/pickups/${r.id}/reimbursement-paid`, { method: 'POST', body: JSON.stringify({ note: notes[r.id].trim() }) }),
-                        'Recorded as paid.',
+                        T('Recorded as paid.'),
                       )
                     }
                   >
-                    Record as paid
+                    {T('Record as paid')}
                   </button>
                 </div>
               </li>
@@ -183,13 +194,13 @@ export function AdminCosts() {
 
       {fund && (
         <div className="space-y-3">
-          <h3 className="font-bold">Community delivery fund</h3>
+          <h3 className="font-bold">{T('Community delivery fund')}</h3>
           <dl className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
             {[
-              ['Contributed', fund.contributions],
-              ['Available', fund.available],
-              ['Set aside', fund.reserved],
-              ['Paid out', fund.paid_out],
+              [T('Contributed'), fund.contributions],
+              [T('Available'), fund.available],
+              [T('Set aside'), fund.reserved],
+              [T('Paid out'), fund.paid_out],
             ].map(([l, v]) => (
               <div key={l} className="rounded-2xl border border-provecho-border p-3">
                 <dt className="text-provecho-muted">{l}</dt>
@@ -214,24 +225,24 @@ export function AdminCosts() {
                   });
                   setContribution({ amount: '', sponsorName: '', note: '' });
                 },
-                'Contribution recorded.',
+                T('Contribution recorded.'),
               );
             }}
           >
             <label className="space-y-1 text-sm">
-              <span className="font-semibold">Amount (₹)</span>
+              <span className="font-semibold">{T('Amount (₹)')}</span>
               <input type="number" min={1} step="0.01" className="field" value={contribution.amount} onChange={(e) => setContribution((c) => ({ ...c, amount: e.target.value }))} />
             </label>
             <label className="space-y-1 text-sm">
-              <span className="font-semibold">Public name (only if they agreed)</span>
-              <input className="field" maxLength={80} value={contribution.sponsorName} placeholder="Blank = Anonymous" onChange={(e) => setContribution((c) => ({ ...c, sponsorName: e.target.value }))} />
+              <span className="font-semibold">{T('Public name (only if they agreed)')}</span>
+              <input className="field" maxLength={80} value={contribution.sponsorName} placeholder={T('Blank = Anonymous')} onChange={(e) => setContribution((c) => ({ ...c, sponsorName: e.target.value }))} />
             </label>
             <label className="space-y-1 text-sm">
-              <span className="font-semibold">Internal note</span>
-              <input className="field" maxLength={500} value={contribution.note} placeholder="How it was received" onChange={(e) => setContribution((c) => ({ ...c, note: e.target.value }))} />
+              <span className="font-semibold">{T('Internal note')}</span>
+              <input className="field" maxLength={500} value={contribution.note} placeholder={T('How it was received')} onChange={(e) => setContribution((c) => ({ ...c, note: e.target.value }))} />
             </label>
             <button type="submit" className="btn-primary !py-2.5" disabled={busy === 'contribution' || !(Number(contribution.amount) >= 1)}>
-              Record
+              {T('Record')}
             </button>
           </form>
           {fund.entries.length > 0 && (
@@ -239,21 +250,21 @@ export function AdminCosts() {
               <table className="w-full text-left text-sm">
                 <thead className="text-provecho-muted">
                   <tr>
-                    <th scope="col" className="py-2 pr-3 font-semibold">When</th>
-                    <th scope="col" className="py-2 pr-3 font-semibold">Type</th>
-                    <th scope="col" className="py-2 pr-3 font-semibold">Amount</th>
-                    <th scope="col" className="py-2 pr-3 font-semibold">Details</th>
-                    <th scope="col" className="py-2 font-semibold">Recorded by</th>
+                    <th scope="col" className="py-2 pr-3 font-semibold">{T('When')}</th>
+                    <th scope="col" className="py-2 pr-3 font-semibold">{T('Type')}</th>
+                    <th scope="col" className="py-2 pr-3 font-semibold">{T('Amount')}</th>
+                    <th scope="col" className="py-2 pr-3 font-semibold">{T('Details')}</th>
+                    <th scope="col" className="py-2 font-semibold">{T('Recorded by')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-emerald-100">
                   {fund.entries.map((e: any) => (
                     <tr key={e.id}>
-                      <td className="py-2 pr-3">{fmt(e.created_at)}</td>
-                      <td className="py-2 pr-3">{ENTRY_LABEL[e.entry_type] ?? e.entry_type}</td>
+                      <td className="py-2 pr-3">{when(e.created_at)}</td>
+                      <td className="py-2 pr-3">{ENTRY_LABEL[e.entry_type] ? T(ENTRY_LABEL[e.entry_type]) : e.entry_type}</td>
                       <td className="py-2 pr-3">{rupees(e.amount)}</td>
                       <td className="py-2 pr-3">{[e.sponsor_name, e.food_title, e.note].filter(Boolean).join(' • ') || '–'}</td>
-                      <td className="py-2">{e.recorded_by_name ?? 'Automatic'}</td>
+                      <td className="py-2">{e.recorded_by_name ?? T('Automatic')}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -265,30 +276,30 @@ export function AdminCosts() {
 
       {settings && (
         <form onSubmit={saveSettings} className="space-y-3">
-          <h3 className="font-bold">Estimate settings</h3>
+          <h3 className="font-bold">{T('Estimate settings')}</h3>
           <div className="grid sm:grid-cols-3 gap-3">
-            {num('fuel_price_per_litre', 'Fuel price (₹ per litre)', '0.01')}
-            {num('mileage_two_wheeler', 'Two-wheeler mileage (km/l)')}
-            {num('mileage_car', 'Car mileage (km/l)')}
-            {num('mileage_van', 'Van mileage (km/l)')}
-            {num('road_distance_factor', 'Road distance ÷ straight line', '0.05')}
+            {num('fuel_price_per_litre', T('Fuel price (₹ per litre)'), '0.01')}
+            {num('mileage_two_wheeler', T('Two-wheeler mileage (km/l)'))}
+            {num('mileage_car', T('Car mileage (km/l)'))}
+            {num('mileage_van', T('Van mileage (km/l)'))}
+            {num('road_distance_factor', T('Road distance ÷ straight line'), '0.05')}
             <label className="flex items-center gap-2 text-sm font-semibold pt-6">
               <input type="checkbox" checked={Boolean(settings.round_trip)} onChange={(e) => setSettings((s: any) => ({ ...s, round_trip: e.target.checked }))} className="w-5 h-5 accent-[rgb(var(--pv-primary))]" />
-              Count the trip back
+              {T('Count the trip back')}
             </label>
           </div>
           <p className="text-xs text-provecho-muted">
             {settings.routing_provider
-              ? 'Pickup estimates use real road distances from the routing service. The factor above is only used when the service can\'t be reached.'
-              : 'No routing service is set up, so road distance is straight-line distance × the factor above.'}
+              ? T("Pickup estimates use real road distances from the routing service. The factor above is only used when the service can't be reached.")
+              : T('No routing service is set up, so road distance is straight-line distance × the factor above.')}
           </p>
-          <p className="text-xs text-provecho-muted">Fuel price last changed {fmt(settings.fuel_price_updated_at)}.</p>
-          <button type="submit" className="btn-primary !py-2" disabled={busy === 'settings'}>Save settings</button>
+          <p className="text-xs text-provecho-muted">{trf(lang, 'Fuel price last changed {when}.', { when: when(settings.fuel_price_updated_at) })}</p>
+          <button type="submit" className="btn-primary !py-2" disabled={busy === 'settings'}>{T('Save settings')}</button>
         </form>
       )}
 
       <div className="space-y-2">
-        <h3 className="font-bold">Packaging prices</h3>
+        <h3 className="font-bold">{T('Packaging prices')}</h3>
         <ul className="divide-y divide-emerald-100 text-sm">
           {items.map((it) => (
             <li key={it.id} className="py-2 flex flex-wrap items-center gap-2">
@@ -297,7 +308,7 @@ export function AdminCosts() {
                 type="number"
                 step="0.5"
                 min={0}
-                aria-label={`Price of ${it.name}`}
+                aria-label={trf(lang, 'Price of {name}', { name: it.name })}
                 className="field !w-28"
                 value={it.unit_cost}
                 onChange={(e) => setItems((xs) => xs.map((x) => (x.id === it.id ? { ...x, unit_cost: e.target.value } : x)))}
@@ -307,10 +318,10 @@ export function AdminCosts() {
                 className="btn-secondary !py-2"
                 disabled={busy === it.id}
                 onClick={() =>
-                  run(it.id, () => apiRequest(`/admin/packaging-items/${it.id}`, { method: 'PATCH', body: JSON.stringify({ name: it.name, unitCost: Number(it.unit_cost) }) }), 'Price saved.')
+                  run(it.id, () => apiRequest(`/admin/packaging-items/${it.id}`, { method: 'PATCH', body: JSON.stringify({ name: it.name, unitCost: Number(it.unit_cost) }) }), T('Price saved.'))
                 }
               >
-                Save
+                {T('Save')}
               </button>
               <button
                 type="button"
@@ -320,11 +331,11 @@ export function AdminCosts() {
                   run(
                     it.id,
                     () => apiRequest(`/admin/packaging-items/${it.id}`, { method: 'PATCH', body: JSON.stringify({ name: it.name, unitCost: Number(it.unit_cost), isActive: !it.is_active }) }),
-                    it.is_active ? 'Hidden from donors.' : 'Shown to donors again.',
+                    it.is_active ? T('Hidden from donors.') : T('Shown to donors again.'),
                   )
                 }
               >
-                {it.is_active ? 'Hide' : 'Show'}
+                {it.is_active ? T('Hide') : T('Show')}
               </button>
             </li>
           ))}
@@ -339,20 +350,20 @@ export function AdminCosts() {
                 await apiRequest('/admin/packaging-items', { method: 'POST', body: JSON.stringify({ name: newItem.name, unitCost: Number(newItem.unitCost) }) });
                 setNewItem({ name: '', unitCost: '' });
               },
-              'Packaging type added.',
+              T('Packaging type added.'),
             );
           }}
         >
           <label className="flex-1 min-w-[12rem] space-y-1 text-sm">
-            <span className="font-semibold">New packaging type</span>
+            <span className="font-semibold">{T('New packaging type')}</span>
             <input className="field" maxLength={80} value={newItem.name} onChange={(e) => setNewItem((n) => ({ ...n, name: e.target.value }))} />
           </label>
           <label className="space-y-1 text-sm">
-            <span className="font-semibold">Price (₹)</span>
+            <span className="font-semibold">{T('Price (₹)')}</span>
             <input type="number" min={0} step="0.5" className="field !w-28" value={newItem.unitCost} onChange={(e) => setNewItem((n) => ({ ...n, unitCost: e.target.value }))} />
           </label>
           <button type="submit" className="btn-secondary !py-2.5" disabled={busy === 'new-item' || newItem.name.trim().length < 2 || newItem.unitCost === ''}>
-            Add
+            {T('Add')}
           </button>
         </form>
       </div>

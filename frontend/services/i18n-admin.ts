@@ -1,8 +1,8 @@
 /**
  * Kannada and Hindi for the admin console (page, people, volunteers, review disputes, security,
- * audit log, documents). Keys are the English texts; {name}-style gaps are filled by trf().
- * Raw data from the server (audit action names, alert texts, server errors) stays English.
- * Wordings have not been reviewed by a native speaker yet.
+ * audit log, documents, logistics, food safety incidents, costs and fund). Keys are the English
+ * texts; {name}-style gaps are filled by trf(). Raw data from the server (audit action names,
+ * alert texts, server errors) stays English. Wordings have not been reviewed by a native speaker yet.
  */
 export const ADMIN_KN: Record<string, string> = {
   'Sign in with an Administrator account for live moderation. Showing clearly labelled Demo Data.':
@@ -283,6 +283,340 @@ export const ADMIN_KN: Record<string, string> = {
     'ತಿರಸ್ಕೃತ',
   'suspended':
     'ಅಮಾನತು',
+  'Agreeing costs':
+    'ವೆಚ್ಚ ಒಪ್ಪಿಗೆ ನಡೆಯುತ್ತಿದೆ',
+  'Waiting for a volunteer':
+    'ಸ್ವಯಂಸೇವಕರಿಗಾಗಿ ಕಾಯುತ್ತಿದೆ',
+  'Volunteer assigned':
+    'ಸ್ವಯಂಸೇವಕರನ್ನು ನಿಯೋಜಿಸಲಾಗಿದೆ',
+  'In transit':
+    'ದಾರಿಯಲ್ಲಿದೆ',
+  'Problems to resolve':
+    'ಪರಿಹರಿಸಬೇಕಾದ ಸಮಸ್ಯೆಗಳು',
+  'Waiting for self pickup':
+    'ಸ್ವಯಂ ಪಿಕಪ್‌ಗಾಗಿ ಕಾಯುತ್ತಿದೆ',
+  'Delivered (7 days)':
+    'ವಿತರಿಸಲಾಗಿದೆ (7 ದಿನ)',
+  'Could not load logistics.':
+    'ಲಾಜಿಸ್ಟಿಕ್ಸ್ ಲೋಡ್ ಮಾಡಲಾಗಲಿಲ್ಲ.',
+  'Add a short note saying what you found. Everyone involved will see it.':
+    'ನೀವು ಏನು ಕಂಡಿರಿ ಎಂದು ಸಣ್ಣ ಟಿಪ್ಪಣಿ ಸೇರಿಸಿ. ಸಂಬಂಧಿಸಿದ ಎಲ್ಲರಿಗೂ ಕಾಣುತ್ತದೆ.',
+  'The pickup carries on where it was.':
+    'ಪಿಕಪ್ ಇದ್ದ ಹಂತದಿಂದಲೇ ಮುಂದುವರಿಯುತ್ತದೆ.',
+  'Marked as delivered.':
+    'ವಿತರಿಸಲಾಗಿದೆ ಎಂದು ಗುರುತಿಸಲಾಗಿದೆ.',
+  'Pickup cancelled. Food still with the donor is offered again.':
+    'ಪಿಕಪ್ ರದ್ದಾಗಿದೆ. ಇನ್ನೂ ದಾನಿಯ ಬಳಿ ಇರುವ ಆಹಾರವನ್ನು ಮತ್ತೆ ನೀಡಲಾಗುತ್ತದೆ.',
+  'Could not save that.':
+    'ಅದನ್ನು ಉಳಿಸಲಾಗಲಿಲ್ಲ.',
+  'Logistics':
+    'ಲಾಜಿಸ್ಟಿಕ್ಸ್',
+  'Problems reported':
+    'ವರದಿಯಾದ ಸಮಸ್ಯೆಗಳು',
+  'Reported {when} • was “{status}”':
+    'ವರದಿ ಮಾಡಿದ್ದು {when} • ಆಗ ಸ್ಥಿತಿ “{status}”',
+  'volunteer {name}':
+    'ಸ್ವಯಂಸೇವಕ {name}',
+  'Note to everyone involved':
+    'ಸಂಬಂಧಿಸಿದ ಎಲ್ಲರಿಗೆ ಟಿಪ್ಪಣಿ',
+  'What you found and what happens next':
+    'ನೀವು ಏನು ಕಂಡಿರಿ ಮತ್ತು ಮುಂದೆ ಏನಾಗುತ್ತದೆ',
+  'Carry on':
+    'ಮುಂದುವರಿಸಿ',
+  'Mark delivered':
+    'ವಿತರಿಸಲಾಗಿದೆ ಎಂದು ಗುರುತಿಸಿ',
+  'Cancel pickup':
+    'ಪಿಕಪ್ ರದ್ದುಮಾಡಿ',
+  'Live and recent pickups':
+    'ಈಗಿನ ಮತ್ತು ಇತ್ತೀಚಿನ ಪಿಕಪ್‌ಗಳು',
+  'No pickups in the last two days.':
+    'ಕಳೆದ ಎರಡು ದಿನಗಳಲ್ಲಿ ಯಾವುದೇ ಪಿಕಪ್ ಇಲ್ಲ.',
+  'Food':
+    'ಆಹಾರ',
+  'From → to':
+    'ಎಲ್ಲಿಂದ → ಎಲ್ಲಿಗೆ',
+  'How':
+    'ಹೇಗೆ',
+  'Status':
+    'ಸ್ಥಿತಿ',
+  'Distance • cost':
+    'ದೂರ • ವೆಚ್ಚ',
+  'Safe until':
+    'ಇಲ್ಲಿಯವರೆಗೆ ಸುರಕ್ಷಿತ',
+  'Volunteer':
+    'ಸ್ವಯಂಸೇವಕ',
+  'Volunteer: {name}':
+    'ಸ್ವಯಂಸೇವಕ: {name}',
+  'Self pickup':
+    'ಸ್ವಯಂ ಪಿಕಪ್',
+  'Approved volunteers':
+    'ಅನುಮೋದಿತ ಸ್ವಯಂಸೇವಕರು',
+  'No approved volunteers yet.':
+    'ಇನ್ನೂ ಯಾವುದೇ ಅನುಮೋದಿತ ಸ್ವಯಂಸೇವಕರಿಲ್ಲ.',
+  'Name':
+    'ಹೆಸರು',
+  'Area':
+    'ಪ್ರದೇಶ',
+  'Vehicle':
+    'ವಾಹನ',
+  'Now':
+    'ಈಗ',
+  'Done':
+    'ಮುಗಿದಿವೆ',
+  'Not set':
+    'ಹೊಂದಿಸಿಲ್ಲ',
+  '{n} active':
+    '{n} ಸಕ್ರಿಯ',
+  'Available':
+    'ಲಭ್ಯ',
+  'Offline':
+    'ಆಫ್‌ಲೈನ್',
+  'Spoiled food':
+    'ಹಾಳಾದ ಆಹಾರ',
+  'Smell or appearance':
+    'ವಾಸನೆ ಅಥವಾ ನೋಟ',
+  'Damaged packaging':
+    'ಹಾನಿಗೊಂಡ ಪ್ಯಾಕೇಜಿಂಗ್',
+  'Wrong information':
+    'ತಪ್ಪು ಮಾಹಿತಿ',
+  'Unsafe storage or transport':
+    'ಅಸುರಕ್ಷಿತ ಸಂಗ್ರಹಣೆ ಅಥವಾ ಸಾಗಣೆ',
+  'Suspected illness':
+    'ಅನಾರೋಗ್ಯದ ಶಂಕೆ',
+  'Reported':
+    'ವರದಿಯಾಗಿದೆ',
+  'Batch suspended':
+    'ಬ್ಯಾಚ್ ಅಮಾನತು',
+  'Receivers notified':
+    'ಸ್ವೀಕರಿಸುವವರಿಗೆ ತಿಳಿಸಲಾಗಿದೆ',
+  'Under investigation':
+    'ತನಿಖೆಯಲ್ಲಿದೆ',
+  'Escalated to authorities':
+    'ಅಧಿಕಾರಿಗಳಿಗೆ ಸಲ್ಲಿಸಲಾಗಿದೆ',
+  'Resolved':
+    'ಪರಿಹರಿಸಲಾಗಿದೆ',
+  'Closed':
+    'ಮುಚ್ಚಲಾಗಿದೆ',
+  'high':
+    'ಹೆಚ್ಚು',
+  'medium':
+    'ಮಧ್ಯಮ',
+  'low':
+    'ಕಡಿಮೆ',
+  'Could not load food safety reports.':
+    'ಆಹಾರ ಸುರಕ್ಷತಾ ವರದಿಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗಲಿಲ್ಲ.',
+  'Food Safety Incidents':
+    'ಆಹಾರ ಸುರಕ್ಷತಾ ಘಟನೆಗಳು',
+  '{n} open':
+    '{n} ತೆರೆದಿವೆ',
+  'No food safety reports.':
+    'ಯಾವುದೇ ಆಹಾರ ಸುರಕ್ಷತಾ ವರದಿಗಳಿಲ್ಲ.',
+  'Unknown donor':
+    'ಅಜ್ಞಾತ ದಾನಿ',
+  '{category} · {donor} · reported {when} · {n} receiver(s) affected':
+    '{category} · {donor} · ವರದಿ {when} · {n} ಸ್ವೀಕರಿಸುವವರು ಬಾಧಿತ',
+  ' · auto-paused':
+    ' · ತಾನಾಗಿ ತಡೆಹಿಡಿಯಲಾಗಿದೆ',
+  ' · donor paused':
+    ' · ದಾನಿಯನ್ನು ತಡೆಹಿಡಿಯಲಾಗಿದೆ',
+  'Could not load this incident.':
+    'ಈ ಘಟನೆಯನ್ನು ಲೋಡ್ ಮಾಡಲಾಗಲಿಲ್ಲ.',
+  'That did not save. Please try again.':
+    'ಅದು ಉಳಿಯಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+  'What was reported':
+    'ಏನು ವರದಿಯಾಗಿದೆ',
+  'Food eaten: {a} · Someone unwell: {b}':
+    'ಆಹಾರ ಸೇವಿಸಲಾಗಿದೆ: {a} · ಯಾರಾದರೂ ಅಸ್ವಸ್ಥ: {b}',
+  'deleted account':
+    'ಅಳಿಸಿದ ಖಾತೆ',
+  'Reporter: {name} ({email}), {role}, linked to this food as: {connection}':
+    'ವರದಿದಾರ: {name} ({email}), {role}, ಈ ಆಹಾರಕ್ಕೆ ಸಂಬಂಧ: {connection}',
+  'Batch {id} · Donor explanation: {text}':
+    'ಬ್ಯಾಚ್ {id} · ದಾನಿಯ ವಿವರಣೆ: {text}',
+  'none yet':
+    'ಇನ್ನೂ ಇಲ್ಲ',
+  'Paused from publishing: {reason}':
+    'ಪ್ರಕಟಣೆಯಿಂದ ತಡೆಹಿಡಿಯಲಾಗಿದೆ: {reason}',
+  'Escalated to {name} (ref {ref}) on {when}':
+    '{name} ಗೆ ಸಲ್ಲಿಸಲಾಗಿದೆ (ಉಲ್ಲೇಖ {ref}) {when} ರಂದು',
+  'Batch trail':
+    'ಬ್ಯಾಚ್ ಜಾಡು',
+  'Listing':
+    'ಪಟ್ಟಿ',
+  'Prepared':
+    'ತಯಾರಿಸಿದ್ದು',
+  'Storage':
+    'ಸಂಗ್ರಹಣೆ',
+  'Left / collected':
+    'ಉಳಿದಿದೆ / ಸಂಗ್ರಹಿಸಲಾಗಿದೆ',
+  'Request':
+    'ವಿನಂತಿ',
+  'Pickup':
+    'ಪಿಕಪ್',
+  'Picked up / delivered':
+    'ತೆಗೆದುಕೊಂಡದ್ದು / ವಿತರಿಸಿದ್ದು',
+  'No requests on this batch.':
+    'ಈ ಬ್ಯಾಚ್‌ಗೆ ಯಾವುದೇ ವಿನಂತಿಗಳಿಲ್ಲ.',
+  ' (volunteer)':
+    ' (ಸ್ವಯಂಸೇವಕ)',
+  'History':
+    'ಇತಿಹಾಸ',
+  ' by {name}':
+    ' — {name} ಅವರಿಂದ',
+  'Other reports on this batch or donor: {list}':
+    'ಈ ಬ್ಯಾಚ್ ಅಥವಾ ದಾನಿಯ ಇತರ ವರದಿಗಳು: {list}',
+  'Suspend batch and alert receivers':
+    'ಬ್ಯಾಚ್ ಅಮಾನತುಗೊಳಿಸಿ ಮತ್ತು ಸ್ವೀಕರಿಸುವವರಿಗೆ ಎಚ್ಚರಿಸಿ',
+  'Change status':
+    'ಸ್ಥಿತಿ ಬದಲಿಸಿ',
+  'Keep as {status}':
+    '{status} ಆಗಿಯೇ ಉಳಿಸಿ',
+  'Note for the record':
+    'ದಾಖಲೆಗಾಗಿ ಟಿಪ್ಪಣಿ',
+  'Only choose this after you have contacted the authority yourself. Provecho does not contact them for you.':
+    'ನೀವೇ ಅಧಿಕಾರಿಗಳನ್ನು ಸಂಪರ್ಕಿಸಿದ ನಂತರ ಮಾತ್ರ ಇದನ್ನು ಆರಿಸಿ. Provecho ನಿಮ್ಮ ಪರವಾಗಿ ಅವರನ್ನು ಸಂಪರ್ಕಿಸುವುದಿಲ್ಲ.',
+  'Authority you contacted':
+    'ನೀವು ಸಂಪರ್ಕಿಸಿದ ಅಧಿಕಾರಿ',
+  'e.g. Designated Officer, FSSAI Karnataka':
+    'ಉದಾ. ನಿಯೋಜಿತ ಅಧಿಕಾರಿ, FSSAI ಕರ್ನಾಟಕ',
+  'Their reference number':
+    'ಅವರ ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ',
+  'Investigation findings':
+    'ತನಿಖೆಯ ಫಲಿತಾಂಶಗಳು',
+  'Outcome':
+    'ಫಲಿತಾಂಶ',
+  'Saved.':
+    'ಉಳಿಸಲಾಗಿದೆ.',
+  'Save update':
+    'ಅಪ್‌ಡೇಟ್ ಉಳಿಸಿ',
+  'Donor publishing':
+    'ದಾನಿಯ ಪ್ರಕಟಣೆ',
+  'The donor can publish again.':
+    'ದಾನಿ ಮತ್ತೆ ಪ್ರಕಟಿಸಬಹುದು.',
+  'Let this donor publish again':
+    'ಈ ದಾನಿ ಮತ್ತೆ ಪ್ರಕಟಿಸಲು ಬಿಡಿ',
+  'Reason (the donor will see it)':
+    'ಕಾರಣ (ದಾನಿಗೆ ಕಾಣುತ್ತದೆ)',
+  'New donations from this donor are paused until you lift it.':
+    'ನೀವು ತೆರವುಗೊಳಿಸುವವರೆಗೆ ಈ ದಾನಿಯ ಹೊಸ ದಾನಗಳನ್ನು ತಡೆಹಿಡಿಯಲಾಗಿದೆ.',
+  'Pause new donations from this donor':
+    'ಈ ದಾನಿಯ ಹೊಸ ದಾನಗಳನ್ನು ತಡೆಹಿಡಿಯಿರಿ',
+  'Suspend this batch?':
+    'ಈ ಬ್ಯಾಚ್ ಅಮಾನತುಗೊಳಿಸಬೇಕೇ?',
+  'Every listing in this batch is paused, requests not yet collected are cancelled, and receivers who got the food are sent a food safety alert. The donor is told it is being checked.':
+    'ಈ ಬ್ಯಾಚ್‌ನ ಎಲ್ಲಾ ಪಟ್ಟಿಗಳನ್ನು ತಡೆಹಿಡಿಯಲಾಗುತ್ತದೆ, ಇನ್ನೂ ಸಂಗ್ರಹಿಸದ ವಿನಂತಿಗಳು ರದ್ದಾಗುತ್ತವೆ, ಮತ್ತು ಆಹಾರ ಪಡೆದ ಸ್ವೀಕರಿಸುವವರಿಗೆ ಆಹಾರ ಸುರಕ್ಷತಾ ಎಚ್ಚರಿಕೆ ಕಳುಹಿಸಲಾಗುತ್ತದೆ. ಪರಿಶೀಲನೆ ನಡೆಯುತ್ತಿದೆ ಎಂದು ದಾನಿಗೆ ತಿಳಿಸಲಾಗುತ್ತದೆ.',
+  'Suspend batch':
+    'ಬ್ಯಾಚ್ ಅಮಾನತುಗೊಳಿಸಿ',
+  'Batch suspended and the people involved were notified.':
+    'ಬ್ಯಾಚ್ ಅಮಾನತುಗೊಂಡಿದೆ ಮತ್ತು ಸಂಬಂಧಿಸಿದವರಿಗೆ ತಿಳಿಸಲಾಗಿದೆ.',
+  'Contribution':
+    'ದೇಣಿಗೆ',
+  'Set aside':
+    'ಮೀಸಲಿಟ್ಟಿದ್ದು',
+  'Returned':
+    'ಹಿಂತಿರುಗಿಸಲಾಗಿದೆ',
+  'Paid out':
+    'ಪಾವತಿಸಲಾಗಿದೆ',
+  'Could not load costs.':
+    'ವೆಚ್ಚಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗಲಿಲ್ಲ.',
+  'Saved. Deliveries whose costs are not settled yet use the new figures.':
+    'ಉಳಿಸಲಾಗಿದೆ. ವೆಚ್ಚ ಇನ್ನೂ ಒಪ್ಪಿಗೆಯಾಗದ ವಿತರಣೆಗಳು ಹೊಸ ಅಂಕಿಗಳನ್ನು ಬಳಸುತ್ತವೆ.',
+  'Costs and delivery fund':
+    'ವೆಚ್ಚಗಳು ಮತ್ತು ವಿತರಣಾ ನಿಧಿ',
+  'No money moves through Provecho. Record contributions and payments made outside the site so the public books stay accurate.':
+    'Provecho ಮೂಲಕ ಯಾವುದೇ ಹಣ ಚಲಿಸುವುದಿಲ್ಲ. ಸಾರ್ವಜನಿಕ ಲೆಕ್ಕ ನಿಖರವಾಗಿರಲು ಸೈಟ್‌ನ ಹೊರಗೆ ನಡೆದ ದೇಣಿಗೆ ಮತ್ತು ಪಾವತಿಗಳನ್ನು ದಾಖಲಿಸಿ.',
+  'Support requests':
+    'ಬೆಂಬಲ ವಿನಂತಿಗಳು',
+  '{arrangement} • {total} ({fuel} fuel for ~{km} km, {packaging} packaging) • safe until {when}':
+    '{arrangement} • {total} (~{km} ಕಿ.ಮೀ.ಗೆ {fuel} ಇಂಧನ, {packaging} ಪ್ಯಾಕೇಜಿಂಗ್) • {when} ವರೆಗೆ ಸುರಕ್ಷಿತ',
+  'Approved. Volunteers nearby are being asked.':
+    'ಅನುಮೋದಿಸಲಾಗಿದೆ. ಹತ್ತಿರದ ಸ್ವಯಂಸೇವಕರನ್ನು ಕೇಳಲಾಗುತ್ತಿದೆ.',
+  'Approve {amount}':
+    '{amount} ಅನುಮೋದಿಸಿ',
+  'Volunteer travel costs to pay':
+    'ಪಾವತಿಸಬೇಕಾದ ಸ್ವಯಂಸೇವಕ ಪ್ರಯಾಣ ವೆಚ್ಚಗಳು',
+  '{name}: {amount} for {food} ({arrangement}), delivered {when}':
+    '{name}: {food} ಗಾಗಿ {amount} ({arrangement}), ವಿತರಣೆ {when}',
+  'How it was paid':
+    'ಹೇಗೆ ಪಾವತಿಸಲಾಯಿತು',
+  'For example: UPI from the fund account, 12 Dec':
+    'ಉದಾ: ನಿಧಿ ಖಾತೆಯಿಂದ UPI, 12 ಡಿಸೆಂಬರ್',
+  'Recorded as paid.':
+    'ಪಾವತಿಸಲಾಗಿದೆ ಎಂದು ದಾಖಲಿಸಲಾಗಿದೆ.',
+  'Record as paid':
+    'ಪಾವತಿಸಲಾಗಿದೆ ಎಂದು ದಾಖಲಿಸಿ',
+  'Community delivery fund':
+    'ಸಮುದಾಯ ವಿತರಣಾ ನಿಧಿ',
+  'Contributed':
+    'ದೇಣಿಗೆ ಬಂದಿದ್ದು',
+  'Contribution recorded.':
+    'ದೇಣಿಗೆ ದಾಖಲಿಸಲಾಗಿದೆ.',
+  'Amount (₹)':
+    'ಮೊತ್ತ (₹)',
+  'Public name (only if they agreed)':
+    'ಸಾರ್ವಜನಿಕ ಹೆಸರು (ಅವರು ಒಪ್ಪಿದರೆ ಮಾತ್ರ)',
+  'Blank = Anonymous':
+    'ಖಾಲಿ = ಅನಾಮಧೇಯ',
+  'Internal note':
+    'ಆಂತರಿಕ ಟಿಪ್ಪಣಿ',
+  'How it was received':
+    'ಹೇಗೆ ಸ್ವೀಕರಿಸಲಾಯಿತು',
+  'Record':
+    'ದಾಖಲಿಸಿ',
+  'Type':
+    'ಪ್ರಕಾರ',
+  'Amount':
+    'ಮೊತ್ತ',
+  'Recorded by':
+    'ದಾಖಲಿಸಿದವರು',
+  'Automatic':
+    'ತಾನಾಗಿ',
+  'Estimate settings':
+    'ಅಂದಾಜು ಸೆಟ್ಟಿಂಗ್‌ಗಳು',
+  'Fuel price (₹ per litre)':
+    'ಇಂಧನ ಬೆಲೆ (ಲೀಟರ್‌ಗೆ ₹)',
+  'Two-wheeler mileage (km/l)':
+    'ದ್ವಿಚಕ್ರ ವಾಹನ ಮೈಲೇಜ್ (ಕಿ.ಮೀ/ಲೀ)',
+  'Car mileage (km/l)':
+    'ಕಾರ್ ಮೈಲೇಜ್ (ಕಿ.ಮೀ/ಲೀ)',
+  'Van mileage (km/l)':
+    'ವ್ಯಾನ್ ಮೈಲೇಜ್ (ಕಿ.ಮೀ/ಲೀ)',
+  'Road distance ÷ straight line':
+    'ರಸ್ತೆ ದೂರ ÷ ನೇರ ರೇಖೆ',
+  'Count the trip back':
+    'ಹಿಂತಿರುಗುವ ಪ್ರಯಾಣವನ್ನೂ ಎಣಿಸಿ',
+  'Pickup estimates use real road distances from the routing service. The factor above is only used when the service can\'t be reached.':
+    'ಪಿಕಪ್ ಅಂದಾಜುಗಳು ರೂಟಿಂಗ್ ಸೇವೆಯ ನಿಜವಾದ ರಸ್ತೆ ದೂರವನ್ನು ಬಳಸುತ್ತವೆ. ಸೇವೆ ತಲುಪದಿದ್ದಾಗ ಮಾತ್ರ ಮೇಲಿನ ಅಂಶವನ್ನು ಬಳಸಲಾಗುತ್ತದೆ.',
+  'No routing service is set up, so road distance is straight-line distance × the factor above.':
+    'ರೂಟಿಂಗ್ ಸೇವೆ ಹೊಂದಿಸಿಲ್ಲ, ಆದ್ದರಿಂದ ರಸ್ತೆ ದೂರ = ನೇರ ರೇಖೆಯ ದೂರ × ಮೇಲಿನ ಅಂಶ.',
+  'Fuel price last changed {when}.':
+    'ಇಂಧನ ಬೆಲೆ ಕೊನೆಯ ಬಾರಿ ಬದಲಾದದ್ದು {when}.',
+  'Save settings':
+    'ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ಉಳಿಸಿ',
+  'Packaging prices':
+    'ಪ್ಯಾಕೇಜಿಂಗ್ ಬೆಲೆಗಳು',
+  'Price of {name}':
+    '{name} ಬೆಲೆ',
+  'Price saved.':
+    'ಬೆಲೆ ಉಳಿಸಲಾಗಿದೆ.',
+  'Save':
+    'ಉಳಿಸಿ',
+  'Hidden from donors.':
+    'ದಾನಿಗಳಿಂದ ಮರೆಮಾಡಲಾಗಿದೆ.',
+  'Shown to donors again.':
+    'ದಾನಿಗಳಿಗೆ ಮತ್ತೆ ತೋರಿಸಲಾಗಿದೆ.',
+  'Hide':
+    'ಮರೆಮಾಡಿ',
+  'Packaging type added.':
+    'ಪ್ಯಾಕೇಜಿಂಗ್ ಪ್ರಕಾರ ಸೇರಿಸಲಾಗಿದೆ.',
+  'New packaging type':
+    'ಹೊಸ ಪ್ಯಾಕೇಜಿಂಗ್ ಪ್ರಕಾರ',
+  'Price (₹)':
+    'ಬೆಲೆ (₹)',
+  'Add':
+    'ಸೇರಿಸಿ',
+  'Other':
+    'ಇತರೆ',
 };
 
 export const ADMIN_HI: Record<string, string> = {
@@ -564,4 +898,338 @@ export const ADMIN_HI: Record<string, string> = {
     'अस्वीकृत',
   'suspended':
     'निलंबित',
+  'Agreeing costs':
+    'लागत पर सहमति हो रही है',
+  'Waiting for a volunteer':
+    'स्वयंसेवक की प्रतीक्षा',
+  'Volunteer assigned':
+    'स्वयंसेवक तय हो गया',
+  'In transit':
+    'रास्ते में',
+  'Problems to resolve':
+    'सुलझाई जाने वाली समस्याएँ',
+  'Waiting for self pickup':
+    'खुद पिकअप की प्रतीक्षा',
+  'Delivered (7 days)':
+    'पहुँचाए गए (7 दिन)',
+  'Could not load logistics.':
+    'लॉजिस्टिक्स लोड नहीं हो सका।',
+  'Add a short note saying what you found. Everyone involved will see it.':
+    'एक छोटा नोट जोड़ें कि आपको क्या मिला। जुड़े सभी लोग इसे देखेंगे।',
+  'The pickup carries on where it was.':
+    'पिकअप जहाँ था वहीं से आगे बढ़ेगा।',
+  'Marked as delivered.':
+    'पहुँचाया हुआ चिह्नित किया गया।',
+  'Pickup cancelled. Food still with the donor is offered again.':
+    'पिकअप रद्द हुआ। जो भोजन अभी दानकर्ता के पास है उसे फिर से उपलब्ध कराया जाएगा।',
+  'Could not save that.':
+    'वह सहेजा नहीं जा सका।',
+  'Logistics':
+    'लॉजिस्टिक्स',
+  'Problems reported':
+    'रिपोर्ट की गई समस्याएँ',
+  'Reported {when} • was “{status}”':
+    'रिपोर्ट {when} • तब स्थिति “{status}” थी',
+  'volunteer {name}':
+    'स्वयंसेवक {name}',
+  'Note to everyone involved':
+    'सभी जुड़े लोगों के लिए नोट',
+  'What you found and what happens next':
+    'आपको क्या मिला और आगे क्या होगा',
+  'Carry on':
+    'जारी रखें',
+  'Mark delivered':
+    'पहुँचाया हुआ चिह्नित करें',
+  'Cancel pickup':
+    'पिकअप रद्द करें',
+  'Live and recent pickups':
+    'चालू और हाल के पिकअप',
+  'No pickups in the last two days.':
+    'पिछले दो दिनों में कोई पिकअप नहीं।',
+  'Food':
+    'भोजन',
+  'From → to':
+    'कहाँ से → कहाँ',
+  'How':
+    'कैसे',
+  'Status':
+    'स्थिति',
+  'Distance • cost':
+    'दूरी • लागत',
+  'Safe until':
+    'तब तक सुरक्षित',
+  'Volunteer':
+    'स्वयंसेवक',
+  'Volunteer: {name}':
+    'स्वयंसेवक: {name}',
+  'Self pickup':
+    'खुद पिकअप',
+  'Approved volunteers':
+    'मंज़ूर स्वयंसेवक',
+  'No approved volunteers yet.':
+    'अभी कोई मंज़ूर स्वयंसेवक नहीं।',
+  'Name':
+    'नाम',
+  'Area':
+    'इलाका',
+  'Vehicle':
+    'वाहन',
+  'Now':
+    'अभी',
+  'Done':
+    'पूरे हुए',
+  'Not set':
+    'तय नहीं',
+  '{n} active':
+    '{n} सक्रिय',
+  'Available':
+    'उपलब्ध',
+  'Offline':
+    'ऑफ़लाइन',
+  'Spoiled food':
+    'खराब भोजन',
+  'Smell or appearance':
+    'गंध या रूप',
+  'Damaged packaging':
+    'क्षतिग्रस्त पैकेजिंग',
+  'Wrong information':
+    'गलत जानकारी',
+  'Unsafe storage or transport':
+    'असुरक्षित भंडारण या परिवहन',
+  'Suspected illness':
+    'बीमारी का संदेह',
+  'Reported':
+    'रिपोर्ट किया गया',
+  'Batch suspended':
+    'बैच निलंबित',
+  'Receivers notified':
+    'प्राप्तकर्ताओं को सूचित किया गया',
+  'Under investigation':
+    'जाँच जारी',
+  'Escalated to authorities':
+    'अधिकारियों को भेजा गया',
+  'Resolved':
+    'सुलझ गया',
+  'Closed':
+    'बंद',
+  'high':
+    'उच्च',
+  'medium':
+    'मध्यम',
+  'low':
+    'निम्न',
+  'Could not load food safety reports.':
+    'भोजन सुरक्षा रिपोर्ट लोड नहीं हो सकीं।',
+  'Food Safety Incidents':
+    'भोजन सुरक्षा घटनाएँ',
+  '{n} open':
+    '{n} खुले',
+  'No food safety reports.':
+    'कोई भोजन सुरक्षा रिपोर्ट नहीं।',
+  'Unknown donor':
+    'अज्ञात दानकर्ता',
+  '{category} · {donor} · reported {when} · {n} receiver(s) affected':
+    '{category} · {donor} · रिपोर्ट {when} · {n} प्राप्तकर्ता प्रभावित',
+  ' · auto-paused':
+    ' · अपने-आप रोका गया',
+  ' · donor paused':
+    ' · दानकर्ता रोका गया',
+  'Could not load this incident.':
+    'यह घटना लोड नहीं हो सकी।',
+  'That did not save. Please try again.':
+    'वह सहेजा नहीं गया। कृपया फिर कोशिश करें।',
+  'What was reported':
+    'क्या रिपोर्ट किया गया',
+  'Food eaten: {a} · Someone unwell: {b}':
+    'भोजन खाया गया: {a} · कोई बीमार: {b}',
+  'deleted account':
+    'हटाया गया खाता',
+  'Reporter: {name} ({email}), {role}, linked to this food as: {connection}':
+    'रिपोर्ट करने वाला: {name} ({email}), {role}, इस भोजन से संबंध: {connection}',
+  'Batch {id} · Donor explanation: {text}':
+    'बैच {id} · दानकर्ता का स्पष्टीकरण: {text}',
+  'none yet':
+    'अभी नहीं',
+  'Paused from publishing: {reason}':
+    'प्रकाशन से रोका गया: {reason}',
+  'Escalated to {name} (ref {ref}) on {when}':
+    '{name} को भेजा गया (संदर्भ {ref}) {when} को',
+  'Batch trail':
+    'बैच का रिकॉर्ड',
+  'Listing':
+    'सूची',
+  'Prepared':
+    'बनाया गया',
+  'Storage':
+    'भंडारण',
+  'Left / collected':
+    'बचा / लिया गया',
+  'Request':
+    'अनुरोध',
+  'Pickup':
+    'पिकअप',
+  'Picked up / delivered':
+    'लिया गया / पहुँचाया गया',
+  'No requests on this batch.':
+    'इस बैच पर कोई अनुरोध नहीं।',
+  ' (volunteer)':
+    ' (स्वयंसेवक)',
+  'History':
+    'इतिहास',
+  ' by {name}':
+    ' — {name} द्वारा',
+  'Other reports on this batch or donor: {list}':
+    'इस बैच या दानकर्ता की अन्य रिपोर्ट: {list}',
+  'Suspend batch and alert receivers':
+    'बैच निलंबित करें और प्राप्तकर्ताओं को सचेत करें',
+  'Change status':
+    'स्थिति बदलें',
+  'Keep as {status}':
+    '{status} ही रखें',
+  'Note for the record':
+    'रिकॉर्ड के लिए नोट',
+  'Only choose this after you have contacted the authority yourself. Provecho does not contact them for you.':
+    'इसे तभी चुनें जब आपने खुद अधिकारी से संपर्क कर लिया हो। Provecho आपकी ओर से उनसे संपर्क नहीं करता।',
+  'Authority you contacted':
+    'जिस अधिकारी से आपने संपर्क किया',
+  'e.g. Designated Officer, FSSAI Karnataka':
+    'जैसे नामित अधिकारी, FSSAI कर्नाटक',
+  'Their reference number':
+    'उनका संदर्भ नंबर',
+  'Investigation findings':
+    'जाँच के निष्कर्ष',
+  'Outcome':
+    'परिणाम',
+  'Saved.':
+    'सहेजा गया।',
+  'Save update':
+    'अपडेट सहेजें',
+  'Donor publishing':
+    'दानकर्ता का प्रकाशन',
+  'The donor can publish again.':
+    'दानकर्ता फिर से प्रकाशित कर सकता है।',
+  'Let this donor publish again':
+    'इस दानकर्ता को फिर प्रकाशित करने दें',
+  'Reason (the donor will see it)':
+    'कारण (दानकर्ता इसे देखेगा)',
+  'New donations from this donor are paused until you lift it.':
+    'आप हटाएँ नहीं तब तक इस दानकर्ता के नए दान रुके रहेंगे।',
+  'Pause new donations from this donor':
+    'इस दानकर्ता के नए दान रोकें',
+  'Suspend this batch?':
+    'इस बैच को निलंबित करें?',
+  'Every listing in this batch is paused, requests not yet collected are cancelled, and receivers who got the food are sent a food safety alert. The donor is told it is being checked.':
+    'इस बैच की सभी सूचियाँ रोक दी जाती हैं, जो अनुरोध अभी लिए नहीं गए वे रद्द हो जाते हैं, और जिन प्राप्तकर्ताओं को भोजन मिल चुका है उन्हें भोजन सुरक्षा चेतावनी भेजी जाती है। दानकर्ता को बताया जाता है कि जाँच हो रही है।',
+  'Suspend batch':
+    'बैच निलंबित करें',
+  'Batch suspended and the people involved were notified.':
+    'बैच निलंबित हुआ और जुड़े लोगों को सूचित किया गया।',
+  'Contribution':
+    'योगदान',
+  'Set aside':
+    'अलग रखा गया',
+  'Returned':
+    'लौटाया गया',
+  'Paid out':
+    'भुगतान किया गया',
+  'Could not load costs.':
+    'लागतें लोड नहीं हो सकीं।',
+  'Saved. Deliveries whose costs are not settled yet use the new figures.':
+    'सहेजा गया। जिन डिलीवरी की लागत अभी तय नहीं हुई वे नए आँकड़े इस्तेमाल करेंगी।',
+  'Costs and delivery fund':
+    'लागत और डिलीवरी फ़ंड',
+  'No money moves through Provecho. Record contributions and payments made outside the site so the public books stay accurate.':
+    'Provecho के ज़रिए कोई पैसा नहीं चलता। साइट के बाहर हुए योगदान और भुगतान दर्ज करें ताकि सार्वजनिक बही सही रहे।',
+  'Support requests':
+    'सहायता अनुरोध',
+  '{arrangement} • {total} ({fuel} fuel for ~{km} km, {packaging} packaging) • safe until {when}':
+    '{arrangement} • {total} (~{km} किमी के लिए {fuel} ईंधन, {packaging} पैकेजिंग) • {when} तक सुरक्षित',
+  'Approved. Volunteers nearby are being asked.':
+    'मंज़ूर हुआ। आसपास के स्वयंसेवकों से पूछा जा रहा है।',
+  'Approve {amount}':
+    '{amount} मंज़ूर करें',
+  'Volunteer travel costs to pay':
+    'चुकाई जाने वाली स्वयंसेवक यात्रा लागतें',
+  '{name}: {amount} for {food} ({arrangement}), delivered {when}':
+    '{name}: {food} के लिए {amount} ({arrangement}), पहुँचाया {when}',
+  'How it was paid':
+    'भुगतान कैसे किया गया',
+  'For example: UPI from the fund account, 12 Dec':
+    'जैसे: फ़ंड खाते से UPI, 12 दिसंबर',
+  'Recorded as paid.':
+    'भुगतान किया हुआ दर्ज किया गया।',
+  'Record as paid':
+    'भुगतान किया हुआ दर्ज करें',
+  'Community delivery fund':
+    'सामुदायिक डिलीवरी फ़ंड',
+  'Contributed':
+    'योगदान मिला',
+  'Contribution recorded.':
+    'योगदान दर्ज किया गया।',
+  'Amount (₹)':
+    'राशि (₹)',
+  'Public name (only if they agreed)':
+    'सार्वजनिक नाम (केवल यदि वे सहमत हों)',
+  'Blank = Anonymous':
+    'खाली = गुमनाम',
+  'Internal note':
+    'आंतरिक नोट',
+  'How it was received':
+    'कैसे प्राप्त हुआ',
+  'Record':
+    'दर्ज करें',
+  'Type':
+    'प्रकार',
+  'Amount':
+    'राशि',
+  'Recorded by':
+    'दर्ज करने वाला',
+  'Automatic':
+    'अपने-आप',
+  'Estimate settings':
+    'अनुमान सेटिंग',
+  'Fuel price (₹ per litre)':
+    'ईंधन की कीमत (₹ प्रति लीटर)',
+  'Two-wheeler mileage (km/l)':
+    'दोपहिया माइलेज (किमी/ली)',
+  'Car mileage (km/l)':
+    'कार माइलेज (किमी/ली)',
+  'Van mileage (km/l)':
+    'वैन माइलेज (किमी/ली)',
+  'Road distance ÷ straight line':
+    'सड़क की दूरी ÷ सीधी रेखा',
+  'Count the trip back':
+    'वापसी की यात्रा भी गिनें',
+  'Pickup estimates use real road distances from the routing service. The factor above is only used when the service can\'t be reached.':
+    'पिकअप अनुमान रूटिंग सेवा की असली सड़क दूरी इस्तेमाल करते हैं। ऊपर का गुणक केवल तब इस्तेमाल होता है जब सेवा तक पहुँचा नहीं जा सकता।',
+  'No routing service is set up, so road distance is straight-line distance × the factor above.':
+    'कोई रूटिंग सेवा सेट नहीं है, इसलिए सड़क की दूरी = सीधी दूरी × ऊपर का गुणक।',
+  'Fuel price last changed {when}.':
+    'ईंधन की कीमत आखिरी बार {when} को बदली।',
+  'Save settings':
+    'सेटिंग सहेजें',
+  'Packaging prices':
+    'पैकेजिंग की कीमतें',
+  'Price of {name}':
+    '{name} की कीमत',
+  'Price saved.':
+    'कीमत सहेजी गई।',
+  'Save':
+    'सहेजें',
+  'Hidden from donors.':
+    'दानकर्ताओं से छिपाया गया।',
+  'Shown to donors again.':
+    'दानकर्ताओं को फिर दिखाया गया।',
+  'Hide':
+    'छिपाएँ',
+  'Packaging type added.':
+    'पैकेजिंग का प्रकार जोड़ा गया।',
+  'New packaging type':
+    'नया पैकेजिंग प्रकार',
+  'Price (₹)':
+    'कीमत (₹)',
+  'Add':
+    'जोड़ें',
+  'Other':
+    'अन्य',
 };

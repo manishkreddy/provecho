@@ -28,6 +28,7 @@ live Supabase project first.
 | Road distances | #45 | none | Fuel estimates and volunteer trip distances use OpenRouteService road distances (`ORS_API_KEY`, live); straight-line fallback |
 | 17. Security scan, maps, fair share | this PR | none | Live security scan (`SECURITY_AUDIT.md`), `/analytics/schema-info` made admin-only, task and pickup maps with directions for volunteers and self-pickup receivers, "Fair share" tag and ordering on donors' incoming requests |
 | 18. Admin console (first part) in Kannada and Hindi | this PR | none | Console page and its verification list, People, Volunteer approvals, Review disputes, Security alerts and clean-up, Audit log, document list in Kannada and Hindi (services/i18n-admin.ts); tested. Raw data (audit action names, alert texts, server errors) stays English. Incidents, Logistics and Costs panels are still English. |
+| 19. Admin Incidents, Logistics and Costs in Kannada and Hindi | this PR | none | The food safety incident panel (list, batch trail, history, actions), the logistics panel and the costs and delivery fund panel in Kannada and Hindi; tested. Server data and errors stay English. Wording not reviewed by a native speaker. |
 
 ## Spec coverage
 

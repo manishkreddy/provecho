@@ -136,7 +136,7 @@ class TestProvechoDesignInvariants(unittest.TestCase):
         fe = ROOT / "frontend"
         files = ["app/dashboard/admin/page.tsx"] + [
             "components/admin/" + n
-            for n in ("AdminUsers", "OrgDocuments", "AdminAuditLog", "AdminReviewDisputes", "AdminSecurity", "AdminVolunteers")
+            for n in ("AdminUsers", "OrgDocuments", "AdminAuditLog", "AdminReviewDisputes", "AdminSecurity", "AdminVolunteers", "AdminLogistics", "AdminIncidents", "AdminCosts")
         ]
         lit = r"(?:'((?:[^'\\\n]|\\.)*)'|\"((?:[^\"\\\n]|\\.)*)\")"
         english = set()
@@ -145,8 +145,11 @@ class TestProvechoDesignInvariants(unittest.TestCase):
             for m in re.finditer(r"(?<![A-Za-z0-9_])(?:T|trf)\((?:lang, )?" + lit, src):
                 value = m.group(1) if m.group(1) is not None else m.group(2)
                 english.add(value.replace("\\'", "'"))
-            for m in re.finditer(r"(?:RULE_LABEL|RESULT_LABEL)[^=]*=\s*\{(.*?)\};", src, re.S):
+            for m in re.finditer(r"(?:RULE_LABEL|RESULT_LABEL|CATEGORY_LABEL|STATUS_LABEL|ENTRY_LABEL)[^=]*=\s*\{(.*?)\};", src, re.S):
                 english |= set(re.findall(r": '([^']+)'", m.group(1)))
+        logi = (fe / "components/admin/AdminLogistics.tsx").read_text(encoding="utf-8")
+        english |= set(re.findall(r"label: '([^']+)'", re.search(r"COUNT_TILES.*?\];", logi, re.S).group(0)))
+        english |= {"high", "medium", "low", "Volunteer", "Pickup", "Receiver", "Donor"}
         # texts chosen by a condition inside trf(lang, cond ? 'a' : 'b', ...)
         sec = (fe / "components/admin/AdminSecurity.tsx").read_text(encoding="utf-8")
         english |= {"High: {title}", "Check: {title}"}
