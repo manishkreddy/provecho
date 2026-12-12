@@ -2,6 +2,7 @@ import { createServer as createTcpServer, Server as TcpServer } from 'net';
 import { createServer as createHttpServer, Server as HttpServer } from 'http';
 import { AddressInfo } from 'net';
 import {
+  BuiltInEngine,
   ClamavEngine,
   CloudmersiveEngine,
   ScanUnavailableError,
@@ -38,8 +39,15 @@ describe('picking a scanner from settings', () => {
   it('uses ClamAV first, then Cloudmersive, else none', () => {
     expect(scanEngineFromEnv({ CLAMAV_HOST: 'clam', CLOUDMERSIVE_API_KEY: 'k' } as any)?.name).toBe('clamav');
     expect(scanEngineFromEnv({ CLOUDMERSIVE_API_KEY: 'k' } as any)?.name).toBe('cloudmersive');
-    expect(scanEngineFromEnv({ CLOUDMERSIVE_API_KEY: '  ' } as any)).toBeNull();
-    expect(scanEngineFromEnv({} as any)).toBeNull();
+    expect(scanEngineFromEnv({ CLOUDMERSIVE_API_KEY: '  ' } as any)?.name).toBe('built-in');
+    expect(scanEngineFromEnv({} as any)?.name).toBe('built-in');
+    expect(scanEngineFromEnv({ DOCUMENT_SCAN_REQUIRED: 'true' } as any)).toBeNull();
+  });
+
+  it('the built-in check passes plain files and blocks risky PDFs', async () => {
+    const engine = new BuiltInEngine();
+    await expect(engine.scan(pdf('<< /Type /Catalog >>'))).resolves.toEqual({ verdict: 'clean', engine: 'built-in' });
+    await expect(engine.scan(pdf('<< /S /JavaScript >>'))).resolves.toMatchObject({ verdict: 'blocked', detail: 'The file contains scripts' });
   });
 });
 

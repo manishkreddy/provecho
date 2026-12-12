@@ -251,9 +251,11 @@ export class DocumentScanJob implements OnModuleInit, OnModuleDestroy {
   onModuleInit() {
     if (process.env.NODE_ENV === 'test' || process.env.DISABLE_DOCUMENT_SCAN_JOB === 'true') return;
     this.logger.log(
-      this.scanner.engineName
+      this.scanner.engineName === 'built-in'
+        ? 'Document checks: built-in only (no virus scanner set; add CLOUDMERSIVE_API_KEY or CLAMAV_HOST for full scanning)'
+        : this.scanner.engineName
         ? `Document virus scanning is on (${this.scanner.engineName})`
-        : 'Document virus scanning is off: set CLOUDMERSIVE_API_KEY or CLAMAV_HOST. Documents stay pending and cannot be opened.',
+        : 'Document virus scanning is off (DOCUMENT_SCAN_REQUIRED=true and no CLOUDMERSIVE_API_KEY or CLAMAV_HOST): documents stay pending and cannot be opened.',
     );
     if (!this.scanner.engineName) return;
     this.timer = setInterval(() => void this.tick(), 60_000);

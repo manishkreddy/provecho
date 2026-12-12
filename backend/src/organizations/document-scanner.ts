@@ -11,8 +11,11 @@ import { connect } from 'net';
  *   CLAMAV_HOST (+ CLAMAV_PORT, default 3310)  a clamd you run somewhere else
  *   CLOUDMERSIVE_API_KEY                        Cloudmersive's scan API (free plan: 600 scans a month)
  *
- * ClamAV wins when both are set. With neither, nothing is scanned, so every
- * document stays "pending" and can't be opened or approved: the safe way to fail.
+ * ClamAV wins when both are set. With neither, the built-in check is used: it
+ * accepts only real PDF/JPG/PNG files and refuses PDFs with scripts, launch
+ * actions, attached files or embedded media, but it does not look for other
+ * viruses. Set DOCUMENT_SCAN_REQUIRED=true to refuse to open any document
+ * until a real scanner is set up instead.
  */
 
 export type ScanVerdict = { verdict: 'clean' | 'blocked'; engine: string; detail?: string };
@@ -171,6 +174,19 @@ export class CloudmersiveEngine implements ScanEngine {
   }
 }
 
+// ---------------------------------------------------------------- built-in only
+
+/** Used when no virus scanner is set up: the structural checks, no virus signatures. */
+export class BuiltInEngine implements ScanEngine {
+  readonly name = 'built-in';
+
+  async scan(file: Buffer): Promise<ScanVerdict> {
+    const risky = riskyPdfReason(file);
+    if (risky) return { verdict: 'blocked', engine: this.name, detail: short(`The file contains ${risky}`) };
+    return { verdict: 'clean', engine: this.name };
+  }
+}
+
 // ---------------------------------------------------------------- picking one
 
 export function scanEngineFromEnv(env: NodeJS.ProcessEnv = process.env): ScanEngine | null {
@@ -181,7 +197,8 @@ export function scanEngineFromEnv(env: NodeJS.ProcessEnv = process.env): ScanEng
   }
   const key = env.CLOUDMERSIVE_API_KEY?.trim();
   if (key) return new CloudmersiveEngine(key, env.CLOUDMERSIVE_BASE_URL?.trim() || undefined);
-  return null;
+  if (env.DOCUMENT_SCAN_REQUIRED === 'true') return null;
+  return new BuiltInEngine();
 }
 
 @Injectable()
