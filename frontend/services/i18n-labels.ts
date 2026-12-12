@@ -1,5 +1,6 @@
 import type { LanguageCode } from './i18n';
 import { DONOR_HI, DONOR_KN } from './i18n-donor';
+import { VOLUNTEER_HI, VOLUNTEER_KN } from './i18n-volunteer';
 import { RECEIVER_HI, RECEIVER_KN } from './i18n-receiver';
 
 /**
@@ -173,8 +174,8 @@ const HI: Record<string, string> = {
 
 const TABLES: Record<LanguageCode, Record<string, string>> = {
   en: {},
-  kn: { ...KN, ...RECEIVER_KN, ...DONOR_KN },
-  hi: { ...HI, ...RECEIVER_HI, ...DONOR_HI },
+  kn: { ...KN, ...RECEIVER_KN, ...DONOR_KN, ...VOLUNTEER_KN },
+  hi: { ...HI, ...RECEIVER_HI, ...DONOR_HI, ...VOLUNTEER_HI },
 };
 
 /** The label in the chosen language, or the English text when there is no translation. */
