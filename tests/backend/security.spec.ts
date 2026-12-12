@@ -3,6 +3,7 @@ import { Reflector } from '@nestjs/core';
 import * as jwt from 'jsonwebtoken';
 import { SupabaseJwtGuard, ALLOW_WITHOUT_PROFILE_KEY } from '../../backend/src/common/supabase-jwt.guard';
 import { PickupsController } from '../../backend/src/pickups/pickups.module';
+import { LogisticsService } from '../../backend/src/pickups/logistics.service';
 import { ClaimsService } from '../../backend/src/claims/claims.module';
 import { MatchingController } from '../../backend/src/matching/matching.module';
 
@@ -77,7 +78,7 @@ describe('PATCH /pickups/:id/status access control', () => {
       }),
     };
     const db = { withTransaction: (fn: any) => fn(client) } as any;
-    return { controller: new PickupsController(db), client };
+    return { controller: new PickupsController(db, new LogisticsService(db)), client };
   }
 
   const as = (id: string, role = 'volunteer') => ({ user: { id, role } });
