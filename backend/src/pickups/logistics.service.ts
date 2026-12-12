@@ -1,6 +1,8 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { randomInt } from 'crypto';
 import { DatabaseService } from '../common/database.service';
+import { COST_AGREED_SQL, COST_ARRANGEMENTS, CostArrangement } from '../costs/cost-rules';
+import { recomputePickupEstimate, releaseFundAllocation, setReimbursementOnDelivery } from '../costs/costs.service';
 
 /**
  * Logistics: how food gets from the donor to the receiver (spec Parts 7 and 8).
@@ -109,6 +111,7 @@ export async function notifyNearbyVolunteers(client: Queryable, pickupId: string
        AND ST_DWithin(v.base_location, fl.location, v.service_radius_km * 1000)
      JOIN users u ON u.id = v.user_id AND u.is_active AND NOT u.is_suspended
      WHERE p.id = $1 AND p.delivery_mode = 'volunteer' AND p.volunteer_user_id IS NULL AND p.status = 'confirmed'
+       AND c.status = 'accepted' AND ${COST_AGREED_SQL}
        AND NOT EXISTS (SELECT 1 FROM volunteer_task_declines d WHERE d.pickup_id = p.id AND d.volunteer_user_id = v.user_id)
      ORDER BY ST_Distance(v.base_location, fl.location)
      LIMIT ${NEARBY_ALERT_LIMIT}`,
@@ -157,6 +160,7 @@ export async function completeDelivery(
       [cl.receiver_user_id],
     );
   }
+  await setReimbursementOnDelivery(client, p.id);
   if (p.volunteer_user_id && p.delivery_mode === 'volunteer') {
     await client.query(
       `UPDATE volunteers
@@ -231,11 +235,13 @@ export class LogisticsService {
                     fl.safe_until, fl.pickup_window_start, fl.pickup_window_end, fl.food_form, fl.diet_type,
                     c.requested_quantity, fl.quantity_unit,
                     o.name AS receiver_org_name, o.approximate_area AS drop_area,
+                    p.cost_arrangement, p.est_fuel_cost::float AS est_fuel_cost, p.est_route_km::float AS est_route_km,
                     -- Rounded to 0.5 km so the exact pickup point can't be worked out.
                     (ROUND((ST_Distance(v.base_location, fl.location) / 1000)::numeric * 2) / 2)::float AS distance_to_pickup_km,
                     ROUND((ST_Distance(fl.location, o.location) / 1000)::numeric, 1)::float AS trip_km
              FROM volunteers v
              JOIN pickups p ON p.delivery_mode = 'volunteer' AND p.volunteer_user_id IS NULL AND p.status = 'confirmed'
+               AND ${COST_AGREED_SQL}
              JOIN claims c ON c.id = p.claim_id AND c.status = 'accepted'
              JOIN food_listings fl ON fl.id = c.listing_id AND fl.status <> 'suspended' AND fl.safe_until > NOW()
              JOIN organizations o ON o.id = c.receiver_org_id
@@ -252,6 +258,7 @@ export class LogisticsService {
     const { rows: assigned } = await this.db.query(
       `SELECT p.id, p.status::text AS status, p.volunteer_assigned_at, p.en_route_at, p.picked_up_at,
               p.distance_km::float AS trip_km, p.dispute_reason,
+              p.cost_arrangement, p.est_fuel_cost::float AS est_fuel_cost, p.est_route_km::float AS est_route_km,
               GREATEST(0, ${MAX_CODE_ATTEMPTS} - p.pickup_code_attempts) AS pickup_code_tries_left,
               GREATEST(0, ${MAX_CODE_ATTEMPTS} - p.delivery_code_attempts) AS delivery_code_tries_left,
               fl.id AS listing_id, fl.title AS food_title, fl.approximate_area AS pickup_area,
@@ -272,6 +279,7 @@ export class LogisticsService {
 
     const { rows: completed } = await this.db.query(
       `SELECT p.id, p.status::text AS status, p.delivered_at, p.updated_at, p.distance_km::float AS trip_km,
+              p.reimbursement_amount::float AS reimbursement_amount, p.reimbursement_status,
               fl.title AS food_title, fl.approximate_area AS pickup_area, o.approximate_area AS drop_area,
               c.requested_quantity, fl.quantity_unit
        FROM pickups p
@@ -320,6 +328,7 @@ export class LogisticsService {
              updated_at = NOW()
          FROM claims c, food_listings fl, organizations o
          WHERE p.id = $1 AND p.delivery_mode = 'volunteer' AND p.volunteer_user_id IS NULL AND p.status = 'confirmed'
+           AND ${COST_AGREED_SQL}
            AND c.id = p.claim_id AND c.status = 'accepted'
            AND fl.id = c.listing_id AND fl.status <> 'suspended' AND fl.safe_until > NOW()
            AND o.id = c.receiver_org_id
@@ -483,7 +492,17 @@ export class LogisticsService {
    * for a volunteer. Allowed while the request is pending, or after it is
    * accepted as long as no volunteer has taken it yet.
    */
-  async setDeliveryMode(receiverUserId: string, claimId: string, mode: DeliveryMode) {
+  async setDeliveryMode(
+    receiverUserId: string,
+    claimId: string,
+    mode: DeliveryMode,
+    costArrangement?: CostArrangement,
+    donorSharePercent?: number,
+  ) {
+    const arrangement: CostArrangement | null = mode === 'volunteer' ? costArrangement ?? 'volunteer' : null;
+    if (arrangement && !COST_ARRANGEMENTS.includes(arrangement)) throw new BadRequestException('Unknown arrangement');
+    if (arrangement === 'shared' && !donorSharePercent) throw new BadRequestException('Say what share the donor is asked to cover');
+    const share = arrangement === 'shared' ? donorSharePercent : null;
     return this.db.withTransaction(async (client) => {
       const { rows } = await client.query(
         `SELECT c.id, c.status::text AS status, c.receiver_user_id, p.id AS pickup_id, p.status::text AS pickup_status,
@@ -501,17 +520,27 @@ export class LogisticsService {
           'A volunteer is already on this delivery. If plans changed, use "Report a problem" so everyone knows.',
         );
       }
-      await client.query(`UPDATE claims SET delivery_mode = $2, updated_at = NOW() WHERE id = $1`, [claimId, mode]);
+      await client.query(
+        `UPDATE claims SET delivery_mode = $2, cost_arrangement = $3, donor_share_percent = $4, updated_at = NOW() WHERE id = $1`,
+        [claimId, mode, arrangement, share],
+      );
       if (c.pickup_id) {
+        await releaseFundAllocation(client, c.pickup_id, null, 'Receiver changed how the food reaches them');
         await client.query(
           `UPDATE pickups SET delivery_mode = $2, is_direct_collection = ($2 = 'self_pickup'),
-                  transport_requested_at = CASE WHEN $2 = 'volunteer' THEN NOW() ELSE NULL END, updated_at = NOW()
+                  transport_requested_at = CASE WHEN $2 = 'volunteer' THEN NOW() ELSE NULL END,
+                  cost_arrangement = $3, donor_share_percent = $4,
+                  receiver_agreed_total = NULL, donor_agreed_total = NULL, admin_approved_total = NULL, updated_at = NOW()
            WHERE id = $1`,
-          [c.pickup_id, mode],
+          [c.pickup_id, mode, arrangement, share],
         );
+        const est = await recomputePickupEstimate(client, c.pickup_id);
+        if (arrangement === 'receiver' || arrangement === 'shared') {
+          await client.query(`UPDATE pickups SET receiver_agreed_total = $2 WHERE id = $1`, [c.pickup_id, est?.total ?? 0]);
+        }
         if (mode === 'volunteer') await notifyNearbyVolunteers(client, c.pickup_id);
       }
-      return { claimId, delivery_mode: mode };
+      return { claimId, delivery_mode: mode, cost_arrangement: arrangement };
     });
   }
 
@@ -551,7 +580,10 @@ export class LogisticsService {
   async adminOverview() {
     const { rows: counts } = await this.db.query(
       `SELECT
-         COUNT(*) FILTER (WHERE p.delivery_mode = 'volunteer' AND p.status = 'confirmed' AND p.volunteer_user_id IS NULL)::int AS awaiting_volunteer,
+         COUNT(*) FILTER (WHERE p.delivery_mode = 'volunteer' AND p.status = 'confirmed' AND p.volunteer_user_id IS NULL
+                            AND c.status = 'accepted' AND ${COST_AGREED_SQL})::int AS awaiting_volunteer,
+         COUNT(*) FILTER (WHERE p.delivery_mode = 'volunteer' AND p.status = 'confirmed' AND p.volunteer_user_id IS NULL
+                            AND c.status = 'accepted' AND NOT ${COST_AGREED_SQL})::int AS awaiting_cost_agreement,
          COUNT(*) FILTER (WHERE p.status IN ('volunteer_assigned', 'en_route'))::int AS assigned,
          COUNT(*) FILTER (WHERE p.status = 'picked_up')::int AS in_transit,
          COUNT(*) FILTER (WHERE p.status = 'disputed')::int AS disputed,
@@ -562,7 +594,9 @@ export class LogisticsService {
     const { rows: pickups } = await this.db.query(
       `SELECT p.id, p.status::text AS status, p.delivery_mode, p.created_at, p.volunteer_assigned_at, p.picked_up_at,
               p.delivered_at, p.disputed_at, p.dispute_reason, p.status_before_dispute::text AS status_before_dispute,
-              p.distance_km::float AS trip_km,
+              p.distance_km::float AS trip_km, p.cost_arrangement,
+              (COALESCE(p.est_fuel_cost, 0) + COALESCE(p.est_packaging_cost, 0))::float AS est_total_cost,
+              ${COST_AGREED_SQL} AS cost_ready,
               fl.title AS food_title, fl.approximate_area AS pickup_area, fl.safe_until,
               o.name AS receiver_org_name, o.approximate_area AS drop_area,
               vu.full_name AS volunteer_name,
@@ -622,6 +656,7 @@ export class LogisticsService {
            WHERE id = $1`,
           [pickupId, adminId, note],
         );
+        await releaseFundAllocation(client, pickupId, adminId, `Pickup cancelled: ${note}`);
         if (p.claim_status === 'accepted') {
           await client.query(
             `UPDATE claims SET status = 'cancelled', rejection_reason = $2, updated_at = NOW() WHERE id = $1`,

@@ -78,7 +78,7 @@ export const REPUTATION_FILTERS: Record<string, string> = {
          AND i.created_at >= NOW() - INTERVAL '12 months' AND i.status NOT IN ('resolved', 'closed')))`,
 };
 
-export const SORTS = ['nearest', 'newest', 'expiring', 'rating', 'quantity'] as const;
+export const SORTS = ['nearest', 'newest', 'expiring', 'rating', 'quantity', 'transport_cost'] as const;
 export type SortKey = (typeof SORTS)[number];
 
 export interface SearchFilters {
@@ -172,6 +172,8 @@ export function buildSearchWhere(f: SearchFilters): { where: string[]; args: any
 
 export function orderBySql(sort: SortKey | undefined, hasCoords: boolean): string {
   switch (sort) {
+    // Every estimate uses the same vehicle and fuel price, so the cheapest trip is the shortest one.
+    case 'transport_cost':
     case 'nearest':
       return hasCoords
         ? `ST_Distance(fl.location, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography) ASC, fl.safe_until ASC`

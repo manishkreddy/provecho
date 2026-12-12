@@ -14,11 +14,13 @@ import {
   Module,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { IsIn, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+import { IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 import { DatabaseService } from '../common/database.service';
 import { SupabaseJwtGuard } from '../common/supabase-jwt.guard';
 import { Roles, RolesGuard } from '../common/roles.guard';
 import { DELIVERY_MODES, DeliveryMode, notifyNearbyVolunteers } from '../pickups/logistics.service';
+import { COST_AGREED_SQL, COST_ARRANGEMENTS, CostArrangement } from '../costs/cost-rules';
+import { recomputePickupEstimate, releaseFundAllocation } from '../costs/costs.service';
 
 class CreateClaimDto {
   @IsUUID()
@@ -42,6 +44,17 @@ class CreateClaimDto {
   @IsOptional()
   @IsIn(DELIVERY_MODES as unknown as string[])
   deliveryMode?: DeliveryMode;
+
+  /** For volunteer delivery: who covers the estimated fuel and packaging. Defaults to the volunteer (nothing to pay). */
+  @IsOptional()
+  @IsIn(COST_ARRANGEMENTS as unknown as string[])
+  costArrangement?: CostArrangement;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(99)
+  donorSharePercent?: number;
 }
 
 class DecisionDto {
@@ -68,6 +81,10 @@ export class ClaimsService {
       throw new ForbiddenException('Your organisation is not verified yet, so you can\'t request food. The Provecho team will check it soon.');
     }
 
+    if (dto.deliveryMode === 'volunteer' && dto.costArrangement === 'shared' && !dto.donorSharePercent) {
+      throw new BadRequestException('Say what share the donor is asked to cover');
+    }
+
     try {
       const { rows } = await this.db.query(
         `SELECT * FROM create_atomic_claim($1, $2, $3, $4, $5, $6, 30)`,
@@ -82,9 +99,12 @@ export class ClaimsService {
       );
       const claim: any = rows[0];
       if (claim?.claim_id && dto.deliveryMode) {
+        const volunteer = dto.deliveryMode === 'volunteer';
+        const arrangement = volunteer ? dto.costArrangement ?? 'volunteer' : null;
         await this.db.query(
-          `UPDATE claims SET delivery_mode = $3 WHERE id = $1 AND receiver_user_id = $2 AND status = 'pending'`,
-          [claim.claim_id, receiverUserId, dto.deliveryMode],
+          `UPDATE claims SET delivery_mode = $3, cost_arrangement = $4, donor_share_percent = $5
+           WHERE id = $1 AND receiver_user_id = $2 AND status = 'pending'`,
+          [claim.claim_id, receiverUserId, dto.deliveryMode, arrangement, arrangement === 'shared' ? dto.donorSharePercent : null],
         );
       }
       return claim ? { ...claim, delivery_mode: dto.deliveryMode ?? 'self_pickup' } : claim;
@@ -114,6 +134,9 @@ export class ClaimsService {
            COALESCE(p.delivery_mode, c.delivery_mode) AS delivery_mode,
            p.volunteer_assigned_at, p.en_route_at, p.picked_up_at, p.delivered_at,
            p.distance_km::float AS trip_km, p.dispute_reason,
+           COALESCE(p.cost_arrangement, c.cost_arrangement) AS cost_arrangement,
+           (COALESCE(p.est_fuel_cost, 0) + COALESCE(p.est_packaging_cost, 0))::float AS est_total_cost,
+           CASE WHEN p.id IS NULL THEN NULL ELSE ${COST_AGREED_SQL} END AS cost_ready,
            -- The receiver gives this code to the volunteer at drop-off.
            CASE WHEN p.status IN ('volunteer_assigned', 'en_route', 'picked_up') THEN p.delivery_code ELSE NULL END AS delivery_code,
            split_part(vu.full_name, ' ', 1) AS volunteer_first_name,
@@ -146,6 +169,9 @@ export class ClaimsService {
          p.id AS pickup_id,
          COALESCE(p.delivery_mode, c.delivery_mode) AS delivery_mode,
          p.volunteer_assigned_at, p.picked_up_at, p.delivered_at, p.dispute_reason,
+         COALESCE(p.cost_arrangement, c.cost_arrangement) AS cost_arrangement,
+         (COALESCE(p.est_fuel_cost, 0) + COALESCE(p.est_packaging_cost, 0))::float AS est_total_cost,
+         CASE WHEN p.id IS NULL THEN NULL ELSE ${COST_AGREED_SQL} END AS cost_ready,
          -- The donor gives this code to the volunteer when they collect the food.
          CASE WHEN p.status IN ('volunteer_assigned', 'en_route') THEN p.pickup_code ELSE NULL END AS pickup_code,
          split_part(vu.full_name, ' ', 1) AS volunteer_first_name,
@@ -173,8 +199,11 @@ export class ClaimsService {
         status: string;
         listing_status: string;
         delivery_mode: string;
+        cost_arrangement: string | null;
+        donor_share_percent: number | null;
       }>(
-        `SELECT c.id, c.listing_id, fl.donor_user_id, c.receiver_user_id, c.status, fl.status AS listing_status, c.delivery_mode
+        `SELECT c.id, c.listing_id, fl.donor_user_id, c.receiver_user_id, c.status, fl.status AS listing_status, c.delivery_mode,
+                c.cost_arrangement, c.donor_share_percent
          FROM claims c
          JOIN food_listings fl ON fl.id = c.listing_id
          WHERE c.id = $1 FOR UPDATE OF c`,
@@ -198,14 +227,21 @@ export class ClaimsService {
         [claimId],
       );
       const { rows: pickupRows } = await client.query<{ id: string }>(
-        `INSERT INTO pickups (claim_id, is_direct_collection, status, delivery_mode, transport_requested_at)
-         VALUES ($1, $2 = 'self_pickup', 'confirmed', $2, CASE WHEN $2 = 'volunteer' THEN NOW() ELSE NULL END)
+        `INSERT INTO pickups (claim_id, is_direct_collection, status, delivery_mode, transport_requested_at,
+                              cost_arrangement, donor_share_percent)
+         VALUES ($1, $2 = 'self_pickup', 'confirmed', $2, CASE WHEN $2 = 'volunteer' THEN NOW() ELSE NULL END,
+                 CASE WHEN $2 = 'volunteer' THEN COALESCE($3, 'volunteer') END, $4)
          ON CONFLICT (claim_id) DO NOTHING
          RETURNING id`,
-        [claimId, claim.delivery_mode ?? 'self_pickup'],
+        [claimId, claim.delivery_mode ?? 'self_pickup', claim.cost_arrangement, claim.donor_share_percent],
       );
-      if (claim.delivery_mode === 'volunteer' && pickupRows[0]) {
-        await notifyNearbyVolunteers(client, pickupRows[0].id);
+      if (pickupRows[0]) {
+        const est = await recomputePickupEstimate(client, pickupRows[0].id);
+        // Choosing to pay when requesting counts as agreeing to the estimate.
+        if (claim.delivery_mode === 'volunteer' && ['receiver', 'shared'].includes(claim.cost_arrangement ?? '')) {
+          await client.query(`UPDATE pickups SET receiver_agreed_total = $2 WHERE id = $1`, [pickupRows[0].id, est?.total ?? 0]);
+        }
+        if (claim.delivery_mode === 'volunteer') await notifyNearbyVolunteers(client, pickupRows[0].id);
       }
       await client.query(
         `INSERT INTO notifications (user_id, type, title, body, action_url)
@@ -255,6 +291,21 @@ export class ClaimsService {
         `UPDATE inventory_reservations SET status = 'released', released_at = NOW() WHERE claim_id = $1`,
         [claimId],
       );
+      const { rows: pk } = await client.query<{ id: string; volunteer_user_id: string | null }>(
+        `UPDATE pickups SET status = 'cancelled', pickup_code = NULL, delivery_code = NULL, updated_at = NOW()
+         WHERE claim_id = $1 AND status NOT IN ('delivered', 'no_show', 'cancelled') RETURNING id, volunteer_user_id`,
+        [claimId],
+      );
+      if (pk[0]) {
+        await releaseFundAllocation(client, pk[0].id, null, `Request ${action}`);
+        if (pk[0].volunteer_user_id) {
+          await client.query(
+            `INSERT INTO notifications (user_id, type, title, body, action_url)
+             VALUES ($1, 'task_cancelled', 'Delivery cancelled', 'A delivery you took was cancelled. Please don''t collect it.', '/dashboard/volunteer')`,
+            [pk[0].volunteer_user_id],
+          );
+        }
+      }
       await client.query(
         `UPDATE food_listings
          SET available_quantity = available_quantity + $2,

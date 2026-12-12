@@ -18,6 +18,7 @@ import { Throttle } from '@nestjs/throttler';
 import {
   IsBoolean,
   IsIn,
+  IsInt,
   IsLatitude,
   IsLongitude,
   IsNumber,
@@ -41,6 +42,7 @@ import {
   VEHICLE_TYPES,
   completeDelivery,
 } from './logistics.service';
+import { COST_ARRANGEMENTS, CostArrangement } from '../costs/cost-rules';
 
 class UpdatePickupStatusDto {
   @IsIn(['confirmed', 'volunteer_assigned', 'en_route', 'picked_up', 'delivered', 'no_show'])
@@ -111,6 +113,17 @@ class ProblemDto {
 class DeliveryModeDto {
   @IsIn(DELIVERY_MODES as unknown as string[])
   mode!: DeliveryMode;
+
+  /** For volunteer delivery: who covers the estimated costs. Defaults to the volunteer. */
+  @IsOptional()
+  @IsIn(COST_ARRANGEMENTS as unknown as string[])
+  costArrangement?: CostArrangement;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(99)
+  donorSharePercent?: number;
 }
 
 class ResolveDisputeDto {
@@ -201,7 +214,7 @@ export class PickupsController {
   @Patch('claims/:claimId/delivery-mode')
   @Roles('receiver')
   setDeliveryMode(@Req() req: any, @Param('claimId', ParseUUIDPipe) claimId: string, @Body() dto: DeliveryModeDto) {
-    return this.logistics.setDeliveryMode(req.user.id, claimId, dto.mode);
+    return this.logistics.setDeliveryMode(req.user.id, claimId, dto.mode, dto.costArrangement, dto.donorSharePercent);
   }
 
   @Post(':id/problem')
