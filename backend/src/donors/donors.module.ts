@@ -55,6 +55,15 @@ export class DonorsController {
     return this.donors.getMine(req.user.id);
   }
 
+  /** Monthly or yearly contribution report (also used for the printable certificate). */
+  @Get('me/report')
+  @ApiBearerAuth()
+  @UseGuards(SupabaseJwtGuard, RolesGuard)
+  @Roles('donor')
+  report(@Req() req: any, @Query('period') period?: string) {
+    return this.donors.report(req.user.id, typeof period === 'string' ? period.trim() : '');
+  }
+
   @Put('me')
   @ApiBearerAuth()
   @UseGuards(SupabaseJwtGuard, RolesGuard)

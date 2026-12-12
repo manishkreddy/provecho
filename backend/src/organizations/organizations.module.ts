@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Req, UseGuards, Module, BadRequestException } from '@nestjs/common';
+import { Body, Controller, Get, Post, Put, Req, UseGuards, Module, BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
@@ -14,28 +14,22 @@ import {
   Min,
 } from 'class-validator';
 
-const ORG_TYPES = [
-  'restaurant',
-  'hotel',
-  'caterer',
-  'event_organizer',
-  'cafeteria',
-  'ngo',
-  'orphanage',
-  'shelter',
-  'old_age_home',
-  'community_kitchen',
-  'other',
+/** Organisation types a food receiver can register as. Donor businesses register through /donors/me. */
+const ACCEPTED_CATEGORY_SLUGS = [
+  'cooked-meals', 'rice-dishes', 'vegetables', 'fruits', 'bakery-bread', 'snacks', 'dairy-beverages', 'packaged-grains', 'other-food',
 ];
+
+export const RECEIVER_ORG_TYPES = ['ngo', 'orphanage', 'shelter', 'old_age_home', 'community_kitchen', 'other'];
 import { DatabaseService } from '../common/database.service';
 import { SupabaseJwtGuard } from '../common/supabase-jwt.guard';
+import { Roles, RolesGuard } from '../common/roles.guard';
 
 class CreateOrganizationDto {
   @IsString()
   @MaxLength(160)
   name!: string;
 
-  @IsIn(ORG_TYPES)
+  @IsIn(RECEIVER_ORG_TYPES)
   type!: string;
 
   @IsOptional()
@@ -81,11 +75,31 @@ class CreateOrganizationDto {
   @IsOptional()
   @IsBoolean()
   hasOwnTransport?: boolean;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  @Max(100)
+  maxPickupRadiusKm?: number;
+
+  /** Food types the organisation accepts (category slugs). Empty = everything. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsIn(ACCEPTED_CATEGORY_SLUGS, { each: true })
+  acceptedCategories?: string[];
+
+  /** Diet types the organisation can't accept, e.g. non_vegetarian for a vegetarian home. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(4)
+  @IsIn(['vegetarian', 'vegan', 'contains_egg', 'non_vegetarian'], { each: true })
+  excludedDietTypes?: string[];
 }
 
 @ApiTags('organizations')
 @ApiBearerAuth()
-@UseGuards(SupabaseJwtGuard)
+@UseGuards(SupabaseJwtGuard, RolesGuard)
 @Controller('organizations')
 export class OrganizationsController {
   constructor(private readonly db: DatabaseService) {}
@@ -93,25 +107,29 @@ export class OrganizationsController {
   @Get('mine')
   async getMyOrganization(@Req() req: any) {
     const { rows } = await this.db.query(
-      `SELECT id, name, type, registration_number, city, approximate_area,
-              exact_address, verification_status, verification_doc_urls, rejection_reason, verified_at
-       FROM organizations WHERE owner_user_id = $1`,
+      `SELECT o.id, o.name, o.type, o.registration_number, o.city, o.approximate_area,
+              o.exact_address, o.verification_status, o.rejection_reason, o.verified_at, o.created_at,
+              ST_Y(o.location::geometry) AS latitude, ST_X(o.location::geometry) AS longitude,
+              rp.daily_capacity_portions, rp.has_own_transport, rp.max_pickup_radius_km,
+              COALESCE(rp.accepted_categories, '{}') AS accepted_categories,
+              COALESCE(rp.dietary_restrictions, '{}') AS excluded_diet_types
+       FROM organizations o
+       LEFT JOIN receiver_profiles rp ON rp.user_id = o.owner_user_id
+       WHERE o.owner_user_id = $1`,
       [req.user.id],
     );
     return rows[0] ?? null;
   }
 
+  /** A receiver registers their organisation. It starts as pending until an admin verifies it. */
   @Post()
+  @Roles('receiver')
   async registerOrganization(@Req() req: any, @Body() dto: CreateOrganizationDto) {
-    return this.db.withTransaction(async (client) => {
-      const existing = await client.query(
-        `SELECT id FROM organizations WHERE owner_user_id = $1`,
-        [req.user.id],
-      );
+    await this.db.withTransaction(async (client) => {
+      const existing = await client.query(`SELECT id FROM organizations WHERE owner_user_id = $1`, [req.user.id]);
       if (existing.rows.length > 0) {
         throw new BadRequestException('Organization already exists for this user');
       }
-
       const { rows } = await client.query(
         `INSERT INTO organizations (
           owner_user_id, name, type, registration_number, city,
@@ -120,34 +138,127 @@ export class OrganizationsController {
           $1, $2, $3::org_type, $4, $5, $6, $7,
           ST_SetSRID(ST_MakePoint($8, $9), 4326)::geography, $10, 'pending'
         )
-        RETURNING id, name, type, verification_status, city, approximate_area`,
+        RETURNING id`,
         [
           req.user.id,
-          dto.name,
+          dto.name.trim(),
           dto.type,
-          dto.registrationNumber ?? null,
-          dto.city,
-          dto.approximateArea,
-          dto.exactAddress,
+          dto.registrationNumber?.trim() || null,
+          dto.city.trim(),
+          dto.approximateArea.trim(),
+          dto.exactAddress.trim(),
           dto.longitude,
           dto.latitude,
           dto.verificationDocUrls ?? [],
         ],
       );
-
-      const org = rows[0];
-      if (req.user.role === 'receiver') {
-        await client.query(
-          `INSERT INTO receiver_profiles (user_id, organization_id, daily_capacity_portions, has_own_transport)
-           VALUES ($1, $2, $3, $4)
-           ON CONFLICT (user_id) DO UPDATE SET organization_id = EXCLUDED.organization_id`,
-          [req.user.id, org.id, dto.dailyCapacityPortions ?? 50, dto.hasOwnTransport ?? false],
-        );
-      }
-
-      return org;
+      await saveReceiverProfile(client, req.user.id, rows[0].id, dto);
+      await notifyAdmins(client, dto.name.trim(), 'New organisation to verify');
+      await audit(client, req.user.id, 'organization_registered', rows[0].id, { type: dto.type });
     });
+    return this.getMyOrganization(req);
   }
+
+  /**
+   * Update the organisation. A rejected organisation is sent back for checking. A verified one
+   * stays verified for address and capacity changes, but goes back to pending if its name, type or
+   * registration number changes. A suspended one can't be edited.
+   */
+  @Put('mine')
+  @Roles('receiver')
+  async updateMyOrganization(@Req() req: any, @Body() dto: CreateOrganizationDto) {
+    await this.db.withTransaction(async (client) => {
+      const { rows } = await client.query(
+        `SELECT id, name, type::text AS type, registration_number, verification_status
+         FROM organizations WHERE owner_user_id = $1 FOR UPDATE`,
+        [req.user.id],
+      );
+      const org = rows[0];
+      if (!org) throw new NotFoundException('Register your organisation first');
+      if (org.verification_status === 'suspended') {
+        throw new ForbiddenException('Your organisation is suspended. Please contact Provecho to make changes.');
+      }
+      const identityChanged =
+        org.name !== dto.name.trim() ||
+        org.type !== dto.type ||
+        (org.registration_number ?? null) !== (dto.registrationNumber?.trim() || null);
+      const next =
+        org.verification_status === 'rejected' || identityChanged ? 'pending' : org.verification_status;
+      await client.query(
+        `UPDATE organizations SET
+           name = $2, type = $3::org_type, registration_number = $4, city = $5, approximate_area = $6,
+           exact_address = $7, location = ST_SetSRID(ST_MakePoint($8, $9), 4326)::geography,
+           verification_status = $10::verification_status,
+           rejection_reason = CASE WHEN $10::text = 'pending' THEN NULL ELSE rejection_reason END,
+           verified_at = CASE WHEN $10::text = 'verified' THEN verified_at ELSE NULL END,
+           updated_at = NOW()
+         WHERE id = $1`,
+        [
+          org.id,
+          dto.name.trim(),
+          dto.type,
+          dto.registrationNumber?.trim() || null,
+          dto.city.trim(),
+          dto.approximateArea.trim(),
+          dto.exactAddress.trim(),
+          dto.longitude,
+          dto.latitude,
+          next,
+        ],
+      );
+      await saveReceiverProfile(client, req.user.id, org.id, dto);
+      if (next === 'pending' && org.verification_status !== 'pending') {
+        await notifyAdmins(client, dto.name.trim(), 'Organisation sent for checking again');
+      }
+      await audit(client, req.user.id, 'organization_updated', org.id, { from: org.verification_status, to: next });
+    });
+    return this.getMyOrganization(req);
+  }
+}
+
+type Client = { query: (q: string, a?: any[]) => Promise<{ rows: any[] }> };
+
+async function saveReceiverProfile(client: Client, userId: string, orgId: string, dto: CreateOrganizationDto) {
+  await client.query(
+    `INSERT INTO receiver_profiles (user_id, organization_id, daily_capacity_portions, has_own_transport, max_pickup_radius_km,
+       accepted_categories, dietary_restrictions)
+     VALUES ($1, $2, $3, $4, $5, COALESCE($6::text[], '{}'), COALESCE($7::text[], '{}'))
+     ON CONFLICT (user_id) DO UPDATE SET
+       organization_id = EXCLUDED.organization_id,
+       daily_capacity_portions = EXCLUDED.daily_capacity_portions,
+       has_own_transport = EXCLUDED.has_own_transport,
+       max_pickup_radius_km = EXCLUDED.max_pickup_radius_km,
+       -- Omitted preferences keep what was saved before.
+       accepted_categories = COALESCE($6::text[], receiver_profiles.accepted_categories),
+       dietary_restrictions = COALESCE($7::text[], receiver_profiles.dietary_restrictions),
+       updated_at = NOW()`,
+    [
+      userId,
+      orgId,
+      dto.dailyCapacityPortions ?? 50,
+      dto.hasOwnTransport ?? false,
+      dto.maxPickupRadiusKm ?? 15,
+      dto.acceptedCategories ?? null,
+      dto.excludedDietTypes ?? null,
+    ],
+  );
+}
+
+async function notifyAdmins(client: Client, orgName: string, title: string) {
+  await client.query(
+    `INSERT INTO notifications (user_id, type, title, body, action_url)
+     SELECT id, 'verification_request', $1::text, '"' || $2::text || '" is waiting for verification.', '/dashboard/admin'
+     FROM users WHERE role = 'admin' AND is_active AND NOT is_suspended`,
+    [title, orgName],
+  );
+}
+
+async function audit(client: Client, userId: string, action: string, orgId: string, metadata: object) {
+  await client.query(
+    `INSERT INTO audit_logs (actor_user_id, action, target_table, target_id, metadata)
+     VALUES ($1, $2, 'organizations', $3, $4)`,
+    [userId, action, orgId, JSON.stringify(metadata)],
+  );
 }
 
 @Module({

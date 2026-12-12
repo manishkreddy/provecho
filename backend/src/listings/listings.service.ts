@@ -1,9 +1,10 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../common/database.service';
+import { DonorsService } from '../donors/donors.service';
 import { MatchingService } from '../matching/matching.module';
 import { PushService } from '../notifications/push.service';
-import { DonorsService } from '../donors/donors.service';
 import { CURRENT_DECLARATION_VERSION, CreateListingDto, UpdateListingDto } from './listings.dto';
+import { SearchFilters, buildSearchWhere, orderBySql } from './search-filters';
 
 /**
  * A listing can be requested only while it is open, has food left, is inside its
@@ -15,51 +16,8 @@ export const CLAIMABLE_SQL = `(fl.status IN ('active', 'partially_claimed')
   AND fl.available_quantity > 0
   AND (fl.pickup_window_end IS NULL OR fl.pickup_window_end > NOW()))`;
 
-@Injectable()
-export class ListingsService {
-  /** How many top-ranked receivers get a "new food nearby" alert per listing. */
-  static readonly MAX_MATCH_ALERTS = 20;
-  private readonly logger = new Logger(ListingsService.name);
-
-  constructor(
-    private readonly db: DatabaseService,
-    private readonly matching: MatchingService,
-    private readonly push: PushService,
-  ) {}
-
-  async getCategories() {
-    const { rows } = await this.db.query(
-      `SELECT id, slug, name_en, name_kn, name_hi, icon_name, default_shelf_life_hours
-       FROM food_categories WHERE is_active = TRUE ORDER BY name_en`,
-    );
-    return rows;
-  }
-
-  /**
-   * Public & Receiver geospatial search.
-   * Pickup instructions are also withheld; receivers see them once their claim is accepted.
-   * NEVER returns exact_pickup_address; only returns approximate_area and rounded coordinates.
-   */
-  async searchNearby(params: {
-    lat?: number;
-    lng?: number;
-    radiusKm?: number;
-    city?: string;
-    categorySlug?: string;
-    query?: string;
-    page?: number;
-    limit?: number;
-  }) {
-    const page = Math.max(1, Math.floor(params.page ?? 1));
-    const limit = Math.min(50, Math.max(1, Math.floor(params.limit ?? 12)));
-    const offset = (page - 1) * limit;
-    const radiusMeters = (params.radiusKm ?? 25) * 1000;
-
-    const hasCoords = typeof params.lat === 'number' && typeof params.lng === 'number';
-
-    const { rows } = await this.db.query(
-      `SELECT
-         fl.id,
+/** Columns for listing cards (search and recommendations). Needs $1/$2 = lat/lng or null. */
+const LISTING_CARD_COLUMNS = `         fl.id,
          fl.title,
          fl.description,
          fl.total_quantity,
@@ -84,6 +42,8 @@ export class ListingsService {
               WHEN o.verification_status = 'verified' THEN o.name END AS donor_org_name,
          dp.donor_category,
          COALESCE(o.verification_status = 'verified', FALSE) AS donor_verified,
+         (SELECT ROUND(AVG(r.overall)::numeric, 1) FROM ratings r WHERE r.rated_user_id = fl.donor_user_id AND r.status IN ('published', 'disputed'))::float AS donor_rating,
+         (SELECT COUNT(*) FROM ratings r WHERE r.rated_user_id = fl.donor_user_id AND r.status IN ('published', 'disputed'))::int AS donor_review_count,
          o.verification_status AS donor_verification_status,
          fl.food_form, fl.packing_style, fl.diet_type, fl.servings_estimate,
          fl.pickup_window_start, fl.pickup_window_end,
@@ -93,35 +53,125 @@ export class ListingsService {
          CASE WHEN $1::double precision IS NOT NULL AND $2::double precision IS NOT NULL
            THEN ROUND((ST_Distance(fl.location, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography) / 1000.0)::numeric, 1)
            ELSE NULL
-         END AS distance_km
+         END AS distance_km`;
+
+@Injectable()
+export class ListingsService {
+  /** How many top-ranked receivers get a "new food nearby" alert per listing. */
+  static readonly MAX_MATCH_ALERTS = 20;
+  private readonly logger = new Logger(ListingsService.name);
+
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly matching: MatchingService,
+    private readonly push: PushService,
+  ) {}
+
+  async getCategories() {
+    const { rows } = await this.db.query(
+      `SELECT id, slug, name_en, name_kn, name_hi, icon_name, default_shelf_life_hours
+       FROM food_categories WHERE is_active = TRUE ORDER BY name_en`,
+    );
+    return rows;
+  }
+
+  /**
+   * Public & Receiver search with combined filters, sorting and paging.
+   * Pickup instructions are also withheld; receivers see them once their claim is accepted.
+   * NEVER returns exact_pickup_address; only returns approximate_area and rounded coordinates.
+   */
+  async searchNearby(params: SearchFilters) {
+    const page = Math.max(1, Math.floor(params.page ?? 1));
+    const limit = Math.min(50, Math.max(1, Math.floor(params.limit ?? 12)));
+    const offset = (page - 1) * limit;
+    const { where, args, hasCoords } = buildSearchWhere(params);
+    const whereSql = [CLAIMABLE_SQL, ...where].join('\n         AND ');
+    const from = `FROM food_listings fl
+       JOIN food_categories fc ON fc.id = fl.category_id
+       LEFT JOIN food_safety_details fsd ON fsd.listing_id = fl.id
+       LEFT JOIN organizations o ON o.id = fl.organization_id
+       LEFT JOIN donor_profiles dp ON dp.user_id = fl.donor_user_id`;
+
+    const [{ rows }, { rows: countRows }] = await Promise.all([
+      this.db.query(
+        `SELECT
+${LISTING_CARD_COLUMNS}
+       ${from}
+       WHERE ${whereSql}
+       ORDER BY ${orderBySql(params.sort, hasCoords)}
+       LIMIT ${limit} OFFSET ${offset}`,
+        args,
+      ),
+      // $1/$2 (lat/lng) are always sent, so mention them even when no distance filter uses them.
+      this.db.query(`SELECT COUNT(*)::int AS total ${from} WHERE ${whereSql} AND ($1::float8 IS NULL OR $2::float8 IS NULL OR TRUE)`, args),
+    ]);
+
+    return { items: rows, total: countRows[0].total, page, limit, sort: params.sort ?? 'expiring', has_location: hasCoords };
+  }
+
+  /** Search-box suggestions from food that can be requested right now. Never exact addresses. */
+  async suggest(q: string) {
+    const { rows } = await this.db.query(
+      `WITH open AS (
+         SELECT fl.title, fc.name_en, fl.approximate_area, CASE WHEN dp.is_public THEN dp.display_name END AS donor
+         FROM food_listings fl
+         JOIN food_categories fc ON fc.id = fl.category_id
+         LEFT JOIN donor_profiles dp ON dp.user_id = fl.donor_user_id
+         WHERE ${CLAIMABLE_SQL}
+       )
+       SELECT * FROM (
+         SELECT DISTINCT 'food' AS kind, title AS label FROM open WHERE title ILIKE '%' || $1 || '%'
+         UNION SELECT DISTINCT 'category', name_en FROM open WHERE name_en ILIKE '%' || $1 || '%'
+         UNION SELECT DISTINCT 'donor', donor FROM open WHERE donor ILIKE '%' || $1 || '%'
+         UNION SELECT DISTINCT 'area', approximate_area FROM open WHERE approximate_area ILIKE '%' || $1 || '%'
+       ) s ORDER BY (lower(label) LIKE lower($1) || '%') DESC, label LIMIT 8`,
+      [q],
+    );
+    return rows;
+  }
+
+  /**
+   * Recommendations for a receiver, scored from their organisation's location,
+   * pickup radius, daily capacity, accepted food and diets, and time left. Every
+   * item says why it was picked. Nothing is hidden: the full list stays on Find Food.
+   */
+  async recommendFor(receiverUserId: string, limit = 6) {
+    const { rows: prof } = await this.db.query(
+      `SELECT o.verification_status, ST_Y(o.location::geometry) AS lat, ST_X(o.location::geometry) AS lng,
+              COALESCE(rp.max_pickup_radius_km, 15)::float AS radius_km,
+              COALESCE(rp.daily_capacity_portions, 50)::int AS capacity,
+              COALESCE(rp.accepted_categories, '{}') AS accepted_categories,
+              COALESCE(rp.dietary_restrictions, '{}') AS excluded_diets
+       FROM organizations o LEFT JOIN receiver_profiles rp ON rp.user_id = o.owner_user_id
+       WHERE o.owner_user_id = $1 LIMIT 1`,
+      [receiverUserId],
+    );
+    const r: any = prof[0];
+    if (!r) return { items: [], reason: 'no_organisation' };
+
+    const { rows } = await this.db.query(
+      `SELECT
+${LISTING_CARD_COLUMNS}
        FROM food_listings fl
        JOIN food_categories fc ON fc.id = fl.category_id
        LEFT JOIN food_safety_details fsd ON fsd.listing_id = fl.id
        LEFT JOIN organizations o ON o.id = fl.organization_id
        LEFT JOIN donor_profiles dp ON dp.user_id = fl.donor_user_id
-       WHERE ${CLAIMABLE_SQL}
-         AND ($3::text IS NULL OR LOWER(fl.city) = LOWER($3))
-         AND ($4::text IS NULL OR fc.slug = $4)
-         AND ($5::text IS NULL OR fl.title ILIKE '%' || $5 || '%' OR fl.description ILIKE '%' || $5 || '%')
-         AND (
-           $1::double precision IS NULL OR $2::double precision IS NULL OR
-           ST_DWithin(fl.location, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography, $6)
-         )
-       ORDER BY fl.safe_until ASC, fl.created_at DESC
-       LIMIT $7 OFFSET $8`,
-      [
-        hasCoords ? params.lat : null,
-        hasCoords ? params.lng : null,
-        params.city || null,
-        params.categorySlug || null,
-        params.query || null,
-        radiusMeters,
-        limit,
-        offset,
-      ],
+       WHERE ${CLAIMABLE_SQL} AND NOT fl.is_demo
+         AND ST_DWithin(fl.location, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography, $3)
+         AND (cardinality($4::text[]) = 0 OR fc.slug = ANY($4::text[]))
+         AND (fl.diet_type IS NULL OR NOT (fl.diet_type = ANY($5::text[])))
+         AND fl.safe_until > NOW() + INTERVAL '45 minutes'
+         AND NOT EXISTS (SELECT 1 FROM claims c WHERE c.listing_id = fl.id AND c.receiver_user_id = $6
+                          AND c.status IN ('pending', 'accepted', 'completed'))
+       LIMIT 60`,
+      [r.lat, r.lng, r.radius_km * 1000, r.accepted_categories, r.excluded_diets, receiverUserId],
     );
-
-    return { items: rows, page, limit };
+    const scored = rows
+      .map((l: any) => ({ ...l, ...scoreRecommendation(l, r) }))
+      .sort((a: any, b: any) => b.score - a.score)
+      .slice(0, limit);
+    return { items: scored, reason: r.verification_status === 'verified' ? null : 'not_verified' };
   }
 
   async getPublicListingById(id: string) {
@@ -139,6 +189,8 @@ export class ListingsService {
               WHEN o.verification_status = 'verified' THEN o.name END AS donor_org_name,
          dp.donor_category,
          COALESCE(o.verification_status = 'verified', FALSE) AS donor_verified,
+         (SELECT ROUND(AVG(r.overall)::numeric, 1) FROM ratings r WHERE r.rated_user_id = fl.donor_user_id AND r.status IN ('published', 'disputed'))::float AS donor_rating,
+         (SELECT COUNT(*) FROM ratings r WHERE r.rated_user_id = fl.donor_user_id AND r.status IN ('published', 'disputed'))::int AS donor_review_count,
          o.verification_status AS donor_verification_status,
          fl.food_form, fl.packing_style, fl.diet_type, fl.servings_estimate,
          fl.pickup_window_start, fl.pickup_window_end,
@@ -472,4 +524,47 @@ export function mergeDietTags(tags: string[], dietType?: string): string[] {
   else if (dietType) out.push(dietType);
   else out.push(...tags.filter((t) => t === 'vegetarian' || t === 'vegan'));
   return Array.from(new Set(out));
+}
+
+/**
+ * Score one listing for a receiver (0-100) and explain it. Pure function so the
+ * weights are easy to read and test:
+ *   distance 35, enough time to collect 25, quantity fits capacity 20,
+ *   preferred category 10, verified donor 10.
+ */
+export function scoreRecommendation(
+  l: { distance_km: number | null; safe_until: string; available_quantity: number; quantity_unit: string; servings_estimate: number | null; donor_verified: boolean; category_slug: string },
+  r: { radius_km: number; capacity: number; accepted_categories: string[] },
+  now = Date.now(),
+): { score: number; reasons: string[] } {
+  const reasons: string[] = [];
+  let score = 0;
+  const d = l.distance_km == null ? r.radius_km : Number(l.distance_km);
+  score += 35 * Math.max(0, 1 - d / Math.max(1, r.radius_km));
+  if (l.distance_km != null) reasons.push(`${Number(l.distance_km).toFixed(1)} km from your organisation`);
+
+  const hours = (new Date(l.safe_until).getTime() - now) / 3_600_000;
+  score += 25 * Math.min(1, Math.max(0, (hours - 0.75) / 3));
+  if (hours >= 3) reasons.push(`Safe to eat for ${Math.floor(hours)}+ hours, time to collect`);
+  else reasons.push(`Collect soon: safe for about ${Math.max(1, Math.round(hours * 60))} minutes`);
+
+  const servings = l.servings_estimate ?? (l.quantity_unit === 'portions' ? Number(l.available_quantity) : null);
+  if (servings != null) {
+    const fit = servings <= r.capacity ? servings / r.capacity : r.capacity / servings;
+    score += 20 * Math.max(0.2, fit);
+    if (servings <= r.capacity) reasons.push(`${servings} servings fits your capacity of ${r.capacity} a day`);
+    else reasons.push(`Larger than your daily capacity; you can request part of it`);
+  } else {
+    score += 10;
+  }
+
+  if (r.accepted_categories.length && r.accepted_categories.includes(l.category_slug)) {
+    score += 10;
+    reasons.push('A food type you said you accept');
+  }
+  if (l.donor_verified) {
+    score += 10;
+    reasons.push('Verified donor');
+  }
+  return { score: Math.round(score), reasons };
 }

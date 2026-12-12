@@ -60,10 +60,10 @@ export class ClaimsService {
     );
 
     if (orgRows.length === 0) {
-      throw new ForbiddenException('Please register your receiver organization first');
+      throw new ForbiddenException('Please register your receiver organisation first');
     }
     if (orgRows[0].verification_status !== 'verified') {
-      throw new ForbiddenException('Unverified receivers cannot claim food');
+      throw new ForbiddenException('Your organisation is not verified yet, so you can\'t request food. The Provecho team will check it soon.');
     }
 
     try {
@@ -101,7 +101,11 @@ export class ClaimsService {
            CASE WHEN c.status IN ('accepted', 'completed') THEN fl.exact_pickup_address ELSE NULL END AS exact_pickup_address,
            CASE WHEN c.status IN ('accepted', 'completed') THEN fl.pickup_instructions ELSE NULL END AS pickup_instructions,
            p.status AS pickup_status,
-           p.id AS pickup_id
+           p.id AS pickup_id,
+           (SELECT r.id FROM ratings r WHERE r.listing_id = c.listing_id AND r.receiver_org_id = c.receiver_org_id LIMIT 1) AS review_id,
+           (c.status = 'completed' AND NOT fl.is_demo AND c.completed_at > NOW() - INTERVAL '30 days'
+             AND NOT EXISTS (SELECT 1 FROM ratings r WHERE r.listing_id = c.listing_id AND r.receiver_org_id = c.receiver_org_id)
+           ) AS can_review
          FROM claims c
          JOIN food_listings fl ON fl.id = c.listing_id
          LEFT JOIN pickups p ON p.claim_id = c.id

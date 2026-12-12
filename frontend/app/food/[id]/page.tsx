@@ -195,6 +195,12 @@ export default function FoodDetailsPage() {
                   {listing.donor_org_name && listing.donor_category ? (
                     <span className="text-provecho-muted"> • {donorCategoryLabel(listing.donor_category)}</span>
                   ) : null}
+                  {listing.donor_review_count > 0 && listing.donor_rating != null && (
+                    <span className="text-provecho-muted">
+                      {' '}• ★ {Number(listing.donor_rating).toFixed(1)} from {listing.donor_review_count} review
+                      {listing.donor_review_count === 1 ? '' : 's'}
+                    </span>
+                  )}
                 </p>
               )}
               <p className="text-sm text-provecho-muted leading-relaxed">{listing.description}</p>
@@ -285,7 +291,19 @@ export default function FoodDetailsPage() {
                   </Link>
                 </FormAlert>
               )}
-              {errorMsg && <FormAlert tone="error">{errorMsg}</FormAlert>}
+              {errorMsg && (
+                <FormAlert tone="error">
+                  {errorMsg}
+                  {/register your receiver organisation|not verified yet/i.test(errorMsg) && (
+                    <>
+                      {' '}
+                      <Link href="/dashboard/receiver/organisation" className="font-semibold underline underline-offset-4">
+                        {/register/i.test(errorMsg) ? 'Register your organisation' : 'Check your organisation status'}
+                      </Link>
+                    </>
+                  )}
+                </FormAlert>
+              )}
 
               {listing.status === 'suspended' && (
                 <FormAlert tone="error" title="Paused for a food safety check">

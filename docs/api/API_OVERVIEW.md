@@ -37,3 +37,36 @@ Base URL: `/api/v1` (Interactive Swagger UI at `/api/docs`)
 | PATCH | `/listings/:id` | donor (owner) | Edit an open donation. Safe-to-eat time can only move earlier, allergens can only be added. Requesters are notified |
 
 Listing responses now include `food_form`, `diet_type`, `packing_style`, `servings_estimate`, `pickup_window_start/end`, `donor_category`, `donor_verified`, `donor_profile_id` (only for public donors) and `is_claimable`.
+
+## Receiver organisations
+
+| Method | Path | Who | What |
+| --- | --- | --- | --- |
+| GET | `/organizations/mine` | signed in | Own organisation with capacity, transport and pickup radius |
+| POST | `/organizations` | receiver | Register (starts pending; admins are notified) |
+| PUT | `/organizations/mine` | receiver | Update. Rejected → pending again. Verified stays verified unless name, type or registration number change. Suspended can't edit |
+
+## Reviews and badges
+
+| Method | Path | Who | What |
+| --- | --- | --- | --- |
+| POST | /reviews | receiver | Review a collected donation: `claimId`, seven 1-5 scores (`foodQuality`, `freshness`, `packaging`, `quantityAccuracy`, `reliability`, `timeliness`, `communication`), optional `comment` |
+| GET | /reviews/mine | donor | Reviews of your donations, including hidden ones and dispute status |
+| POST | /reviews/:id/dispute | donor | Ask an admin to check a review (`reason`, 10-1000 chars) |
+| GET | /donors/:id/reviews | public | Published reviews of a public donor (paged, 10 per page) |
+| GET | /donors/me/report?period=YYYY or YYYY-MM | donor | Contribution report / certificate data |
+| GET | /admin/review-disputes | admin | Open disputes |
+| PATCH | /admin/review-disputes/:id | admin | `decision`: `upheld` (hide review) or `rejected` (keep), optional `note` |
+| PATCH | /admin/reviews/:id | admin | `status`: `hidden` or `published`, optional `note` |
+
+`GET /donors`, `/donors/:id` and `/donors/me` now include `rating` (`count`, `average`,
+`criteria`, `is_established`) and `badges`. Listings include `donor_rating` and
+`donor_review_count`. `GET /claims/mine` (receiver) includes `can_review` and `review_id`.
+See docs/donor-reviews.md for the rules.
+
+## Find Food
+
+`GET /listings/nearby` now supports combined filters, sorting and paging and returns
+`total`; `GET /listings/suggest?q=` gives search suggestions; `GET /listings/recommended`
+(receiver) gives scored suggestions with `score` and `reasons`. `POST`/`PUT /organizations`
+accept `acceptedCategories` and `excludedDietTypes`. See docs/find-food.md.

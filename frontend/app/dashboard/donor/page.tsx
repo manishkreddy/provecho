@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { PlusCircle, Check, X, Package, HeartHandshake, Clock, Pencil, UserCog } from 'lucide-react';
+import { PlusCircle, Check, X, Package, HeartHandshake, Clock, Pencil, UserCog, FileText } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { apiRequest } from '@/services/api';
@@ -12,6 +12,10 @@ import { DonorSafetyReviews } from '@/components/DonorSafetyReviews';
 import { EditDonation } from '@/components/EditDonation';
 import { VerifiedDonorBadge } from '@/components/DonorBadge';
 import { TRUST_TEXT, donorCategoryLabel } from '@/lib/donors';
+import { DonorBadges } from '@/components/DonorBadges';
+import { RatingSummaryCard, ReviewList } from '@/components/DonorRating';
+import { Stars } from '@/components/Stars';
+import { ratingNote } from '@/lib/reviews';
 
 const STATUS_LABEL: Record<string, string> = {
   draft: 'Draft',
@@ -151,6 +155,16 @@ export default function DonorDashboardPage() {
                 {donorCategoryLabel(me.donor_category)} • {me.public_area}
                 {me.active_listing_limit ? ` • up to ${me.active_listing_limit} open donations at a time` : ''}
               </p>
+              <p className="flex flex-wrap items-center gap-2 text-sm">
+                {me.rating?.count > 0 && (
+                  <>
+                    <Stars value={Number(me.rating.average)} />
+                    <strong>{Number(me.rating.average).toFixed(1)}</strong>
+                  </>
+                )}
+                <span className="text-provecho-muted">{ratingNote(me.rating)}</span>
+              </p>
+              <DonorBadges badges={me.badges} />
             </div>
             <div className="flex flex-wrap gap-2">
               {me.is_public && (
@@ -159,11 +173,21 @@ export default function DonorDashboardPage() {
               <Link href="/dashboard/donor/profile" className="btn-secondary !py-2.5">
                 <UserCog className="w-4 h-4" aria-hidden="true" /> Edit profile
               </Link>
+              <Link href="/dashboard/donor/report" className="btn-secondary !py-2.5">
+                <FileText className="w-4 h-4" aria-hidden="true" /> Reports &amp; certificates
+              </Link>
             </div>
           </section>
         )}
 
         {!demo && <DonorSafetyReviews />}
+
+        {!demo && me && me.trust !== 'profile_incomplete' && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+            <RatingSummaryCard rating={me.rating} />
+            <ReviewList own />
+          </div>
+        )}
 
         {/* Impact Summary */}
         <section aria-label="Donor impact summary" className="grid grid-cols-1 sm:grid-cols-3 gap-4">

@@ -7,6 +7,9 @@ import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { FormAlert } from '@/components/FormAlert';
 import { VerifiedDonorBadge } from '@/components/DonorBadge';
+import { DonorBadges } from '@/components/DonorBadges';
+import { Stars } from '@/components/Stars';
+import { ratingNote } from '@/lib/reviews';
 import { apiRequest } from '@/services/api';
 import { DONOR_CATEGORIES, donorCategoryLabel, donorSubtypeLabel, sampleSizeNote } from '@/lib/donors';
 
@@ -135,6 +138,14 @@ export default function DonorDirectoryPage() {
                     {d.public_area}
                     {d.city ? `, ${d.city}` : ''}
                   </span>
+                  {d.rating?.count > 0 && (
+                    <span className="flex items-center gap-2 text-sm">
+                      <Stars value={Number(d.rating.average)} />
+                      <strong>{Number(d.rating.average).toFixed(1)}</strong>
+                      <span className="text-provecho-muted">{ratingNote(d.rating)}</span>
+                    </span>
+                  )}
+                  <DonorBadges badges={d.badges} />
                   <span className="mt-auto pt-2 text-sm">
                     <strong>{Math.round(d.meals_donated)}</strong> meals shared •{' '}
                     <span className="text-provecho-muted">{sampleSizeNote(d.completed_donations)}</span>
