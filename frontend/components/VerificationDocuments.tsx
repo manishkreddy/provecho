@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { FileText, Loader2, Lock, Trash2, Upload } from 'lucide-react';
 import { FormAlert } from '@/components/FormAlert';
 import { apiRequest } from '@/services/api';
+import { useApp } from '@/components/AppContext';
 import { stripImageMetadata } from '@/lib/image';
 import {
   DOCUMENT_KINDS,
@@ -15,7 +16,16 @@ import {
 } from '@/lib/documents';
 
 /** Lets an organisation send the papers that prove who it is. They are private: only this person and the Provecho team can open them. */
+const KIND_KEY = {
+  registration_certificate: 'docKindRegistration',
+  fssai_licence: 'docKindFssai',
+  address_proof: 'docKindAddress',
+  other: 'docKindOther',
+} as const;
+
 export function VerificationDocuments({ disabled = false }: { disabled?: boolean }) {
+  const { t } = useApp();
+  const kindText = (k: string) => (k in KIND_KEY ? t[KIND_KEY[k as keyof typeof KIND_KEY]] : kindLabel(k));
   const [docs, setDocs] = useState<VerificationDocument[] | null>(null);
   const [kind, setKind] = useState<string>('registration_certificate');
   const [busy, setBusy] = useState(false);
@@ -79,13 +89,10 @@ export function VerificationDocuments({ disabled = false }: { disabled?: boolean
   return (
     <section className="bg-white rounded-3xl border border-provecho-border p-6 space-y-4" aria-labelledby="docs-heading">
       <div>
-        <h2 id="docs-heading" className="text-xl font-bold">Documents for verification</h2>
+        <h2 id="docs-heading" className="text-xl font-bold">{t.docsTitle}</h2>
         <p className="text-sm text-provecho-muted mt-1 flex items-start gap-1.5">
           <Lock className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
-          <span>
-            Private. Only you and the Provecho team can open these, and each time the team opens one it is recorded.
-            Add your registration certificate, FSSAI licence or an address proof (PDF, JPG or PNG, up to {MAX_DOCUMENT_MB} MB each, five files).
-          </span>
+          <span>{t.docsIntro}</span>
         </p>
       </div>
 
@@ -94,7 +101,7 @@ export function VerificationDocuments({ disabled = false }: { disabled?: boolean
       {docs === null ? (
         <div className="h-12 rounded-2xl bg-provecho-light animate-pulse" aria-label="Loading" />
       ) : docs.length === 0 ? (
-        <p className="text-sm text-provecho-muted">No documents yet.</p>
+        <p className="text-sm text-provecho-muted">{t.docsNone}</p>
       ) : (
         <ul className="divide-y divide-provecho-border">
           {docs.map((d) => (
@@ -102,7 +109,7 @@ export function VerificationDocuments({ disabled = false }: { disabled?: boolean
               <button type="button" onClick={() => open(d.id)} className="flex items-center gap-2 text-left font-semibold text-provecho-primary hover:underline">
                 <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>
-                  {kindLabel(d.kind)}
+                  {kindText(d.kind)}
                   <span className="block text-xs font-normal text-provecho-muted">{d.file_name} · {fileSizeLabel(d.size_bytes)}</span>
                 </span>
               </button>
@@ -111,9 +118,9 @@ export function VerificationDocuments({ disabled = false }: { disabled?: boolean
                 onClick={() => remove(d.id)}
                 disabled={disabled}
                 className="touch-target inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-red-200 text-red-700 text-sm font-semibold hover:bg-red-50 disabled:opacity-50"
-                aria-label={`Remove ${kindLabel(d.kind)}, ${d.file_name}`}
+                aria-label={`${t.docsRemove}: ${kindText(d.kind)}, ${d.file_name}`}
               >
-                <Trash2 className="w-4 h-4" aria-hidden="true" /> Remove
+                <Trash2 className="w-4 h-4" aria-hidden="true" /> {t.docsRemove}
               </button>
             </li>
           ))}
@@ -123,10 +130,10 @@ export function VerificationDocuments({ disabled = false }: { disabled?: boolean
       {docs !== null && docs.length < 5 && (
         <div className="flex flex-wrap items-end gap-3">
           <div>
-            <label htmlFor="doc-kind" className="block text-sm font-semibold mb-1">Type of document</label>
+            <label htmlFor="doc-kind" className="block text-sm font-semibold mb-1">{t.docsType}</label>
             <select id="doc-kind" className="field" value={kind} onChange={(e) => setKind(e.target.value)}>
               {DOCUMENT_KINDS.map((k) => (
-                <option key={k.value} value={k.value}>{k.label}</option>
+                <option key={k.value} value={k.value}>{kindText(k.value)}</option>
               ))}
             </select>
           </div>
@@ -142,7 +149,7 @@ export function VerificationDocuments({ disabled = false }: { disabled?: boolean
             />
             <label htmlFor="doc-file" className={`btn-secondary cursor-pointer ${busy || disabled ? 'opacity-60 pointer-events-none' : ''}`}>
               {busy ? <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" /> : <Upload className="w-5 h-5" aria-hidden="true" />}
-              Choose a file
+              {t.docsChoose}
             </label>
           </div>
         </div>

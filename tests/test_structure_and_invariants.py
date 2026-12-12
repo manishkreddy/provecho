@@ -50,6 +50,28 @@ class TestProvechoDesignInvariants(unittest.TestCase):
         for t in tables:
             self.assertIn(f"CREATE TABLE {t}", schema_sql)
 
+    def test_find_food_filter_labels_are_translated(self):
+        """Every Find Food filter title, option and note has Kannada and Hindi text."""
+        import re
+
+        find_food = (ROOT / "frontend/lib/findFood.ts").read_text(encoding="utf-8")
+        listings = (ROOT / "frontend/lib/listings.ts").read_text(encoding="utf-8")
+        labels = (ROOT / "frontend/services/i18n-labels.ts").read_text(encoding="utf-8")
+        english = set(re.findall(r"title: '([^']+)'", find_food))
+        english |= set(re.findall(r"label: '([^']+)'", find_food))
+        english |= set(re.findall(r"note: '([^']+)'", find_food))
+        allergens = listings.split("export const ALLERGEN_OPTIONS", 1)[1].split("] as const", 1)[0]
+        english |= set(re.findall(r"label: '([^']+)'", allergens))
+        self.assertGreater(len(english), 40)
+        kn_block = labels.split("const KN", 1)[1].split("const HI", 1)[0]
+        hi_block = labels.split("const HI", 1)[1].split("const TABLES", 1)[0]
+        for text in sorted(english):
+            for name, block in (("Kannada", kn_block), ("Hindi", hi_block)):
+                self.assertTrue(
+                    f"'{text}'" in block or re.search(rf"(^|\n)\s*{re.escape(text)}:", block),
+                    f"No {name} text for filter label: {text}",
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

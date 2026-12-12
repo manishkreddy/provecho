@@ -9,6 +9,7 @@ import { FoodCard } from '@/components/FoodCard';
 import { FoodCardSkeleton } from '@/components/Skeletons';
 import { FilterDrawer, FoodSearchBox } from '@/components/FindFoodFilters';
 import { useApp } from '@/components/AppContext';
+import { tr } from '@/services/i18n-labels';
 import { apiRequest } from '@/services/api';
 import { BENGALURU_CENTRE, Listing, demoListings, distanceKm, mapApiListing } from '@/lib/listings';
 import {
@@ -71,7 +72,7 @@ function quickToggle(f: FindFilters, k: QuickKey): FindFilters {
 }
 
 export default function FindFoodPage() {
-  const { t } = useApp();
+  const { t, lang } = useApp();
   const [filters, setFilters] = useState<FindFilters>(EMPTY_FILTERS);
   const [loaded, setLoaded] = useState(false);
   const [q, setQ] = useState('');
@@ -268,7 +269,7 @@ export default function FindFoodPage() {
             />
             <div className="flex flex-wrap items-center gap-2">
               <button type="button" className="btn-secondary !py-2.5" onClick={() => setDrawer(true)} aria-haspopup="dialog">
-                <SlidersHorizontal className="w-4 h-4" aria-hidden="true" /> Filters
+                <SlidersHorizontal className="w-4 h-4" aria-hidden="true" /> {tr(lang, 'Filters')}
                 {chips.length > 0 && (
                   <span className="ml-1 inline-flex min-w-[1.5rem] h-6 px-1.5 items-center justify-center rounded-full bg-provecho-primary text-white text-xs font-bold">
                     {chips.length}
@@ -276,7 +277,7 @@ export default function FindFoodPage() {
                 )}
               </button>
               <label className="flex items-center gap-2 text-sm">
-                <span className="font-semibold">Sort</span>
+                <span className="font-semibold">{tr(lang, 'Sort')}</span>
                 <select
                   className="field !py-2.5 !w-auto"
                   value={filters.sort}
@@ -284,7 +285,7 @@ export default function FindFoodPage() {
                 >
                   {SORT_OPTIONS.map((s) => (
                     <option key={s.value} value={s.value}>
-                      {s.label}
+                      {tr(lang, s.label)}
                     </option>
                   ))}
                 </select>

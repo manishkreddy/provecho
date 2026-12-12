@@ -4,6 +4,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { Modal } from './Modal';
 import { apiRequest } from '@/services/api';
+import { useApp } from './AppContext';
+import { showDonations, tr, withinKm } from '@/services/i18n-labels';
 import { EMPTY_FILTERS, FILTER_GROUPS, FindFilters, RADIUS_OPTIONS, toQuery, toggle } from '@/lib/findFood';
 
 /**
@@ -31,6 +33,8 @@ export function FilterDrawer({
   /** For demo data: counts the draft in the browser instead of asking the API. */
   localCount?: (f: FindFilters) => number;
 }) {
+  const { lang } = useApp();
+  const T = (s: string) => tr(lang, s);
   const [draft, setDraft] = useState<FindFilters>(value);
   const [count, setCount] = useState<number | null>(null);
   const [custom, setCustom] = useState('');
@@ -60,12 +64,12 @@ export function FilterDrawer({
   return (
     <Modal open={open} onClose={onClose} labelledBy="filters-title" position="top" className="max-w-3xl p-0 max-h-[88vh] flex flex-col">
       <div className="px-6 pt-6 pb-3 border-b border-provecho-border">
-        <h2 id="filters-title" className="text-2xl font-bold">Filters</h2>
-        <p className="text-sm text-provecho-muted">All filters work together. Inside one group, any ticked option matches.</p>
+        <h2 id="filters-title" className="text-2xl font-bold">{T('Filters')}</h2>
+        <p className="text-sm text-provecho-muted">{T('All filters work together. Inside one group, any ticked option matches.')}</p>
       </div>
       <div className="overflow-y-auto px-6 py-4 space-y-6">
         <fieldset className="space-y-2">
-          <legend className="font-bold">Distance</legend>
+          <legend className="font-bold">{T('Distance')}</legend>
           <div className="flex flex-wrap gap-2">
             {[null, ...RADIUS_OPTIONS].map((r) => (
               <button
@@ -78,17 +82,17 @@ export function FilterDrawer({
                   setDraft((d) => ({ ...d, radiusKm: r }));
                 }}
               >
-                {r == null ? 'Any distance' : `Within ${r} km`}
+                {r == null ? T('Any distance') : withinKm(lang, r)}
               </button>
             ))}
             <label className="chip gap-2">
-              Custom
+              {T('Custom')}
               <input
                 type="number"
                 min={1}
                 max={100}
                 inputMode="numeric"
-                aria-label="Custom distance in kilometres"
+                aria-label={T('Custom distance in kilometres')}
                 className="w-16 rounded-lg border border-provecho-border px-2 py-1 text-sm"
                 value={custom}
                 onChange={(e) => {
@@ -100,12 +104,12 @@ export function FilterDrawer({
               km
             </label>
           </div>
-          {!fromDevice && <p className="text-xs text-provecho-muted">Distances are measured from Bengaluru city centre until you share your location.</p>}
+          {!fromDevice && <p className="text-xs text-provecho-muted">{T('Distances are measured from Bengaluru city centre until you share your location.')}</p>}
         </fieldset>
 
         {FILTER_GROUPS.map((g) => (
           <fieldset key={g.key} className="space-y-2">
-            <legend className="font-bold">{g.title}</legend>
+            <legend className="font-bold">{T(g.title)}</legend>
             <div className="flex flex-wrap gap-2">
               {g.options.map((o) => {
                 const on = draft[g.key].includes(o.value);
@@ -117,17 +121,14 @@ export function FilterDrawer({
                     aria-pressed={on}
                     onClick={() => setDraft((d) => ({ ...d, [g.key]: toggle(d[g.key], o.value) }))}
                   >
-                    {o.label}
+                    {T(o.label)}
                   </button>
                 );
               })}
             </div>
-            {g.note && <p className="text-xs text-provecho-muted">{g.note}</p>}
+            {g.note && <p className="text-xs text-provecho-muted">{T(g.note)}</p>}
           </fieldset>
         ))}
-        <p className="text-xs text-provecho-muted">
-          Self pickup, volunteer delivery and sponsored delivery filters arrive with delivery planning.
-        </p>
       </div>
       <div className="px-6 py-4 border-t border-provecho-border flex flex-wrap items-center justify-between gap-3">
         <button
@@ -138,7 +139,7 @@ export function FilterDrawer({
             setDraft({ ...EMPTY_FILTERS, sort: draft.sort });
           }}
         >
-          Reset all
+          {T('Reset all')}
         </button>
         <button
           type="button"
@@ -148,7 +149,7 @@ export function FilterDrawer({
             onClose();
           }}
         >
-          {count == null ? 'Show results' : count === 0 ? 'No matches: show anyway' : `Show ${count} donation${count === 1 ? '' : 's'}`}
+          {count == null ? T('Show results') : count === 0 ? T('No matches: show anyway') : showDonations(lang, count)}
         </button>
       </div>
     </Modal>
