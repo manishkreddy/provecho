@@ -2,13 +2,22 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Search, MapPin, Building2, Star, CheckCircle2 } from 'lucide-react';
+import { Search, MapPin, Building2, Star, CheckCircle2, Truck } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { PickupTracker, trackerStageFor } from '@/components/PickupTracker';
 import { apiRequest } from '@/services/api';
 import { receiverTypeLabel } from '@/lib/receivers';
 import { ReviewDonation } from '@/components/ReviewDonation';
+import { HandoverCode, ReportPickupProblem } from '@/components/ReportPickupProblem';
+import {
+  VEHICLE_LABEL,
+  VOLUNTEER_TRACKER_STAGES,
+  deliveryStatusLabel,
+  volunteerTrackerStage,
+} from '@/lib/logistics';
+
+const OPEN_PICKUP = ['confirmed', 'volunteer_assigned', 'en_route', 'picked_up'];
 
 const HOUR = 3600_000;
 
@@ -46,6 +55,19 @@ export default function ReceiverDashboardPage() {
       load();
     } catch (err: any) {
       setNotice(err.message || 'Could not update the pickup. Please try again.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const switchMode = async (claimId: string, mode: 'self_pickup' | 'volunteer') => {
+    setBusy(claimId);
+    setNotice(null);
+    try {
+      await apiRequest(`/pickups/claims/${claimId}/delivery-mode`, { method: 'PATCH', body: JSON.stringify({ mode }) });
+      load();
+    } catch (err: any) {
+      setNotice(err.message || 'Could not change how this food reaches you.');
     } finally {
       setBusy(null);
     }
@@ -134,13 +156,21 @@ export default function ReceiverDashboardPage() {
         ) : claims.length > 0 ? (
           <ul className="space-y-5">
             {claims.map((claim) => {
-              const stage = trackerStageFor(claim.status, claim.pickup_status);
-              const nextAction =
-                claim.pickup_id && stage === 2
+              const byVolunteer = claim.delivery_mode === 'volunteer';
+              const stage = byVolunteer
+                ? volunteerTrackerStage(claim.status, claim.pickup_status)
+                : trackerStageFor(claim.status, claim.pickup_status);
+              const nextAction = byVolunteer
+                ? claim.pickup_id && claim.pickup_status === 'picked_up'
+                  ? { label: 'The food has arrived', status: 'delivered' as const }
+                  : null
+                : claim.pickup_id && stage === 2
                   ? { label: 'Confirm Pickup', status: 'picked_up' as const }
                   : claim.pickup_id && stage === 3
                     ? { label: 'Confirm Handover', status: 'delivered' as const }
                     : null;
+              const canSwitch =
+                claim.status === 'pending' || (claim.status === 'accepted' && claim.pickup_status === 'confirmed');
               return (
                 <li key={claim.id} className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -149,11 +179,18 @@ export default function ReceiverDashboardPage() {
                       <p className="text-sm text-provecho-muted">
                         {claim.requested_quantity} {claim.quantity_unit}
                         {claim.approximate_area ? ` • ${claim.approximate_area} area` : ''}
+                        {byVolunteer ? ' • brought by a volunteer' : ' • you collect it'}
                       </p>
                     </div>
-                    <span className="tag capitalize">{String(claim.status).replace('_', ' ')}</span>
+                    <span className="tag">{deliveryStatusLabel(claim.status, claim.pickup_status, claim.delivery_mode)}</span>
                   </div>
-                  {claim.exact_pickup_address && (
+                  {claim.pickup_status === 'disputed' && (
+                    <p role="status" className="rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 px-4 py-3 text-sm">
+                      <strong>On hold:</strong> a problem was reported{claim.dispute_reason ? ` ("${claim.dispute_reason}")` : ''}. The
+                      Provecho team will contact you.
+                    </p>
+                  )}
+                  {!byVolunteer && claim.exact_pickup_address && (
                     <p className="flex items-start gap-2 rounded-2xl bg-provecho-light px-4 py-3 text-sm text-provecho-primaryDark">
                       <MapPin className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
                       <span>
@@ -162,9 +199,31 @@ export default function ReceiverDashboardPage() {
                       </span>
                     </p>
                   )}
+                  {byVolunteer && claim.volunteer_first_name && OPEN_PICKUP.includes(claim.pickup_status) && (
+                    <p className="flex items-start gap-2 rounded-2xl bg-provecho-light px-4 py-3 text-sm text-provecho-primaryDark">
+                      <Truck className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
+                      <span>
+                        <strong>{claim.volunteer_first_name}</strong> is bringing this
+                        {claim.volunteer_vehicle_type ? ` by ${VEHICLE_LABEL[claim.volunteer_vehicle_type]?.toLowerCase() ?? 'vehicle'}` : ''}
+                        {claim.volunteer_vehicle_details ? ` (${claim.volunteer_vehicle_details})` : ''}.
+                      </span>
+                    </p>
+                  )}
+                  {claim.delivery_code && (
+                    <HandoverCode
+                      code={claim.delivery_code}
+                      label="Your delivery code"
+                      hint="Give this to the volunteer only when the food is in your hands. It confirms the delivery."
+                    />
+                  )}
                   <PickupTracker
                     stage={stage}
-                    timestamps={[claim.listing_created_at, claim.created_at, claim.accepted_at, claim.picked_up_at, claim.completed_at]}
+                    stages={byVolunteer ? VOLUNTEER_TRACKER_STAGES : undefined}
+                    timestamps={
+                      byVolunteer
+                        ? [claim.created_at, claim.accepted_at, claim.volunteer_assigned_at, claim.picked_up_at, claim.completed_at]
+                        : [claim.listing_created_at, claim.created_at, claim.accepted_at, claim.picked_up_at, claim.completed_at]
+                    }
                     nextAction={
                       nextAction
                         ? {
@@ -175,6 +234,23 @@ export default function ReceiverDashboardPage() {
                         : undefined
                     }
                   />
+                  {canSwitch && (
+                    <p className="text-sm text-provecho-muted">
+                      {byVolunteer
+                        ? claim.status === 'accepted'
+                          ? 'Waiting for a nearby volunteer to take this.'
+                          : 'A volunteer will be asked once the donor accepts.'
+                        : 'Can\'t collect it yourselves?'}{' '}
+                      <button
+                        type="button"
+                        className="font-semibold text-provecho-primary hover:underline underline-offset-4 touch-target"
+                        disabled={busy === claim.id}
+                        onClick={() => switchMode(claim.id, byVolunteer ? 'self_pickup' : 'volunteer')}
+                      >
+                        {byVolunteer ? "We'll collect it ourselves" : 'Ask a volunteer to bring it'}
+                      </button>
+                    </p>
+                  )}
                   <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
                     {claim.can_review && (
                       <button type="button" className="btn-secondary !py-2 text-sm" onClick={() => setReviewing(claim)}>
@@ -193,6 +269,9 @@ export default function ReceiverDashboardPage() {
                       >
                         Report a food safety issue with this food
                       </Link>
+                    )}
+                    {claim.pickup_id && OPEN_PICKUP.includes(claim.pickup_status) && (
+                      <ReportPickupProblem pickupId={claim.pickup_id} onDone={load} />
                     )}
                   </div>
                 </li>
