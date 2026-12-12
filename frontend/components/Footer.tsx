@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { BrandMark } from './BrandMark';
 import { CopyButton } from './CopyButton';
 import { LastUpdated } from './LastUpdated';
+import { InstallAppButton } from './InstallAppButton';
 import { useApp } from './AppContext';
 import { openPrivacyChoices } from '@/lib/consent';
 
@@ -21,6 +22,7 @@ export function Footer() {
           <p className="text-sm text-[#CFE3D6] leading-relaxed">
             Bringing Surplus Food to Every Table. Connecting donors, verified shelters, and volunteers safely and transparently.
           </p>
+          <InstallAppButton tone="dark" className="pt-2" />
         </div>
 
         <div>

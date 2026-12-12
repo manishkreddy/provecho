@@ -48,16 +48,25 @@ const TOTAL_STEPS = 7;
 const DRAFT_KEY = 'provecho:donate-draft';
 const HOUR = 3600_000;
 
+// The photo comes first: snapping the food is the quickest way to start, and the rest
+// of the form is filled in around it (the photo stays in view on the next steps).
 const STEP_TITLES = [
+  'Start with a photo of the food',
   'What food are you sharing?',
   'How much is there?',
   'When was it made, and how long is it safe?',
   'Storage and allergens',
   'Where should it be picked up?',
-  'Add a photo',
   'Check and publish',
 ];
-const STEP_SHORT = ['Food', 'Amount', 'Freshness', 'Safety', 'Pickup', 'Photo', 'Review'];
+const STEP_SHORT = ['Photo', 'Food', 'Amount', 'Freshness', 'Safety', 'Pickup', 'Review'];
+const PHOTO_STEP = 1;
+/** Steps with required fields, checked again before publishing. */
+const FIRST_FORM_STEP = 2;
+const LAST_FORM_STEP = 6;
+/** Saved drafts from before the photo moved to the front used the old step numbers. */
+const DRAFT_VERSION = 2;
+const OLD_TO_NEW_STEP: Record<number, number> = { 1: 2, 2: 3, 3: 4, 4: 5, 5: 6, 6: 1, 7: 7 };
 
 const CATEGORIES = [
   { slug: 'cooked-meals', label: 'Meals', unit: 'portions', form: 'cooked', Icon: Utensils },
@@ -172,6 +181,16 @@ const EMPTY: DraftForm = {
   safetyConfirmed: false,
 };
 
+/** The photo preview only ever uses a browser-made `blob:` address for the donor's own file. */
+function isBlobUrl(url: string) {
+  return url.startsWith('blob:');
+}
+
+/** `src` for a preview image: the `blob:` address, or nothing if it is anything else. */
+function previewSrc(url: string) {
+  return isBlobUrl(url) ? url : undefined;
+}
+
 function toLocalInput(d: Date) {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -223,7 +242,10 @@ export default function DonateFoodPage() {
         if (saved.form?.vegetarian && !restored.dietType) restored.dietType = 'vegetarian';
         if (restored.categorySlug === 'fresh-produce') restored.categorySlug = 'vegetables';
         setForm(restored);
-        if (saved.step) setStep(Math.min(Math.max(1, saved.step), TOTAL_STEPS));
+        if (saved.step) {
+          const savedStep = saved.v === DRAFT_VERSION ? saved.step : OLD_TO_NEW_STEP[saved.step] ?? 1;
+          setStep(Math.min(Math.max(1, savedStep), TOTAL_STEPS));
+        }
         setNotice('We restored your saved draft.');
       }
     } catch {
@@ -275,12 +297,12 @@ export default function DonateFoodPage() {
 
   const validate = (s: number): string | null => {
     switch (s) {
-      case 1:
-        return form.title.trim().length < 3 ? 'Please tell us the name of the food.' : null;
       case 2:
+        return form.title.trim().length < 3 ? 'Please tell us the name of the food.' : null;
+      case 3:
         if (!form.foodForm) return 'Please say whether the food is cooked, raw or packaged.';
         return form.quantity < 1 ? 'Please add how much food there is.' : null;
-      case 3:
+      case 4:
         if (Number.isNaN(preparedAt.getTime())) return 'Please choose when the food was prepared.';
         if (preparedAt.getTime() > Date.now() + 5 * 60_000) return 'The preparation time can’t be in the future.';
         if (!safeUntil || Number.isNaN(safeUntil.getTime())) return 'Please choose until when the food is safe to eat.';
@@ -294,13 +316,13 @@ export default function DonateFoodPage() {
           if (end.getTime() <= Date.now()) return 'The pickup time must end later than now.';
         }
         return null;
-      case 4:
+      case 5:
         if (!form.dietType) return 'Please choose vegetarian, vegan, contains egg or non-vegetarian.';
         if (!form.storage) return 'Please choose how the food is stored.';
         if (!form.noAllergens && form.allergens.length === 0)
           return 'Please choose any allergens, or "None of these".';
         return null;
-      case 5:
+      case 6:
         if (!form.exactAddress.trim()) return 'Please add the pickup address.';
         if (!form.approximateArea.trim()) return 'Please add the area name, for example Indiranagar.';
         return null;
@@ -324,7 +346,7 @@ export default function DonateFoodPage() {
 
   const saveDraft = () => {
     try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({ form, step }));
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ v: DRAFT_VERSION, form, step }));
       setNotice('Draft saved on this device. You can come back and finish later.');
     } catch {
       setNotice('Could not save the draft on this device.');
@@ -371,8 +393,14 @@ export default function DonateFoodPage() {
       setStepError('Please choose a photo (JPG or PNG).');
       return;
     }
+    const url = URL.createObjectURL(file);
+    if (!isBlobUrl(url)) {
+      URL.revokeObjectURL(url);
+      setStepError('This photo could not be shown. Please try another one.');
+      return;
+    }
     if (photo) URL.revokeObjectURL(photo.url);
-    setPhoto({ file, url: URL.createObjectURL(file) });
+    setPhoto({ file, url });
     setStepError(null);
   };
 
@@ -419,7 +447,7 @@ export default function DonateFoodPage() {
       setSubmitError('Please confirm the food safety check before publishing.');
       return;
     }
-    for (let s = 1; s <= 5; s++) {
+    for (let s = FIRST_FORM_STEP; s <= LAST_FORM_STEP; s++) {
       const err = validate(s);
       if (err) {
         setSubmitError(`Step ${s}: ${err}`);
@@ -579,11 +607,91 @@ export default function DonateFoodPage() {
         )}
 
         <div ref={panelRef} className="card p-6 sm:p-9 space-y-6 shadow-[0_24px_50px_rgba(28,36,31,0.06)]">
-          <h1 ref={headingRef} tabIndex={-1} className="text-[clamp(1.9rem,3.6vw,2.6rem)] text-provecho-text outline-none">
-            {STEP_TITLES[step - 1]}
-          </h1>
+          <div className="flex items-start justify-between gap-4">
+            <h1 ref={headingRef} tabIndex={-1} className="text-[clamp(1.9rem,3.6vw,2.6rem)] text-provecho-text outline-none">
+              {STEP_TITLES[step - 1]}
+            </h1>
+            {photo && step !== PHOTO_STEP && step !== TOTAL_STEPS && (
+              <button
+                type="button"
+                onClick={() => goTo(PHOTO_STEP)}
+                className="shrink-0 w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden ring-2 ring-provecho-border hover:ring-provecho-primary"
+                aria-label="Your food photo. Change photo"
+                title="Change photo"
+              >
+                <img src={previewSrc(photo.url)} alt="" className="w-full h-full object-cover" />
+              </button>
+            )}
+          </div>
 
-          {step === 1 && (
+          {step === PHOTO_STEP && (
+            <div className="space-y-4">
+              <label
+                htmlFor="photo-pick"
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  onPhoto(e.dataTransfer.files?.[0]);
+                }}
+                className="relative flex flex-col items-center justify-center gap-3 min-h-[280px] rounded-[24px] border-2 border-dashed border-provecho-borderStrong bg-provecho-tint cursor-pointer overflow-hidden hover:border-provecho-primary focus-within:outline focus-within:outline-[3px] focus-within:outline-provecho-primary focus-within:outline-offset-[3px]"
+              >
+                {photo ? (
+                  <img src={previewSrc(photo.url)} alt="Preview of your food photo" className="absolute inset-0 w-full h-full object-cover" />
+                ) : (
+                  <>
+                    <span className="w-16 h-16 rounded-full bg-provecho-primary text-white flex items-center justify-center">
+                      <Camera className="w-8 h-8" aria-hidden="true" />
+                    </span>
+                    <span className="font-bold text-lg">Snap the food to get started</span>
+                    <span className="text-sm text-provecho-muted text-center px-6">
+                      Tap here to choose a photo, or drag one in. A photo helps receivers decide quickly.
+                    </span>
+                  </>
+                )}
+                {/* Gallery or files: no `capture`, so phones offer both the camera and saved photos. */}
+                <input
+                  id="photo-pick"
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={(e) => {
+                    onPhoto(e.target.files?.[0]);
+                    e.target.value = ''; // so picking the same photo again still works
+                  }}
+                />
+              </label>
+              <div className="flex flex-wrap gap-3">
+                {/* Opens the back camera straight away on phones; on computers it acts like the picker above. */}
+                <label htmlFor="photo-camera" className="btn-primary cursor-pointer focus-within:outline focus-within:outline-[3px] focus-within:outline-provecho-primary focus-within:outline-offset-[3px]">
+                  <Camera className="w-5 h-5" aria-hidden="true" />
+                  {photo ? 'Retake photo' : 'Take a photo'}
+                  <input
+                    id="photo-camera"
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    className="sr-only"
+                    onChange={(e) => {
+                    onPhoto(e.target.files?.[0]);
+                    e.target.value = ''; // so picking the same photo again still works
+                  }}
+                  />
+                </label>
+                {photo && (
+                  <button type="button" className="btn-secondary" onClick={() => setConfirmRemovePhoto(true)}>
+                    Remove photo
+                  </button>
+                )}
+              </div>
+              <p className="text-sm text-provecho-muted leading-relaxed">
+                Photos are public. Show only the food: no people, faces, house numbers, vehicle plates or documents.
+                Before upload we remove hidden data such as the location your camera saved in the photo. No photo to
+                hand? Skip this step; you can come back to it before you publish.
+              </p>
+            </div>
+          )}
+
+          {step === 2 && (
             <div className="space-y-5">
               <div>
                 <label htmlFor="title" className="block font-semibold mb-2">
@@ -615,7 +723,7 @@ export default function DonateFoodPage() {
             </div>
           )}
 
-          {step === 2 && (
+          {step === 3 && (
             <div className="space-y-6">
               <fieldset>
                 <legend className="font-semibold mb-3">Type of food</legend>
@@ -708,7 +816,7 @@ export default function DonateFoodPage() {
             </div>
           )}
 
-          {step === 3 && (
+          {step === 4 && (
             <div className="space-y-6">
               <fieldset>
                 <legend className="font-semibold mb-3">When was it prepared?</legend>
@@ -826,7 +934,7 @@ export default function DonateFoodPage() {
             </div>
           )}
 
-          {step === 4 && (
+          {step === 5 && (
             <div className="space-y-6">
               <fieldset>
                 <legend className="font-semibold mb-3">Vegetarian or not?</legend>
@@ -909,7 +1017,7 @@ export default function DonateFoodPage() {
             </div>
           )}
 
-          {step === 5 && (
+          {step === 6 && (
             <div className="space-y-5">
               <div className="flex items-start gap-3 rounded-2xl bg-provecho-light text-provecho-primaryDark px-4 py-4">
                 <Lock className="w-5 h-5 mt-0.5 shrink-0" aria-hidden="true" />
@@ -976,52 +1084,18 @@ export default function DonateFoodPage() {
             </div>
           )}
 
-          {step === 6 && (
-            <div className="space-y-4">
-              <label
-                htmlFor="photo"
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  onPhoto(e.dataTransfer.files?.[0]);
-                }}
-                className="relative flex flex-col items-center justify-center gap-3 min-h-[260px] rounded-[24px] border-2 border-dashed border-provecho-borderStrong bg-provecho-tint cursor-pointer overflow-hidden hover:border-provecho-primary focus-within:outline focus-within:outline-[3px] focus-within:outline-provecho-primary focus-within:outline-offset-[3px]"
-              >
-                {photo ? (
-                  <img src={photo.url} alt="Preview of your food photo" className="absolute inset-0 w-full h-full object-cover" />
-                ) : (
-                  <>
-                    <span className="w-16 h-16 rounded-full bg-provecho-primary text-white flex items-center justify-center">
-                      <Camera className="w-8 h-8" aria-hidden="true" />
-                    </span>
-                    <span className="font-bold text-lg">Take or choose a photo</span>
-                    <span className="text-sm text-provecho-muted">or drag a photo here. Optional, but it helps receivers.</span>
-                  </>
-                )}
-                <input
-                  id="photo"
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  className="sr-only"
-                  onChange={(e) => onPhoto(e.target.files?.[0])}
-                />
-              </label>
-              <p className="text-sm text-provecho-muted leading-relaxed">
-                Photos are public. Show only the food: no people, faces, house numbers, vehicle plates or documents.
-                Before upload we remove hidden data such as the location your camera saved in the photo.
-              </p>
-              {photo && (
-                <button type="button" className="btn-secondary" onClick={() => setConfirmRemovePhoto(true)}>
-                  Remove photo
-                </button>
-              )}
-            </div>
-          )}
-
           {step === 7 && (
             <div className="space-y-6">
               <p className="text-provecho-muted">This is exactly what verified receivers will see:</p>
+              {!photo && (
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl bg-provecho-tint px-4 py-3 text-sm">
+                  <Camera className="w-4 h-4 text-provecho-primary" aria-hidden="true" />
+                  Listings with a photo are easier for receivers to trust.
+                  <button type="button" onClick={() => goTo(PHOTO_STEP)} className="font-semibold text-provecho-primary underline underline-offset-2">
+                    Add a photo
+                  </button>
+                </p>
+              )}
               <div className="max-w-sm">
                 <FoodCard listing={previewListing} preview headingLevel="h2" />
               </div>
@@ -1080,7 +1154,7 @@ export default function DonateFoodPage() {
             </button>
             {step < TOTAL_STEPS && (
               <button type="button" onClick={() => goTo(step + 1)} className="btn-primary">
-                {step === 6 && !photo ? 'Skip for now' : 'Continue'}
+                {step === PHOTO_STEP && !photo ? 'Skip for now' : 'Continue'}
                 <ChevronRight className="w-5 h-5" aria-hidden="true" />
               </button>
             )}
