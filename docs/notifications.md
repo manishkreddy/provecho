@@ -75,9 +75,35 @@ Email queue records are deleted after 30 days (`retention-rules.ts`).
 Every minute (in-process without Redis, a BullMQ job with it): release timed-out requests, expire donations, send pickup
 reminders. Nearby alerts go out when a donation is published (`ListingsService.createListing`).
 
+## Push (Firebase Cloud Messaging)
+
+Migration: `database/migrations/013_push_notifications.sql`. Code: `backend/src/notifications/push.service.ts`.
+
+Push is a third channel next to in-app and email, built the same way. A trigger on `notifications` queues a row in
+`push_outbox` for every notification that survived the person's preferences, if they have `push_enabled` and an
+`fcm_token`. So every event in the table above can reach a phone or browser, with the same switches, and new code still only
+calls `notifyUsers`.
+
+A worker sends the queue every 15 seconds with `firebase-admin`:
+
+- The device token is read when sending, so a changed or removed token is never used.
+- A token Firebase reports as unregistered or invalid is removed from the person's preferences.
+- Other errors are retried twice more, then marked `failed`.
+- Push is for "now": anything queued for more than 15 minutes is dropped (`skipped`). Finished rows are deleted after 24 hours.
+- Without Firebase set up, queued pushes are marked `skipped`, so turning it on later sends nothing old.
+- Tapping a push opens the notification's page on the site (first `FRONTEND_URL` origin).
+
+| Variable | Meaning |
+|----------|---------|
+| `FIREBASE_SERVICE_ACCOUNT_JSON` | The Firebase service account key, as one line of JSON. Leave empty to keep push off |
+| `DISABLE_PUSH_JOB=true` | Stop the worker |
+
+A device registers with `PATCH /notifications/preferences` and `{ "pushEnabled": true, "fcmToken": "..." }`. Admins can
+check `GET /admin/push/status` (Firebase on or off, devices registered, last 24 hours of results).
+
 ## Not done
 
-- Phone push (FCM): the old PR 1 code was never finished on the site.
+- The site doesn't ask for push permission or send a device token yet, so push (below) reaches nobody until it does.
 - SMS and WhatsApp.
 - Kannada and Hindi text for notifications and emails.
 - Per-event email switches (today email is one switch).

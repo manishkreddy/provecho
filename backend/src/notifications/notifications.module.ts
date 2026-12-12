@@ -22,6 +22,7 @@ import { InventoryModule, InventoryService, runScheduledWork } from '../inventor
 import { REDIS_URL } from '../common/redis-config';
 import { Roles, RolesGuard } from '../common/roles.guard';
 import { EmailWorker } from './email.service';
+import { PushWorker } from './push.service';
 
 class UpdatePrefsDto {
   @IsOptional() @IsBoolean() inAppEnabled?: boolean;
@@ -222,6 +223,31 @@ export class EmailAdminController {
   }
 }
 
+@ApiTags('admin')
+@ApiBearerAuth()
+@UseGuards(SupabaseJwtGuard, RolesGuard)
+@Roles('admin')
+@Controller('admin/push')
+export class PushAdminController {
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly push: PushWorker,
+  ) {}
+
+  @Get('status')
+  async status() {
+    const { rows } = await this.db.query(
+      `SELECT status, COUNT(*)::int AS n FROM push_outbox WHERE created_at > NOW() - INTERVAL '24 hours' GROUP BY status`,
+    );
+    const last24h: Record<string, number> = { queued: 0, sent: 0, failed: 0, skipped: 0 };
+    for (const r of rows) last24h[r.status] = r.n;
+    const { rows: devices } = await this.db.query(
+      `SELECT COUNT(*)::int AS n FROM notification_preferences WHERE push_enabled AND fcm_token IS NOT NULL`,
+    );
+    return { configured: this.push.isConfigured(), devices: devices[0].n, last24h };
+  }
+}
+
 const bullImports = REDIS_URL
   ? [InventoryModule, BullModule.registerQueue({ name: 'provecho-jobs' })]
   : [InventoryModule];
@@ -232,7 +258,7 @@ const bullProviders = REDIS_URL
 
 @Module({
   imports: bullImports,
-  controllers: [NotificationsController, EmailAdminController],
-  providers: [...bullProviders, EmailWorker],
+  controllers: [NotificationsController, EmailAdminController, PushAdminController],
+  providers: [...bullProviders, EmailWorker, PushWorker],
 })
 export class NotificationsModule {}
