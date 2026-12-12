@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Post, Put, Req, UseGuards, Module, BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Put, Req, Res, StreamableFile, UploadedFile, UseGuards, UseInterceptors, Module, BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
@@ -8,7 +9,6 @@ import {
   IsNumber,
   IsOptional,
   IsString,
-  IsUrl,
   Max,
   MaxLength,
   Min,
@@ -23,6 +23,12 @@ export const RECEIVER_ORG_TYPES = ['ngo', 'orphanage', 'shelter', 'old_age_home'
 import { DatabaseService } from '../common/database.service';
 import { SupabaseJwtGuard } from '../common/supabase-jwt.guard';
 import { Roles, RolesGuard } from '../common/roles.guard';
+import { DOCUMENT_KINDS, DocumentsService, MAX_DOCUMENT_BYTES } from './documents.service';
+
+class UploadDocumentDto {
+  @IsIn([...DOCUMENT_KINDS])
+  kind!: string;
+}
 
 class CreateOrganizationDto {
   @IsString()
@@ -59,12 +65,6 @@ class CreateOrganizationDto {
   @Max(180)
   longitude!: number;
 
-  @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(10)
-  @IsUrl({ protocols: ['https'], require_protocol: true }, { each: true })
-  @MaxLength(1000, { each: true })
-  verificationDocUrls?: string[];
 
   @IsOptional()
   @IsNumber()
@@ -102,7 +102,39 @@ class CreateOrganizationDto {
 @UseGuards(SupabaseJwtGuard, RolesGuard)
 @Controller('organizations')
 export class OrganizationsController {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(private readonly db: DatabaseService, private readonly documents: DocumentsService) {}
+
+  // ---- Verification documents: private, never a public link ----
+
+  @Get('mine/documents')
+  listMyDocuments(@Req() req: any) {
+    return this.documents.listMine(req.user.id);
+  }
+
+  @Post('mine/documents')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_DOCUMENT_BYTES, files: 1 } }))
+  addMyDocument(@Req() req: any, @Body() dto: UploadDocumentDto, @UploadedFile() file: any) {
+    return this.documents.add(req.user.id, dto.kind, file);
+  }
+
+  @Delete('mine/documents/:id')
+  removeMyDocument(@Req() req: any, @Param('id', ParseUUIDPipe) id: string) {
+    return this.documents.removeMine(req.user.id, id);
+  }
+
+  /** The owner, or an admin, opens one file. */
+  @Get('documents/:id/file')
+  async openDocument(@Req() req: any, @Param('id', ParseUUIDPipe) id: string, @Res({ passthrough: true }) res: any) {
+    const doc = await this.documents.open(req.user, id);
+    res.set({
+      'Content-Type': doc.content_type,
+      'Content-Disposition': `inline; filename="${encodeURIComponent(doc.file_name)}"`,
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+    });
+    return new StreamableFile(doc.content);
+  }
 
   @Get('mine')
   async getMyOrganization(@Req() req: any) {
@@ -149,7 +181,7 @@ export class OrganizationsController {
           dto.exactAddress.trim(),
           dto.longitude,
           dto.latitude,
-          dto.verificationDocUrls ?? [],
+          [],
         ],
       );
       await saveReceiverProfile(client, req.user.id, rows[0].id, dto);
@@ -263,5 +295,7 @@ async function audit(client: Client, userId: string, action: string, orgId: stri
 
 @Module({
   controllers: [OrganizationsController],
+  providers: [DocumentsService],
+  exports: [DocumentsService],
 })
 export class OrganizationsModule {}

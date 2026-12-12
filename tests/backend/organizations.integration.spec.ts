@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, NotFoundException } from '@nes
 import { Pool } from 'pg';
 import { DatabaseService } from '../../backend/src/common/database.service';
 import { OrganizationsController } from '../../backend/src/organizations/organizations.module';
+import { DocumentsService } from '../../backend/src/organizations/documents.service';
 import { TEST_DATABASE_URL, TestDatabase, createTestDatabase, insertUser } from './helpers/test-database';
 
 const describeDb = TEST_DATABASE_URL ? describe : describe.skip;
@@ -19,7 +20,7 @@ describeDb('Receiver organisation sign-up (Postgres)', () => {
     pool = testDb.pool;
     process.env.DATABASE_URL = testDb.url;
     db = new DatabaseService();
-    orgs = new OrganizationsController(db);
+    orgs = new OrganizationsController(db, new DocumentsService(db));
     adminId = await insertUser(pool, 'admin');
   });
   afterAll(async () => {

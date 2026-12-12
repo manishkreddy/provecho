@@ -69,6 +69,10 @@ export class PrivacyService {
                 verification_status, verification_doc_urls, created_at, updated_at
          FROM organizations WHERE owner_user_id = $1`,
       ),
+      verification_documents: await q(
+        `SELECT id, kind, file_name, content_type, size_bytes, created_at
+         FROM verification_documents WHERE owner_user_id = $1 ORDER BY created_at`,
+      ),
       donor_profile: await q(
         `SELECT donor_type, donor_category, donor_subtype, display_name, public_area, city, about, is_public,
                 default_pickup_area, default_exact_address,
@@ -236,6 +240,7 @@ export class PrivacyService {
          WHERE owner_user_id = $1`,
         [user.id],
       );
+      await client.query(`DELETE FROM verification_documents WHERE owner_user_id = $1`, [user.id]);
       await client.query(
         `UPDATE volunteers
          SET base_location = NULL, area_label = NULL, vehicle_details = NULL, is_available = FALSE, updated_at = NOW()

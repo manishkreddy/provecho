@@ -2,7 +2,7 @@
 
 Provecho runs on Supabase Postgres with PostGIS. The schema is built only by the
 SQL files in `database/migrations/`, applied in number order. This file was
-generated from those migrations on 12 December 2026 (001 to 011); regenerate the
+generated from those migrations on 12 December 2026 (001 to 012); regenerate the
 table list when a migration adds columns.
 
 ## Rules that apply to every table
@@ -36,6 +36,7 @@ table list when a migration adds columns.
 | 009_cost_model | Cost settings, packaging, cost agreements on pickups, delivery fund ledger |
 | 010_privacy_security | `users.deleted_at`, `consent_records`, `food_listings.address_redacted_at`, audit log indexes |
 | 011_notifications | `notification_types`, `email_outbox`, `notifications.dedupe_key`, `notification_preferences.email_enabled`, and two triggers that apply preferences and queue emails |
+| 012_verification_documents | `verification_documents`: private files for organisation verification (RLS on, no public grants) |
 
 ## Important functions and triggers
 
@@ -73,6 +74,7 @@ Columns in table order. `geography` columns are WGS84 points.
 | `delivery_fund_entries` | id uuid, entry_type text, amount numeric, sponsor_name text, pickup_id uuid, note text, recorded_by uuid, created_at timestamptz |
 | `donor_profiles` | id uuid, user_id uuid, organization_id uuid, donor_type text, default_pickup_area text, default_exact_address text, default_location geography, total_donations_count integer, total_portions_donated numeric, average_rating numeric, created_at timestamptz, updated_at timestamptz, donor_category text, donor_subtype text, display_name text, public_area text, city text, about text, is_public boolean, profile_completed_at timestamptz |
 | `email_outbox` | id uuid, notification_id uuid, user_id uuid, subject text, body text, action_url text, status text, attempts smallint, last_error text, created_at timestamptz, sent_at timestamptz |
+| `verification_documents` | id uuid, organization_id uuid, owner_user_id uuid, kind text, file_name text, content_type text, size_bytes integer, content bytea, created_at timestamptz |
 | `event_notices` | id uuid, organizer_user_id uuid, title text, event_type text, city text, approximate_area text, expected_surplus_portions integer, event_end_at timestamptz, notes text, created_at timestamptz |
 | `food_categories` | id uuid, slug text, name_en text, name_kn text, name_hi text, icon_name text, default_shelf_life_hours integer, is_active boolean, created_at timestamptz |
 | `food_listings` | id uuid, donor_user_id uuid, organization_id uuid, category_id uuid, title text, description text, total_quantity numeric, available_quantity numeric, reserved_quantity numeric, collected_quantity numeric, quantity_unit text, prepared_at timestamptz, safe_until timestamptz, city text, approximate_area text, exact_pickup_address text, pickup_instructions text, location geography, image_urls ARRAY, dietary_tags ARRAY, status listing_status, is_demo boolean, created_at timestamptz, updated_at timestamptz, batch_id uuid, food_form text, packing_style text, diet_type text, servings_estimate integer, pickup_window_start timestamptz, pickup_window_end timestamptz, address_redacted_at timestamptz |

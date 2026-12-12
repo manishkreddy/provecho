@@ -86,7 +86,7 @@ export default function PrivacyPage() {
               </td>
             </tr>
             <tr>
-              <td>Organisation details for receivers: name, registration number, address, location, and documents you submit</td>
+              <td>Organisation details for receivers: name, registration number, address, location, and documents you submit (kept private: only you and the Provecho team can open them, and each view by the team is logged)</td>
               <td>When a receiver organisation applies to join</td>
               <td>To check that the organisation is genuine before it can request food.</td>
             </tr>

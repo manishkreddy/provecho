@@ -24,7 +24,7 @@ amounts of personal data.
 | Money | No payments are processed; delivery fund is an admin-entered ledger with balance checks and append-only entries. |
 | Audit trail | Admin decisions (verification, suspension, volunteer vetting, incidents, cost settings, fund entries, disputes), data exports, account deletions and retention runs are logged; admins can browse and filter the log. |
 | Monitoring | Rule-based security alerts in the admin console: wrong handover codes, many cancelled requests, repeatedly reported users, donors with repeated safety reports, old delivery problems, admins without two-step sign-in, bursts of suspensions. |
-| Supply chain | Dependabot (weekly, grouped), CodeQL (JavaScript/TypeScript and Python), CI runs type checks, 126 backend tests and the production build on every PR; `main` is protected and needs green checks. |
+| Supply chain | Dependabot (weekly, grouped), CodeQL (JavaScript/TypeScript and Python), CI runs type checks, 137 backend tests and the production build on every PR; `main` is protected and needs green checks. |
 
 ## Dependency scan (12 Dec 2026)
 
@@ -39,7 +39,7 @@ amounts of personal data.
 |---|---------|------|---------------|
 | 1 | Two-step sign-in is optional until an admin sets it up | Medium | The one live admin should set it up now; then set `ADMIN_MFA_REQUIRED=true` on Render. |
 | 2 | Some admin endpoints return more columns than the screens use | Low | Narrow the selects when those screens are next changed. |
-| 3 | No private bucket for verification documents | Low (no upload yet) | Create a private bucket with signed URLs before adding document upload. |
+| 3 | Verification documents are stored in the database, not object storage | Low | Fine for a few thousand organisations (3 MB x 5 files each). Move to a private Supabase Storage bucket with signed links if volume grows or virus scanning is added. |
 | 4 | Render free plan: no log retention or alerting outside the dashboard | Low | Add an uptime/error monitor when moving off the free plan. |
 | 5 | Expiry job without Redis runs in-process; a sleeping free instance delays it | Low | Searches and claims already ignore expired food; upgrade the plan or add Redis. |
 | 6 | Email notifications are built but off until SMTP is configured | Low (availability) | Set `SMTP_*` on Render with a sender on your own domain (SPF/DKIM). Emails already exclude addresses and codes. |

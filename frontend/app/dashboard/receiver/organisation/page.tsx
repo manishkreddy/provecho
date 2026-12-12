@@ -8,6 +8,7 @@ import { BadgeCheck, Clock, Loader2, Lock, Search, ShieldAlert } from 'lucide-re
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { FormAlert } from '@/components/FormAlert';
+import { VerificationDocuments } from '@/components/VerificationDocuments';
 import { apiRequest } from '@/services/api';
 import { BENGALURU_CENTRE } from '@/lib/listings';
 import { RECEIVER_TYPES } from '@/lib/receivers';
@@ -358,6 +359,7 @@ export default function ReceiverOrganisationPage() {
                 {!org ? 'Send for verification' : org.verification_status === 'rejected' ? 'Send for checking again' : 'Save changes'}
               </button>
             </form>
+            {org && <VerificationDocuments disabled={locked} />}
           </>
         )}
       </main>

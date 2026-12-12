@@ -114,6 +114,17 @@ See `docs/PERSONAL_DATA_SECURITY.md` and `docs/SECURITY_AUDIT.md`.
 - Admin: `GET /admin/audit-logs?action=&actorId=&before=&limit=`, `GET /admin/security-alerts`, `GET /admin/users/search?q=&role=&includeDeleted=`, `GET /admin/privacy/retention`, `POST /admin/privacy/retention/run`.
 - Admin sessions that need the authenticator code get `403 {code: "mfa_required"}` on every route except `/auth/me` and `/users/me/*`.
 
+## Verification documents (Phase 9)
+
+| Method and path | Who | What |
+|---|---|---|
+| `GET /organizations/mine/documents` | owner | List own documents (no contents). |
+| `POST /organizations/mine/documents` | owner | Upload one file (multipart: `kind`, `file`). PDF/JPG/PNG, max 3 MB, five per organisation. |
+| `DELETE /organizations/mine/documents/:id` | owner | Remove a document. |
+| `GET /organizations/documents/:id/file` | owner or admin | Download one file. Admin views are audit-logged. |
+
+`GET /admin/organizations/pending` now includes each organisation's `documents` (metadata only).
+
 ## Notifications and email (Phase 8)
 
 See `docs/notifications.md`.
