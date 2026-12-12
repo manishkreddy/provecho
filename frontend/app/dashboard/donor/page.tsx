@@ -37,6 +37,15 @@ const EDITABLE = ['draft', 'active', 'partially_claimed'];
 
 const MIN = 60_000;
 
+/**
+ * Pending requests first, fair-share ones (no food recently) at the top of
+ * those, then everything else newest first as the API sends it.
+ */
+function fairOrder(claims: any[]) {
+  const rank = (c: any) => (c.status === 'pending' ? (c.receiver_fair_share ? 0 : 1) : 2);
+  return claims.map((c, i) => ({ c, i })).sort((a, b) => rank(a.c) - rank(b.c) || a.i - b.i).map((x) => x.c);
+}
+
 /** Sample incoming requests from fictional receivers, shown only when signed out. */
 function demoClaims() {
   const now = Date.now();
@@ -252,7 +261,12 @@ export default function DonorDashboardPage() {
             <p className="text-sm text-provecho-muted py-4">{T('No requests yet. Publish a donation to connect with nearby shelters.')}</p>
           ) : (
             <div className="divide-y divide-emerald-100">
-              {claims.map((claim) => (
+              {claims.some((c) => c.status === 'pending' && c.receiver_fair_share) && (
+                <p className="text-xs text-provecho-muted pb-3">
+                  {T("Requests marked Fair share come from places that haven't had food recently. If you can't serve everyone, please consider them first.")}
+                </p>
+              )}
+              {fairOrder(claims).map((claim) => (
                 <div key={claim.id} className="py-4 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
@@ -270,6 +284,21 @@ export default function DonorDashboardPage() {
                     <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-provecho-light text-provecho-primary capitalize">
                       {T(claim.status)}
                     </span>
+                    {claim.status === 'pending' && claim.receiver_fair_share && (
+                      <span
+                        className="inline-block mt-1 ml-2 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200"
+                        title={T("Fair share: this place hasn't had food through Provecho in the last 7 days.")}
+                      >
+                        {claim.receiver_days_since_food == null
+                          ? T('Fair share: first food through Provecho')
+                          : trf(lang, 'Fair share: no food for {n} days', { n: claim.receiver_days_since_food })}
+                      </span>
+                    )}
+                    {claim.status === 'pending' && claim.receiver_collections_30d > 0 && (
+                      <p className="text-xs text-provecho-muted mt-1">
+                        {trf(lang, 'Got food {n} times in the last 30 days', { n: claim.receiver_collections_30d })}
+                      </p>
+                    )}
                   </div>
                   {claim.status === 'pending' && (
                     <div className="flex items-center gap-2">

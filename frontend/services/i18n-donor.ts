@@ -128,6 +128,16 @@ export const DONOR_KN: Record<string, string> = {
     'ನೋಡಿ',
   'Edit':
     'ಬದಲಿಸಿ',
+  'Fair share: this place hasn\'t had food through Provecho in the last 7 days.':
+    'ನ್ಯಾಯಯುತ ಪಾಲು: ಈ ಸ್ಥಳಕ್ಕೆ ಕಳೆದ 7 ದಿನಗಳಲ್ಲಿ Provecho ಮೂಲಕ ಆಹಾರ ಸಿಕ್ಕಿಲ್ಲ.',
+  'Fair share: first food through Provecho':
+    'ನ್ಯಾಯಯುತ ಪಾಲು: Provecho ಮೂಲಕ ಮೊದಲ ಆಹಾರ',
+  'Fair share: no food for {n} days':
+    'ನ್ಯಾಯಯುತ ಪಾಲು: {n} ದಿನಗಳಿಂದ ಆಹಾರ ಸಿಕ್ಕಿಲ್ಲ',
+  'Got food {n} times in the last 30 days':
+    'ಕಳೆದ 30 ದಿನಗಳಲ್ಲಿ {n} ಬಾರಿ ಆಹಾರ ಪಡೆದಿದೆ',
+  'Requests marked Fair share come from places that haven\'t had food recently. If you can\'t serve everyone, please consider them first.':
+    'ನ್ಯಾಯಯುತ ಪಾಲು ಎಂದು ಗುರುತಿಸಿದ ವಿನಂತಿಗಳು ಇತ್ತೀಚೆಗೆ ಆಹಾರ ಸಿಗದ ಸ್ಥಳಗಳಿಂದ ಬಂದಿವೆ. ಎಲ್ಲರಿಗೂ ನೀಡಲು ಸಾಧ್ಯವಾಗದಿದ್ದರೆ, ದಯವಿಟ್ಟು ಮೊದಲು ಅವರನ್ನು ಪರಿಗಣಿಸಿ.',
 };
 
 export const DONOR_HI: Record<string, string> = {
@@ -255,4 +265,14 @@ export const DONOR_HI: Record<string, string> = {
     'देखें',
   'Edit':
     'बदलें',
+  'Fair share: this place hasn\'t had food through Provecho in the last 7 days.':
+    'उचित हिस्सा: इस जगह को पिछले 7 दिनों में Provecho से खाना नहीं मिला है।',
+  'Fair share: first food through Provecho':
+    'उचित हिस्सा: Provecho से पहली बार खाना',
+  'Fair share: no food for {n} days':
+    'उचित हिस्सा: {n} दिनों से खाना नहीं मिला',
+  'Got food {n} times in the last 30 days':
+    'पिछले 30 दिनों में {n} बार खाना मिला',
+  'Requests marked Fair share come from places that haven\'t had food recently. If you can\'t serve everyone, please consider them first.':
+    'उचित हिस्सा वाले अनुरोध उन जगहों से हैं जिन्हें हाल में खाना नहीं मिला। अगर आप सबको नहीं दे सकते, तो कृपया पहले इन्हें देखें।',
 };

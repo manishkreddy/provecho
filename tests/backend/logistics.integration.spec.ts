@@ -293,4 +293,56 @@ describeDb('Logistics: volunteer deliveries (Postgres)', () => {
     expect(profile).toEqual(expect.objectContaining({ area_label: 'Koramangala', service_radius_km: 8, vehicle_type: 'car', profile_ready: true }));
     expect((await pickups.getVolunteerTasks(req)).can_see_open_tasks).toBe(true);
   });
+
+  it('gives the volunteer and a self-pickup receiver map points only once they may see the address', async () => {
+    const v = await volunteer();
+    const d = await volunteerDelivery();
+    const req = as(v, 'volunteer');
+    const offer = (await pickups.getVolunteerTasks(req)).available.find((t: any) => t.id === d.pickupId)!;
+    expect(offer.pickup_lat).toBeUndefined();
+    await pickups.acceptVolunteerTask(req, d.pickupId);
+    const mine = (await pickups.getVolunteerTasks(req)).assigned.find((t: any) => t.id === d.pickupId)!;
+    expect(mine.drop_lat).toBeCloseTo(13.0234, 4);
+    expect(mine.drop_lng).toBeCloseTo(77.6408, 4);
+    expect(typeof mine.pickup_lat).toBe('number');
+
+    // Self pickup: no point while the request is pending, the exact point once accepted.
+    const donorId = await insertUser(pool, 'donor');
+    const listingId = await insertListing(pool, donorId, { quantity: 20 });
+    const r = await insertReceiver(pool);
+    const c = await claims.createClaim(r.userId, { listingId, requestedQuantity: 2, idempotencyKey: randomUUID(), deliveryMode: 'self_pickup' });
+    const pending = (await claims.getMyClaims(r.userId, 'receiver')).find((x: any) => x.id === c.claim_id)!;
+    expect(pending.pickup_lat).toBeNull();
+    await claims.acceptClaim(donorId, c.claim_id);
+    const accepted = (await claims.getMyClaims(r.userId, 'receiver')).find((x: any) => x.id === c.claim_id)!;
+    expect(typeof accepted.pickup_lat).toBe('number');
+    expect(typeof accepted.own_lat).toBe('number');
+  });
+
+  it('flags requests from receivers who have not had food recently as a fair share', async () => {
+    const donorId = await insertUser(pool, 'donor');
+    const listingId = await insertListing(pool, donorId, { quantity: 20 });
+    const fresh = await insertReceiver(pool);
+    const servedToday = await insertReceiver(pool);
+    const servedLongAgo = await insertReceiver(pool);
+    for (const [r, sql] of [
+      [servedToday, `NOW() - INTERVAL '2 hours'`],
+      [servedLongAgo, `NOW() - INTERVAL '10 days'`],
+    ] as const) {
+      await pool.query(
+        `INSERT INTO receiver_profiles (user_id, organization_id, last_received_at) VALUES ($1, $2, ${sql})`,
+        [r.userId, r.orgId],
+      );
+    }
+    const ids: Record<string, string> = {};
+    for (const [name, r] of Object.entries({ fresh, servedToday, servedLongAgo })) {
+      ids[name] = (await claims.createClaim(r.userId, { listingId, requestedQuantity: 2, idempotencyKey: randomUUID() })).claim_id;
+    }
+    const view = await claims.getMyClaims(donorId, 'donor');
+    const byId = (id: string) => view.find((c: any) => c.id === id)!;
+    expect(byId(ids.fresh)).toEqual(expect.objectContaining({ receiver_fair_share: true, receiver_days_since_food: null }));
+    expect(byId(ids.servedToday)).toEqual(expect.objectContaining({ receiver_fair_share: false, receiver_days_since_food: 0 }));
+    expect(byId(ids.servedLongAgo)).toEqual(expect.objectContaining({ receiver_fair_share: true, receiver_days_since_food: 10 }));
+    expect(view.length).toBe(3);
+  });
 });
