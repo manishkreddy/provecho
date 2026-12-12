@@ -1,3 +1,6 @@
+import { tr, trf } from '@/services/i18n-labels';
+import type { LanguageCode } from '@/services/i18n';
+
 /** Delivery cost labels. Mirrors backend/src/costs/cost-rules.ts. */
 
 export type CostArrangement = 'volunteer' | 'receiver' | 'donor' | 'shared' | 'community_fund' | 'admin_subsidy';
@@ -63,4 +66,13 @@ export function whoPays(arrangement: string | null | undefined, sharePct?: numbe
     default:
       return 'Not agreed yet';
   }
+}
+
+/** whoPays() in the chosen language, including the shared-percentage line. */
+export function whoPaysIn(lang: LanguageCode, arrangement: string | null | undefined, sharePct?: number | null): string {
+  if (arrangement === 'shared') {
+    const donor = sharePct ?? 50;
+    return trf(lang, 'Shared: donor {donor}%, receiver {receiver}%', { donor, receiver: 100 - donor });
+  }
+  return tr(lang, whoPays(arrangement, sharePct));
 }

@@ -11,7 +11,7 @@ import { ReportPickupProblem } from '@/components/ReportPickupProblem';
 import { apiRequest } from '@/services/api';
 import { BENGALURU_CENTRE } from '@/lib/listings';
 import { VEHICLE_LABEL, VEHICLE_OPTIONS, formatKm } from '@/lib/logistics';
-import { rupees, whoPays } from '@/lib/costs';
+import { rupees, whoPaysIn } from '@/lib/costs';
 import { useApp } from '@/components/AppContext';
 import { localeFor, tr, trf } from '@/services/i18n-labels';
 import type { LanguageCode } from '@/services/i18n';
@@ -354,7 +354,7 @@ export default function VolunteerDashboardPage() {
                       {t.food_title} ({t.requested_quantity} {t.quantity_unit})
                     </p>
                     <p className="text-sm text-provecho-muted">
-                      {T(whoPays(t.cost_arrangement))}
+                      {whoPaysIn(lang, t.cost_arrangement)}
                       {t.cost_arrangement && t.cost_arrangement !== 'volunteer' && t.est_fuel_cost > 0
                         ? trf(lang, ': you can claim about {amount} fuel after delivery (by motor vehicle)', { amount: rupees(t.est_fuel_cost) })
                         : ''}
@@ -485,7 +485,7 @@ export default function VolunteerDashboardPage() {
                       </span>
                     </p>
                     <p className="text-sm text-provecho-muted">
-                      {T(whoPays(t.cost_arrangement))}
+                      {whoPaysIn(lang, t.cost_arrangement)}
                       {t.cost_arrangement && t.cost_arrangement !== 'volunteer' && t.est_fuel_cost > 0 ? trf(lang, ' • fuel about {amount}', { amount: rupees(t.est_fuel_cost) }) : ''}
                     </p>
                   </div>

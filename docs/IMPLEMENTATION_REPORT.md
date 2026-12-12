@@ -21,8 +21,9 @@ live Supabase project first.
 | 11. Receiver dashboard in Kannada and Hindi | this PR | none | My food requests, pickup tracker, delivery status, handover code and "report a problem" (shared with the donor and volunteer dashboards) in Kannada and Hindi; a test checks every text has both. Cost panel and review form still English |
 | 12. Donor dashboard in Kannada and Hindi | this PR | none | Donor dashboard (profile card, requests, volunteer line, pickup code, your donations, statuses) in Kannada and Hindi; a test checks every text has both. Safety reviews, ratings panels, cost panel and edit form still English |
 | 13. Volunteer dashboard in Kannada and Hindi | this PR | none | Volunteer dashboard (profile form, tasks, codes, costs, past deliveries) in Kannada and Hindi; a test checks every text has both. Server error messages, the "shared" cost wording with percentages, and the cost panel stay English |
+| 14. Cost panel and review form in Kannada and Hindi, account menu | this PR | none | Cost panel, "Rate this donation" form, star labels and cost options in Kannada and Hindi (tested). The top bar now shows "My dashboard" and a sign-out button when someone is signed in, instead of always "Sign in" |
 
-## Spec coverage after Phase 13
+## Spec coverage after Phase 14
 
 Built: Parts 1–9 core flows (roles, donor categories, listings with safety
 declarations, Find Food, reviews and badges, logistics, cost model as records),
