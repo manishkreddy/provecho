@@ -19,6 +19,8 @@ import { DonorBadges } from '@/components/DonorBadges';
 import { RatingSummaryCard, ReviewList } from '@/components/DonorRating';
 import { Stars } from '@/components/Stars';
 import { ratingNote } from '@/lib/reviews';
+import { useApp } from '@/components/AppContext';
+import { localeFor, tr, trf } from '@/services/i18n-labels';
 
 const STATUS_LABEL: Record<string, string> = {
   draft: 'Draft',
@@ -59,6 +61,8 @@ function demoClaims() {
 }
 
 export default function DonorDashboardPage() {
+  const { t, lang } = useApp();
+  const T = (s: string) => tr(lang, s);
   const [listings, setListings] = useState<any[]>([]);
   const [claims, setClaims] = useState<any[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
@@ -86,6 +90,24 @@ export default function DonorDashboardPage() {
     loadData();
   }, []);
 
+  const ratingText = (r: any) => {
+    if (!r || r.count === 0) return T('No reviews yet');
+    const n = trf(lang, r.count === 1 ? '{count} review' : '{count} reviews', { count: r.count });
+    const note = ratingNote(r);
+    return note.startsWith('New:') ? trf(lang, 'New: {n} so far', { n }) : trf(lang, 'from {n}', { n });
+  };
+
+  const requestedLine = (claim: any) => {
+    const [before, after] = trf(lang, 'Requested {qty} of {title}', { qty: '\u0000', title: claim.listing_title }).split('\u0000');
+    return (
+      <>
+        {before}
+        <strong>{claim.requested_quantity} {claim.quantity_unit}</strong>
+        {after}
+      </>
+    );
+  };
+
   const handleDecision = async (claimId: string, action: 'accept' | 'reject') => {
     if (demo) {
       setClaims((cs) =>
@@ -111,9 +133,9 @@ export default function DonorDashboardPage() {
       <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-[clamp(2.2rem,4vw,3rem)] text-provecho-text">Donor Dashboard</h1>
+            <h1 className="text-[clamp(2.2rem,4vw,3rem)] text-provecho-text">{T('Donor Dashboard')}</h1>
             <p className="text-sm text-provecho-muted mt-1">
-              Manage your surplus food listings and approve requests from verified Food Receivers.
+              {T('Manage your surplus food listings and approve requests from verified Food Receivers.')}
             </p>
           </div>
           <Link
@@ -121,28 +143,28 @@ export default function DonorDashboardPage() {
             className="touch-target px-6 py-3.5 rounded-full bg-provecho-primary text-white font-bold flex items-center gap-2 shadow-sm hover:bg-provecho-primaryDark transition"
           >
             <PlusCircle className="w-5 h-5" aria-hidden="true" />
-            <span>Donate Food</span>
+            <span>{t.navDonateFood}</span>
           </Link>
         </div>
 
         {notice && (
           <div role="status" className="p-4 rounded-2xl bg-provecho-light border border-emerald-200 text-provecho-primary text-sm">
-            {notice}
+            {T(notice)}
           </div>
         )}
 
         {!demo && me && me.trust === 'profile_incomplete' && (
           <div role="status" className="p-5 rounded-3xl bg-provecho-accentTint text-provecho-accentText flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="font-bold">Finish your donor profile to publish food</p>
-              <p className="text-sm">Tell receivers who you are: a restaurant, caterer, hostel, hotel, household or other donor.</p>
+              <p className="font-bold">{T('Finish your donor profile to publish food')}</p>
+              <p className="text-sm">{T('Tell receivers who you are: a restaurant, caterer, hostel, hotel, household or other donor.')}</p>
             </div>
-            <Link href="/dashboard/donor/profile" className="btn-primary">Set up profile</Link>
+            <Link href="/dashboard/donor/profile" className="btn-primary">{T('Set up profile')}</Link>
           </div>
         )}
 
         {!demo && me && me.trust !== 'profile_incomplete' && (
-          <section aria-label="Your donor profile" className="card p-5 flex flex-wrap items-center justify-between gap-3">
+          <section aria-label={T('Your donor profile')} className="card p-5 flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
               <p className="font-bold text-lg flex flex-wrap items-center gap-2">
                 {me.display_name}
@@ -150,13 +172,13 @@ export default function DonorDashboardPage() {
                   <VerifiedDonorBadge />
                 ) : (
                   <span className="rounded-full bg-provecho-tint border border-provecho-border px-2.5 py-1 text-xs font-semibold">
-                    {TRUST_TEXT[me.trust as keyof typeof TRUST_TEXT]?.label}
+                    {T(TRUST_TEXT[me.trust as keyof typeof TRUST_TEXT]?.label ?? '')}
                   </span>
                 )}
               </p>
               <p className="text-sm text-provecho-muted">
-                {donorCategoryLabel(me.donor_category)} • {me.public_area}
-                {me.active_listing_limit ? ` • up to ${me.active_listing_limit} open donations at a time` : ''}
+                {T(donorCategoryLabel(me.donor_category))} • {me.public_area}
+                {me.active_listing_limit ? ` • ${trf(lang, 'up to {n} open donations at a time', { n: me.active_listing_limit })}` : ''}
               </p>
               <p className="flex flex-wrap items-center gap-2 text-sm">
                 {me.rating?.count > 0 && (
@@ -165,19 +187,19 @@ export default function DonorDashboardPage() {
                     <strong>{Number(me.rating.average).toFixed(1)}</strong>
                   </>
                 )}
-                <span className="text-provecho-muted">{ratingNote(me.rating)}</span>
+                <span className="text-provecho-muted">{ratingText(me.rating)}</span>
               </p>
               <DonorBadges badges={me.badges} />
             </div>
             <div className="flex flex-wrap gap-2">
               {me.is_public && (
-                <Link href={`/donors/${me.id}`} className="btn-secondary !py-2.5">Public profile</Link>
+                <Link href={`/donors/${me.id}`} className="btn-secondary !py-2.5">{T('Public profile')}</Link>
               )}
               <Link href="/dashboard/donor/profile" className="btn-secondary !py-2.5">
-                <UserCog className="w-4 h-4" aria-hidden="true" /> Edit profile
+                <UserCog className="w-4 h-4" aria-hidden="true" /> {T('Edit profile')}
               </Link>
               <Link href="/dashboard/donor/report" className="btn-secondary !py-2.5">
-                <FileText className="w-4 h-4" aria-hidden="true" /> Reports &amp; certificates
+                <FileText className="w-4 h-4" aria-hidden="true" /> {T('Reports & certificates')}
               </Link>
             </div>
           </section>
@@ -193,14 +215,14 @@ export default function DonorDashboardPage() {
         )}
 
         {/* Impact Summary */}
-        <section aria-label="Donor impact summary" className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <section aria-label={T('Donor impact summary')} className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="bg-white rounded-2xl p-5 border border-emerald-100 flex items-center gap-4">
             <div className="w-12 h-12 rounded-xl bg-provecho-light text-provecho-primary flex items-center justify-center">
               <Package className="w-6 h-6" aria-hidden="true" />
             </div>
             <div>
               <p className="text-2xl font-extrabold">{listings.filter((l) => l.is_claimable).length}</p>
-              <p className="text-xs text-provecho-muted font-medium">Active Donations</p>
+              <p className="text-xs text-provecho-muted font-medium">{T('Active Donations')}</p>
             </div>
           </div>
           <div className="bg-white rounded-2xl p-5 border border-emerald-100 flex items-center gap-4">
@@ -209,7 +231,7 @@ export default function DonorDashboardPage() {
             </div>
             <div>
               <p className="text-2xl font-extrabold">{claims.filter((c) => c.status === 'pending').length}</p>
-              <p className="text-xs text-provecho-muted font-medium">Pending Requests</p>
+              <p className="text-xs text-provecho-muted font-medium">{T('Pending Requests')}</p>
             </div>
           </div>
           <div className="bg-white rounded-2xl p-5 border border-emerald-100 flex items-center gap-4">
@@ -218,16 +240,16 @@ export default function DonorDashboardPage() {
             </div>
             <div>
               <p className="text-2xl font-extrabold">{me ? me.completed_donations : listings.filter((l) => l.completed_requests > 0).length}</p>
-              <p className="text-xs text-provecho-muted font-medium">Completed Donations</p>
+              <p className="text-xs text-provecho-muted font-medium">{T('Completed Donations')}</p>
             </div>
           </div>
         </section>
 
         {/* Pending Requests */}
         <section className="bg-white rounded-3xl border border-emerald-100 p-6 space-y-4">
-          <h2 className="text-xl font-bold">Incoming Food Requests</h2>
+          <h2 className="text-xl font-bold">{T('Incoming Food Requests')}</h2>
           {claims.length === 0 ? (
-            <p className="text-sm text-provecho-muted py-4">No requests yet. Publish a donation to connect with nearby shelters.</p>
+            <p className="text-sm text-provecho-muted py-4">{T('No requests yet. Publish a donation to connect with nearby shelters.')}</p>
           ) : (
             <div className="divide-y divide-emerald-100">
               {claims.map((claim) => (
@@ -238,15 +260,15 @@ export default function DonorDashboardPage() {
                       {claim.receiver_org_name}
                       {claim.is_demo && (
                         <span className="rounded-full bg-provecho-tint text-provecho-muted border border-provecho-border px-2 py-0.5 text-xs font-semibold">
-                          Demo Data
+                          {T('Demo Data')}
                         </span>
                       )}
                     </p>
                     <p className="text-sm text-provecho-muted">
-                      Requested <strong>{claim.requested_quantity} {claim.quantity_unit}</strong> of {claim.listing_title}
+                      {requestedLine(claim)}
                     </p>
                     <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-provecho-light text-provecho-primary capitalize">
-                      {claim.status}
+                      {T(claim.status)}
                     </span>
                   </div>
                   {claim.status === 'pending' && (
@@ -257,7 +279,7 @@ export default function DonorDashboardPage() {
                         className="touch-target px-4 py-2 rounded-xl bg-provecho-primary text-white text-sm font-semibold flex items-center gap-1.5"
                       >
                         <Check className="w-4 h-4" aria-hidden="true" />
-                        <span>Accept</span>
+                        <span>{T('Accept')}</span>
                       </button>
                       <button
                         type="button"
@@ -265,7 +287,7 @@ export default function DonorDashboardPage() {
                         className="touch-target px-4 py-2 rounded-xl border border-red-200 text-red-700 text-sm font-semibold flex items-center gap-1.5"
                       >
                         <X className="w-4 h-4" aria-hidden="true" />
-                        <span>Decline</span>
+                        <span>{T('Decline')}</span>
                       </button>
                     </div>
                   )}
@@ -273,18 +295,20 @@ export default function DonorDashboardPage() {
                 {['accepted', 'completed'].includes(claim.status) && claim.delivery_mode === 'volunteer' && (
                   <>
                     <p className="text-sm text-provecho-muted">
-                      {deliveryStatusLabel(claim.status, claim.pickup_status, 'volunteer', claim.cost_ready)}
+                      {T(deliveryStatusLabel(claim.status, claim.pickup_status, 'volunteer', claim.cost_ready))}
                       {claim.volunteer_first_name && ['volunteer_assigned', 'en_route'].includes(claim.pickup_status)
-                        ? `: ${claim.volunteer_first_name} will collect it${
-                            claim.volunteer_vehicle_type ? ` by ${VEHICLE_LABEL[claim.volunteer_vehicle_type]?.toLowerCase() ?? 'vehicle'}` : ''
-                          }${claim.volunteer_vehicle_details ? ` (${claim.volunteer_vehicle_details})` : ''}.`
-                        : '.'}
+                        ? `${trf(lang, ': {name} will collect it', { name: claim.volunteer_first_name })}${
+                          claim.volunteer_vehicle_type
+                            ? trf(lang, ' by {vehicle}', { vehicle: T(VEHICLE_LABEL[claim.volunteer_vehicle_type] ?? 'vehicle').toLowerCase() })
+                            : ''
+                        }${claim.volunteer_vehicle_details ? ` (${claim.volunteer_vehicle_details})` : ''}.`
+        : '.'}
                     </p>
                     {claim.pickup_code && (
                       <HandoverCode
                         code={claim.pickup_code}
-                        label="Pickup code for the volunteer"
-                        hint="Give this to the volunteer when you hand over the food. It confirms they collected it."
+                        label={T('Pickup code for the volunteer')}
+                        hint={T('Give this to the volunteer when you hand over the food. It confirms they collected it.')}
                       />
                     )}
                     {claim.pickup_id && !claim.is_demo && ['confirmed', 'volunteer_assigned', 'en_route', 'picked_up', 'delivered'].includes(claim.pickup_status) && (
@@ -305,8 +329,8 @@ export default function DonorDashboardPage() {
                 )}
                 {claim.pickup_status === 'disputed' && (
                   <p role="status" className="rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 px-4 py-3 text-sm">
-                    <strong>On hold:</strong> a problem was reported{claim.dispute_reason ? ` ("${claim.dispute_reason}")` : ''}. The
-                    Provecho team will contact you.
+                    <strong>{T('On hold:')}</strong> {T('a problem was reported')}{claim.dispute_reason ? ` ("${claim.dispute_reason}")` : ''}.{' '}
+                    {T('The Provecho team will contact you.')}
                   </p>
                 )}
                 {claim.pickup_id && ['confirmed', 'volunteer_assigned', 'en_route', 'picked_up'].includes(claim.pickup_status) && !claim.is_demo && (
@@ -319,10 +343,11 @@ export default function DonorDashboardPage() {
         </section>
         {!demo && (
           <section className="bg-white rounded-3xl border border-emerald-100 p-6 space-y-4">
-            <h2 className="text-xl font-bold">Your donations</h2>
+            <h2 className="text-xl font-bold">{T('Your donations')}</h2>
             {listings.length === 0 ? (
               <p className="text-sm text-provecho-muted py-4">
-                Nothing yet. <Link href="/donate" className="font-semibold underline">Donate food</Link> to get started.
+                {T('Nothing yet.')}{' '}
+                <Link href="/donate" className="font-semibold underline">{T('Donate food')}</Link> {T('to get started.')}
               </p>
             ) : (
               <ul className="divide-y divide-emerald-100">
@@ -332,20 +357,20 @@ export default function DonorDashboardPage() {
                       <p className="font-bold">{l.title}</p>
                       <p className="text-sm text-provecho-muted">
                         {l.category_name} • {Number(l.total_quantity)} {l.quantity_unit}
-                        {l.quantity_delivered > 0 ? ` • ${l.quantity_delivered} collected` : ''} •{' '}
-                        {new Date(l.created_at).toLocaleDateString('en-IN')}
+                        {l.quantity_delivered > 0 ? ` • ${trf(lang, '{n} collected', { n: l.quantity_delivered })}` : ''} •{' '}
+                        {new Date(l.created_at).toLocaleDateString(localeFor(lang))}
                       </p>
                       <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-provecho-light text-provecho-primary">
-                        {l.status === 'active' && !l.is_claimable ? 'Past pickup time' : STATUS_LABEL[l.status] ?? l.status}
+                        {l.status === 'active' && !l.is_claimable ? T('Past pickup time') : T(STATUS_LABEL[l.status] ?? l.status)}
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
                       {l.status !== 'draft' && (
-                        <Link href={`/food/${l.id}`} className="btn-secondary !py-2 text-sm">View</Link>
+                        <Link href={`/food/${l.id}`} className="btn-secondary !py-2 text-sm">{T('View')}</Link>
                       )}
                       {EDITABLE.includes(l.status) && (
                         <button type="button" className="btn-secondary !py-2 text-sm" onClick={() => setEditing(l)}>
-                          <Pencil className="w-4 h-4" aria-hidden="true" /> Edit
+                          <Pencil className="w-4 h-4" aria-hidden="true" /> {T('Edit')}
                         </button>
                       )}
                     </div>

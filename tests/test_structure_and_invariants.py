@@ -72,6 +72,34 @@ class TestProvechoDesignInvariants(unittest.TestCase):
                     f"No {name} text for filter label: {text}",
                 )
 
+    def test_donor_dashboard_texts_are_translated(self):
+        """Every text the donor dashboard shows through T()/trf() or from its label tables has Kannada and Hindi."""
+        import re
+
+        fe = ROOT / "frontend"
+        page = (fe / "app/dashboard/donor/page.tsx").read_text(encoding="utf-8")
+        english = set()
+        for m in re.finditer(r"(?<![A-Za-z0-9_])(?:T|trf)\((?:lang, )?'((?:[^'\\\n]|\\.)*)'", page):
+            english.add(m.group(1).replace("\\'", "'"))
+        english |= set(re.findall(r"STATUS_LABEL[^=]*=\s*\{(.*?)\};", page, re.S) and re.findall(r": '([^']+)'", re.search(r"STATUS_LABEL[^=]*=\s*\{(.*?)\};", page, re.S).group(1)))
+        donors = (fe / "lib/donors.ts").read_text(encoding="utf-8")
+        english |= set(re.findall(r"label: '([^']+)'", donors.split("TRUST_TEXT", 1)[1].split("};", 1)[0]))
+        english |= {"Restaurant", "Catering service", "Hostel or PG", "Hotel", "Household", "Other donor", "Donor"}
+        english |= {"pending", "accepted", "rejected", "completed", "No reviews yet", "{count} review", "{count} reviews"}
+        self.assertGreater(len(english), 40)
+        tables = (fe / "services/i18n-donor.ts").read_text(encoding="utf-8")
+        labels = (fe / "services/i18n-labels.ts").read_text(encoding="utf-8")
+        receiver = (fe / "services/i18n-receiver.ts").read_text(encoding="utf-8")
+        blocks = {
+            "kn": tables.split("DONOR_KN", 1)[1].split("DONOR_HI", 1)[0] + receiver.split("RECEIVER_KN", 1)[1].split("RECEIVER_HI", 1)[0] + labels.split("const KN", 1)[1].split("const HI", 1)[0],
+            "hi": tables.split("DONOR_HI", 1)[1] + receiver.split("RECEIVER_HI", 1)[1] + labels.split("const HI", 1)[1].split("const TABLES", 1)[0],
+        }
+        for lang, block in blocks.items():
+            for text in sorted(english):
+                esc = text.replace("\\", "\\\\").replace("'", "\\'")
+                if not re.search(r"(^|\n)\s*'" + re.escape(esc) + r"':", block):
+                    self.fail(f"{lang} translation missing for donor dashboard text: {text!r}")
+
     def test_receiver_dashboard_texts_are_translated(self):
         """Every text the receiver dashboard and its shared panels show through tr()/T()/trf() has Kannada and Hindi."""
         import re

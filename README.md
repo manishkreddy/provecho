@@ -11,7 +11,7 @@ Provecho is a production-oriented, accessible, multi-role food donation and redi
 - **Atomic Inventory & Claims**: PostgreSQL row-level locking (`SELECT ... FOR UPDATE`), idempotency keys, reservation expiry, and automatic claim release prevent over-claiming.
 - **Geospatial Search & Matching Engine**: PostGIS `GEOGRAPHY(POINT, 4326)` queries with weighted receiver ranking (`0.40 × Urgency + 0.25 × Distance + 0.20 × Capacity + 0.15 × Fairness`).
 - **Background Jobs & Realtime**: Redis + BullMQ workers for food expiry, claim timeouts, no-show handling, and notification retries, paired with Supabase Realtime & optional Firebase Cloud Messaging push notifications.
-- **Optional Python ML Service**: FastAPI service scaffold for future demand forecasting, spoilage-risk estimation, and OR-Tools route optimization (only activated once real labelled data is collected).
+- **Optional Python ML Service**: FastAPI service with rule-based baselines for daily demand forecasting (same-weekday average) and multi-stop pickup route ordering (nearest neighbour + 2-opt). No trained models yet: XGBoost/LightGBM forecasting, spoilage-risk estimation and OR-Tools routing come once real labelled data is collected.
 
 ---
 
@@ -39,7 +39,7 @@ provecho/
 │       ├── analytics/      # City-wise & platform impact metrics
 │       ├── admin/          # Verification approvals, moderation, audit logs
 │       └── common/         # Guards, filters, rate-limiting, Supabase/DB services
-├── ml-service/             # Optional FastAPI + scikit-learn + XGBoost + OR-Tools service
+├── ml-service/             # Optional FastAPI service: rule-based demand forecast + route ordering
 ├── database/
 │   ├── migrations/         # PostgreSQL + PostGIS SQL migrations (18 core tables + RLS)
 │   └── seed/               # Clearly labelled demonstration seed data
@@ -100,6 +100,29 @@ pip install -r requirements.txt
 uvicorn api.main:app --reload --port 8000
 ```
 
+The service is stateless: callers send the data, nothing is read from the database. Both endpoints are rule-based baselines, not trained models.
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /health` | Liveness, and `models_trained: false`. |
+| `POST /forecast/demand` | Daily demand forecast. Body: `history` (list of `{date, count}`, one per day, missing days count as 0), `horizon_days` (1–28, default 7), `lookback_weeks` (default 8). Each forecast day is the mean of the same weekday over the last `lookback_weeks` weeks, with an 80% interval from their spread. Fewer than 28 days of history returns `status: "insufficient_data"`. |
+| `POST /routes/optimize` | Orders up to 50 pickup/drop stops for one volunteer run. Body: `stops` (list of `{id, lat, lng}`, unique ids), optional `start` (`{lat, lng}`; if omitted the first stop is the fixed start), `return_to_start` (default false). Uses nearest neighbour then 2-opt on straight-line (haversine) distance, and returns `ordered_stop_ids`, `total_distance_km` and `input_order_distance_km`. Road distance, time windows, capacity and pickup-before-drop constraints are not modelled. |
+
+Example:
+```bash
+curl -s localhost:8000/routes/optimize -H 'content-type: application/json' -d '{
+  "start": {"lat": 12.9716, "lng": 77.5946},
+  "stops": [{"id": "a", "lat": 12.93, "lng": 77.62}, {"id": "b", "lat": 12.98, "lng": 77.60}]
+}'
+```
+
+Run the ML service tests:
+```bash
+cd ml-service
+pip install -r requirements-dev.txt
+python -m unittest
+```
+
 ### 6. Run the Tests
 ```bash
 cd backend
@@ -108,7 +131,7 @@ npm run typecheck
 # drop their own database on it. Without TEST_DATABASE_URL they are skipped.
 TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres npm test
 ```
-CI (`.github/workflows/ci.yml`) runs the backend type check and tests against a PostGIS service, the frontend production build, and the repo invariant checks on every pull request.
+CI (`.github/workflows/ci.yml`) runs the backend type check and tests against a PostGIS service, the frontend production build, the ML service tests, and the repo invariant checks on every pull request.
 
 ---
 
