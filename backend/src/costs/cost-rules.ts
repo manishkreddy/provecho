@@ -39,9 +39,14 @@ export function mileageFor(settings: CostSettings, vehicle: string): number | nu
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-/** Estimated road distance (km) for a straight-line distance, counting the return trip if configured. */
-export function routeKm(straightKm: number, settings: CostSettings): number {
-  return round2(straightKm * Number(settings.road_distance_factor) * (settings.round_trip ? 2 : 1));
+/**
+ * Estimated road distance (km), counting the return trip if configured.
+ * Uses the routed one-way road distance when a routing service gave one,
+ * otherwise straight-line distance x the admin's road distance factor.
+ */
+export function routeKm(straightKm: number, settings: CostSettings, roadKm?: number | null): number {
+  const oneWay = roadKm != null && Number.isFinite(roadKm) ? roadKm : straightKm * Number(settings.road_distance_factor);
+  return round2(oneWay * (settings.round_trip ? 2 : 1));
 }
 
 /** Estimated fuel cost in rupees. Zero for bicycles. */

@@ -34,8 +34,10 @@ Not built yet:
   `SMTP_*` on Render. Phone push code (PR 1) was never finished on the site.
 - **Online payments for the delivery fund.** Needs a payment provider, KYC and
   legal advice (80G, FCRA). The owner chose "record only" for now.
-- **Road distances and routing.** Distances are straight-line; ml-service
-  routing (PR 2) is not wired in.
+- **Road distances and routing.** Pickup fuel estimates and volunteer trip
+  distances use OpenRouteService road distances once `ORS_API_KEY` is set on
+  Render (straight-line fallback otherwise). Find Food and task lists stay
+  straight-line; multi-stop route planning (ml-service) is not wired in.
 - **Kannada and Hindi** for the donor and volunteer dashboards, the cost panel, the review form, the donate form and the admin screens. Notification titles and text are written by the server in English and are not translated yet.
 - **Legal pages** are drafts with placeholders (entity, grievance officer,
   dates) and need a lawyer's review (`docs/legal-compliance.md`).

@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { randomInt } from 'crypto';
 import { DatabaseService } from '../common/database.service';
+import { roadDistanceKm } from '../common/road-distance';
 import { COST_AGREED_SQL, COST_ARRANGEMENTS, CostArrangement } from '../costs/cost-rules';
 import { recomputePickupEstimate, releaseFundAllocation, setReimbursementOnDelivery } from '../costs/costs.service';
 
@@ -315,16 +316,36 @@ export class LogisticsService {
     return rows[0];
   }
 
+  /** One-way road distance (km) from the listing to the receiver, or null to use straight-line distance. */
+  private async roadTripKm(pickupId: string): Promise<number | null> {
+    const { rows } = await this.db.query(
+      `SELECT ST_Y(fl.location::geometry) AS from_lat, ST_X(fl.location::geometry) AS from_lng,
+              ST_Y(o.location::geometry) AS to_lat, ST_X(o.location::geometry) AS to_lng
+       FROM pickups p
+       JOIN claims c ON c.id = p.claim_id
+       JOIN food_listings fl ON fl.id = c.listing_id
+       JOIN organizations o ON o.id = c.receiver_org_id
+       WHERE p.id = $1`,
+      [pickupId],
+    );
+    const r = rows[0];
+    if (!r || r.from_lat == null || r.to_lat == null) return null;
+    return roadDistanceKm({ lat: Number(r.from_lat), lng: Number(r.from_lng) }, { lat: Number(r.to_lat), lng: Number(r.to_lng) });
+  }
+
   async acceptTask(userId: string, pickupId: string) {
     const v = await this.requireVerifiedVolunteer(userId);
     if (!v.is_available) throw new BadRequestException('Set yourself as available before taking a task.');
+    // Road distance is looked up before the transaction so a slow routing
+    // service never holds row locks. Null means straight-line distance.
+    const tripKm = await this.roadTripKm(pickupId);
     return this.db.withTransaction(async (client) => {
       const { rows } = await client.query(
         `UPDATE pickups p
          SET volunteer_user_id = $2, is_direct_collection = FALSE, status = 'volunteer_assigned',
              volunteer_assigned_at = NOW(), pickup_code = $3, delivery_code = $4,
              pickup_code_attempts = 0, delivery_code_attempts = 0,
-             distance_km = ROUND((ST_Distance(fl.location, o.location) / 1000)::numeric, 2),
+             distance_km = COALESCE($5::numeric, ROUND((ST_Distance(fl.location, o.location) / 1000)::numeric, 2)),
              updated_at = NOW()
          FROM claims c, food_listings fl, organizations o
          WHERE p.id = $1 AND p.delivery_mode = 'volunteer' AND p.volunteer_user_id IS NULL AND p.status = 'confirmed'
@@ -333,7 +354,7 @@ export class LogisticsService {
            AND fl.id = c.listing_id AND fl.status <> 'suspended' AND fl.safe_until > NOW()
            AND o.id = c.receiver_org_id
          RETURNING p.id, p.status, p.claim_id, c.receiver_user_id, fl.donor_user_id, fl.title`,
-        [pickupId, userId, newCode(), newCode()],
+        [pickupId, userId, newCode(), newCode(), tripKm],
       );
       if (rows.length === 0) throw new BadRequestException('Task is already assigned or unavailable');
       const r = rows[0];
