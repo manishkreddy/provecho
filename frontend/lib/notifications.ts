@@ -1,0 +1,50 @@
+export interface AppNotification {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  action_url: string | null;
+  is_read: boolean;
+  important: boolean | null;
+  created_at: string;
+}
+
+export interface NotificationPrefs {
+  in_app_enabled: boolean;
+  email_enabled: boolean;
+  claim_updates: boolean;
+  pickup_reminders: boolean;
+  nearby_food_alerts: boolean;
+  email_configured: boolean;
+}
+
+export type NotificationTone = 'safety' | 'delivery' | 'request' | 'money' | 'reminder' | 'info';
+
+/** Groups types for the icon colour. Unknown types are shown as plain info. */
+export function toneFor(type: string): NotificationTone {
+  if (type.startsWith('food_safety') || type === 'pickup_problem' || type === 'task_cancelled') return 'safety';
+  if (['pickup_reminder', 'expiring_soon'].includes(type)) return 'reminder';
+  if (type.startsWith('cost_') || type === 'reimbursement_recorded' || type === 'community_fund') return 'money';
+  if (['collected', 'picked_up', 'delivered', 'volunteer_assigned', 'volunteer_released', 'new_volunteer_task', 'no_show'].includes(type)) return 'delivery';
+  if (type.startsWith('request_') || type.startsWith('listing_') || type === 'new_nearby_food') return 'request';
+  return 'info';
+}
+
+export const TONE_CLASS: Record<NotificationTone, string> = {
+  safety: 'bg-red-50 text-red-800',
+  delivery: 'bg-sky-50 text-sky-800',
+  request: 'bg-emerald-50 text-emerald-800',
+  money: 'bg-amber-50 text-amber-800',
+  reminder: 'bg-orange-50 text-orange-800',
+  info: 'bg-slate-100 text-slate-700',
+};
+
+export function timeAgo(iso: string, now = Date.now()): string {
+  const mins = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60000));
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins} min ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
+  const days = Math.round(hours / 24);
+  return `${days} day${days === 1 ? '' : 's'} ago`;
+}

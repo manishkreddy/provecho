@@ -14,9 +14,10 @@ live Supabase project first.
 | 4. Find Food | #35 | none | Combined filters, search suggestions, five sort orders, paging, saved receiver preferences, recommendations with reasons |
 | 5. Logistics | #36 | 008 | Self pickup or volunteer delivery, volunteer area/radius/vehicle, task offers and declines, pickup and delivery codes, delivery problems and admin resolution, logistics dashboard |
 | 6. Cost model | #37 | 009 | Fuel and packaging estimates, who-pays arrangements and agreements gating volunteer offers, volunteer reimbursement records, community delivery fund ledger, public `/delivery-fund` page |
-| 7. Privacy, security, docs | this PR | 010 | Account deletion, data download, server-side consent records, daily retention clean-up, admin two-step sign-in, audit log viewer, security alerts, people search/suspend, the six spec documents |
+| 7. Privacy, security, docs | #38 | 010 | Account deletion, data download, server-side consent records, daily retention clean-up, admin two-step sign-in, audit log viewer, security alerts, people search/suspend, the six spec documents |
+| 8. Notifications | this PR | 011 | A notification for every request and delivery step, pickup reminders, nearby food alerts, preferences enforced in the database, notification bell and settings page, email queue and SMTP worker (off until configured) |
 
-## Spec coverage after Phase 7
+## Spec coverage after Phase 8
 
 Built: Parts 1–9 core flows (roles, donor categories, listings with safety
 declarations, Find Food, reviews and badges, logistics, cost model as records),
@@ -26,8 +27,8 @@ safety incident system.
 
 Not built yet:
 
-- **Email notifications** (Part 14). Only in-app notifications exist; phone
-  push code (PR 1) was never finished on the site. Needs an email provider.
+- **Email sending** (Part 14). Built in Phase 8 and off until the owner sets
+  `SMTP_*` on Render. Phone push code (PR 1) was never finished on the site.
 - **Online payments for the delivery fund.** Needs a payment provider, KYC and
   legal advice (80G, FCRA). The owner chose "record only" for now.
 - **Road distances and routing.** Distances are straight-line; ml-service
@@ -39,7 +40,7 @@ Not built yet:
 
 ## Testing
 
-- Backend: 111 Jest tests (unit and Postgres integration with PostGIS), run in
+- Backend: 126 Jest tests (unit and Postgres integration with PostGIS), run in
   CI on every pull request, covering claims and concurrency, donors, reviews,
   Find Food, logistics, costs, incidents, privacy and the auth guards.
 - Frontend: type check and production build in CI; screens checked with
@@ -61,6 +62,6 @@ Not built yet:
 - [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md)
 - [SECURITY_AUDIT.md](SECURITY_AUDIT.md)
 - [PERSONAL_DATA_SECURITY.md](PERSONAL_DATA_SECURITY.md)
-- [LOGISTICS_WORKFLOW.md](LOGISTICS_WORKFLOW.md) and [cost-model.md](cost-model.md)
+- [LOGISTICS_WORKFLOW.md](LOGISTICS_WORKFLOW.md), [cost-model.md](cost-model.md) and [notifications.md](notifications.md)
 - [FOOD_SAFETY_GUIDELINES.md](FOOD_SAFETY_GUIDELINES.md) and [food-safety-incidents.md](food-safety-incidents.md)
 - [api/API_OVERVIEW.md](api/API_OVERVIEW.md), [deployment.md](deployment.md), [legal-compliance.md](legal-compliance.md)

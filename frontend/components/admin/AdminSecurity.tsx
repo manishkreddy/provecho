@@ -11,6 +11,7 @@ const RULE_LABEL: Record<string, string> = {
   handoverCodesDays: 'Pickup and delivery codes after a handover ends',
   taskDeclinesDays: 'Tasks a volunteer passed on',
   listingEventsDays: 'Background listing events',
+  emailQueueDays: 'Email queue records',
   exactAddressDays: 'Exact pickup address and GPS of finished donations (area kept)',
   auditLogDays: 'Admin audit log',
 };
@@ -21,6 +22,7 @@ const RESULT_LABEL: Record<string, string> = {
   task_declines_deleted: 'task passes deleted',
   listing_events_deleted: 'listing events deleted',
   addresses_blurred: 'addresses blurred',
+  emails_deleted: 'email records deleted',
   audit_logs_deleted: 'audit entries deleted',
 };
 
@@ -30,14 +32,16 @@ const fmt = (d: string) => new Date(d).toLocaleString('en-IN', { day: 'numeric',
 export function AdminSecurity() {
   const [alerts, setAlerts] = useState<any[] | null>(null);
   const [retention, setRetention] = useState<any>(null);
+  const [email, setEmail] = useState<any>(null);
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const [a, r] = await Promise.all([apiRequest<any[]>('/admin/security-alerts'), apiRequest('/admin/privacy/retention')]);
+      const [a, r, e] = await Promise.all([apiRequest<any[]>('/admin/security-alerts'), apiRequest('/admin/privacy/retention'), apiRequest('/admin/email/status').catch(() => null)]);
       setAlerts(a);
       setRetention(r);
+      setEmail(e);
     } catch (err: any) {
       setMsg({ tone: 'error', text: err?.message || 'Could not load security alerts.' });
     }
@@ -92,6 +96,22 @@ export function AdminSecurity() {
             </li>
           ))}
         </ul>
+      )}
+
+      {email && (
+        <div className="space-y-1">
+          <h3 className="font-semibold">Email notifications</h3>
+          {email.configured ? (
+            <p className="text-sm text-provecho-muted">
+              Email is on. Last 24 hours: {email.last24h.sent} sent, {email.last24h.queued} waiting, {email.last24h.failed} failed.
+              {email.last_failure ? ` Last failure: ${email.last_failure.last_error}` : ''}
+            </p>
+          ) : (
+            <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-2xl p-3">
+              Email is off, so no email is sent ({email.last24h.skipped} skipped in the last 24 hours). Notifications still appear in the app. To turn it on, set SMTP_HOST, SMTP_USER and SMTP_PASS (and optionally EMAIL_FROM) on the backend; see docs/notifications.md.
+            </p>
+          )}
+        </div>
       )}
 
       <div className="space-y-2">

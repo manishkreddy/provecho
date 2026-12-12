@@ -24,7 +24,7 @@ amounts of personal data.
 | Money | No payments are processed; delivery fund is an admin-entered ledger with balance checks and append-only entries. |
 | Audit trail | Admin decisions (verification, suspension, volunteer vetting, incidents, cost settings, fund entries, disputes), data exports, account deletions and retention runs are logged; admins can browse and filter the log. |
 | Monitoring | Rule-based security alerts in the admin console: wrong handover codes, many cancelled requests, repeatedly reported users, donors with repeated safety reports, old delivery problems, admins without two-step sign-in, bursts of suspensions. |
-| Supply chain | Dependabot (weekly, grouped), CodeQL (JavaScript/TypeScript and Python), CI runs type checks, 111 backend tests and the production build on every PR; `main` is protected and needs green checks. |
+| Supply chain | Dependabot (weekly, grouped), CodeQL (JavaScript/TypeScript and Python), CI runs type checks, 126 backend tests and the production build on every PR; `main` is protected and needs green checks. |
 
 ## Dependency scan (12 Dec 2026)
 
@@ -42,7 +42,7 @@ amounts of personal data.
 | 3 | No private bucket for verification documents | Low (no upload yet) | Create a private bucket with signed URLs before adding document upload. |
 | 4 | Render free plan: no log retention or alerting outside the dashboard | Low | Add an uptime/error monitor when moving off the free plan. |
 | 5 | Expiry job without Redis runs in-process; a sleeping free instance delays it | Low | Searches and claims already ignore expired food; upgrade the plan or add Redis. |
-| 6 | Email notifications are not sent (in-app only) | Low (availability) | Add a transactional email provider; don't put addresses or codes in emails. |
+| 6 | Email notifications are built but off until SMTP is configured | Low (availability) | Set `SMTP_*` on Render with a sender on your own domain (SPF/DKIM). Emails already exclude addresses and codes. |
 | 7 | No independent penetration test | Medium | Commission one before payments or scale. |
 
 ## How to report a vulnerability

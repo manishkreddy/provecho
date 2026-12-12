@@ -113,3 +113,11 @@ See `docs/PERSONAL_DATA_SECURITY.md` and `docs/SECURITY_AUDIT.md`.
 - `POST /auth/sync` accepts `acceptedTermsVersion`; `GET /auth/me` returns `mfa` for admins.
 - Admin: `GET /admin/audit-logs?action=&actorId=&before=&limit=`, `GET /admin/security-alerts`, `GET /admin/users/search?q=&role=&includeDeleted=`, `GET /admin/privacy/retention`, `POST /admin/privacy/retention/run`.
 - Admin sessions that need the authenticator code get `403 {code: "mfa_required"}` on every route except `/auth/me` and `/users/me/*`.
+
+## Notifications and email (Phase 8)
+
+See `docs/notifications.md`.
+
+- `GET /notifications` (adds `important` for always-on types), `GET /notifications/unread-count`, `PATCH /notifications/:id/read`, `PATCH /notifications/read-all`.
+- `GET /notifications/preferences` (includes `email_configured`), `PATCH /notifications/preferences` with `claimUpdates`, `pickupReminders`, `nearbyFoodAlerts`, `emailEnabled`, `inAppEnabled`.
+- Admin: `GET /admin/email/status`.

@@ -1,73 +1,196 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { Bell, CheckCheck } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { Bell, CheckCheck, Mail, ShieldAlert } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
+import { FormAlert } from '@/components/FormAlert';
 import { apiRequest } from '@/services/api';
+import { AppNotification, NotificationPrefs, TONE_CLASS, timeAgo, toneFor } from '@/lib/notifications';
+
+const SWITCHES: { key: keyof NotificationPrefs; label: string; hint: string }[] = [
+  { key: 'claim_updates', label: 'Requests and deliveries', hint: 'New requests, accepted or declined, volunteer assigned, delivered, review and cost updates.' },
+  { key: 'pickup_reminders', label: 'Pickup reminders', hint: 'A nudge when food you need to collect or deliver is about to run out of safe time.' },
+  { key: 'nearby_food_alerts', label: 'New food nearby', hint: 'Receivers only: food near you that matches the types you accept.' },
+  { key: 'email_enabled', label: 'Also send email', hint: 'Emails carry the same short message and a link. Never an address or code.' },
+];
+
+const PREF_FIELD: Record<string, string> = {
+  claim_updates: 'claimUpdates',
+  pickup_reminders: 'pickupReminders',
+  nearby_food_alerts: 'nearbyFoodAlerts',
+  email_enabled: 'emailEnabled',
+};
 
 export default function NotificationsPage() {
-  const [items, setItems] = useState<any[]>([]);
+  const [items, setItems] = useState<AppNotification[]>([]);
+  const [prefs, setPrefs] = useState<(NotificationPrefs & { role?: string }) | null>(null);
+  const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const [notice, setNotice] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
-  const loadNotifications = async () => {
+  const load = useCallback(async () => {
     try {
-      const data = await apiRequest<any[]>('/notifications');
-      setItems(data);
+      const [list, p] = await Promise.all([apiRequest<AppNotification[]>('/notifications'), apiRequest<NotificationPrefs>('/notifications/preferences')]);
+      setItems(list);
+      setPrefs(p);
+      setNotice(null);
     } catch {
-      setNotice('Sign in to view your real-time notification centre.');
+      setNotice('Sign in to see your notifications.');
+    } finally {
+      setLoaded(true);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    loadNotifications();
-  }, []);
+    load();
+  }, [load]);
 
   const markAllRead = async () => {
     await apiRequest('/notifications/read-all', { method: 'PATCH' });
-    loadNotifications();
+    load();
   };
+
+  const open = async (n: AppNotification) => {
+    if (!n.is_read) {
+      setItems((cur) => cur.map((x) => (x.id === n.id ? { ...x, is_read: true } : x)));
+      apiRequest(`/notifications/${n.id}/read`, { method: 'PATCH' }).catch(() => undefined);
+    }
+  };
+
+  const toggle = async (key: keyof NotificationPrefs, value: boolean) => {
+    if (!prefs) return;
+    const body = { [PREF_FIELD[key as string]]: value };
+    const before = prefs;
+    setPrefs({ ...prefs, [key]: value });
+    try {
+      await apiRequest('/notifications/preferences', { method: 'PATCH', body: JSON.stringify(body) });
+      setMsg({ tone: 'success', text: 'Saved.' });
+    } catch (err: any) {
+      setPrefs(before);
+      setMsg({ tone: 'error', text: err?.message || 'Could not save that.' });
+    }
+  };
+
+  const shown = filter === 'unread' ? items.filter((n) => !n.is_read) : items;
+  const unread = items.filter((n) => !n.is_read).length;
 
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
       <main id="main-content" className="flex-1 max-w-3xl w-full mx-auto px-4 py-8 space-y-6">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="text-3xl font-semibold flex items-center gap-2.5">
             <Bell className="w-7 h-7 text-provecho-primary" aria-hidden="true" />
-            <span>Notification Centre</span>
+            <span>Notifications</span>
           </h1>
           <button
             type="button"
             onClick={markAllRead}
-            className="touch-target px-4 py-2 rounded-xl border border-emerald-200 text-sm font-semibold flex items-center gap-1.5 hover:bg-provecho-light"
+            disabled={unread === 0}
+            className="touch-target px-4 py-2 rounded-xl border border-emerald-200 text-sm font-semibold flex items-center gap-1.5 hover:bg-provecho-light disabled:opacity-50"
           >
             <CheckCheck className="w-4 h-4" aria-hidden="true" />
             <span>Mark all as read</span>
           </button>
         </div>
 
-        {notice && (
-          <div role="status" className="p-4 rounded-2xl bg-provecho-light border border-emerald-200 text-provecho-primary text-sm">
-            {notice}
+        {notice && <FormAlert tone="info">{notice} <Link href="/login" className="underline font-semibold">Sign in</Link></FormAlert>}
+
+        {!notice && (
+          <div role="tablist" aria-label="Show" className="inline-flex rounded-full border border-emerald-100 bg-white p-1 text-sm font-semibold">
+            {(['all', 'unread'] as const).map((f) => (
+              <button
+                key={f}
+                role="tab"
+                aria-selected={filter === f}
+                onClick={() => setFilter(f)}
+                className={`px-4 py-1.5 rounded-full ${filter === f ? 'bg-provecho-primary text-white' : 'text-provecho-muted'}`}
+              >
+                {f === 'all' ? 'All' : `Unread${unread ? ` (${unread})` : ''}`}
+              </button>
+            ))}
           </div>
         )}
 
-        <div className="bg-white rounded-3xl border border-emerald-100 divide-y divide-emerald-100">
-          {items.length === 0 ? (
-            <p className="p-6 text-sm text-provecho-muted">You have no notifications right now.</p>
-          ) : (
-            items.map((n) => (
-              <div key={n.id} className={`p-5 ${n.is_read ? 'opacity-75' : 'bg-provecho-light/30'}`}>
-                <p className="font-bold text-provecho-text">{n.title}</p>
-                <p className="text-sm text-provecho-muted mt-1">{n.body}</p>
-                <p className="text-xs text-provecho-muted mt-2">
-                  {new Date(n.created_at).toLocaleString()}
-                </p>
-              </div>
-            ))
+        <ul className="bg-white rounded-3xl border border-emerald-100 divide-y divide-emerald-100 overflow-hidden">
+          {loaded && shown.length === 0 && (
+            <li className="p-6 text-sm text-provecho-muted">
+              {filter === 'unread' ? 'Nothing unread.' : 'You have no notifications right now.'}
+            </li>
           )}
-        </div>
+          {shown.map((n) => {
+            const tone = toneFor(n.type);
+            const inner = (
+              <div className="flex gap-3">
+                <span className={`mt-0.5 shrink-0 w-9 h-9 rounded-full flex items-center justify-center ${TONE_CLASS[tone]}`} aria-hidden="true">
+                  {tone === 'safety' ? <ShieldAlert className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
+                </span>
+                <div className="min-w-0">
+                  <p className="font-bold text-provecho-text flex flex-wrap items-center gap-2">
+                    {n.title}
+                    {!n.is_read && <span className="text-[0.65rem] font-bold uppercase tracking-wide bg-provecho-primary text-white rounded-full px-2 py-0.5">New</span>}
+                  </p>
+                  <p className="text-sm text-provecho-muted mt-1">{n.body}</p>
+                  <p className="text-xs text-provecho-muted mt-2">{timeAgo(n.created_at)}</p>
+                </div>
+              </div>
+            );
+            return (
+              <li key={n.id} className={n.is_read ? 'opacity-80' : 'bg-provecho-light/40'}>
+                {n.action_url ? (
+                  <Link href={n.action_url} onClick={() => open(n)} className="block p-5 hover:bg-provecho-light/60 focus-visible:bg-provecho-light/60">
+                    {inner}
+                  </Link>
+                ) : (
+                  <button type="button" onClick={() => open(n)} className="block w-full text-left p-5">
+                    {inner}
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+
+        {prefs && (
+          <section className="bg-white rounded-3xl border border-emerald-100 p-6 space-y-4" aria-labelledby="prefs-title">
+            <h2 id="prefs-title" className="text-xl font-semibold">What you hear about</h2>
+            {msg && <FormAlert tone={msg.tone}>{msg.text}</FormAlert>}
+            <ul className="divide-y divide-emerald-50">
+              {SWITCHES.filter((s) => s.key !== 'nearby_food_alerts' || prefs.role === 'receiver').map((s) => (
+                <li key={s.key} className="py-3 flex items-start justify-between gap-4">
+                  <div>
+                    <p className="font-semibold flex items-center gap-2">
+                      {s.key === 'email_enabled' && <Mail className="w-4 h-4 text-provecho-primary" aria-hidden="true" />}
+                      {s.label}
+                    </p>
+                    <p className="text-sm text-provecho-muted">{s.hint}</p>
+                    {s.key === 'email_enabled' && !prefs.email_configured && (
+                      <p className="text-sm text-amber-800 mt-1">Email isn&apos;t switched on for the site yet, so nothing is sent for now. Your choice is saved for when it is.</p>
+                    )}
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
+                    <input
+                      type="checkbox"
+                      className="sr-only peer"
+                      checked={Boolean(prefs[s.key])}
+                      onChange={(e) => toggle(s.key, e.target.checked)}
+                      aria-label={s.label}
+                    />
+                    <span className="w-11 h-6 rounded-full bg-slate-300 peer-checked:bg-provecho-primary peer-focus-visible:ring-2 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-provecho-primary transition-colors" />
+                    <span className="absolute left-0.5 top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5" />
+                  </label>
+                </li>
+              ))}
+            </ul>
+            <p className="text-sm text-provecho-muted flex gap-2">
+              <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              Food safety alerts, account and verification decisions, and problems reported on a delivery are always shown. A food safety alert is also always emailed.
+            </p>
+          </section>
+        )}
       </main>
       <Footer />
     </div>
