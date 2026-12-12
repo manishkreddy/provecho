@@ -21,6 +21,7 @@ import { useApp } from '@/components/AppContext';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { apiRequest } from '@/services/api';
+import { DELIVERY_MODE_OPTIONS, DeliveryMode } from '@/lib/logistics';
 import { ReportSafetyIssue } from '@/components/ReportSafetyIssue';
 import { DIET_TYPES, FOOD_FORMS, PACKING_STYLES, donorCategoryLabel, labelFor } from '@/lib/donors';
 import { allergenLabel } from '@/lib/listings';
@@ -50,6 +51,7 @@ export default function FoodDetailsPage() {
   const params = useParams<{ id: string }>();
   const [listing, setListing] = useState<any>(null);
   const [requestedQty, setRequestedQty] = useState(10);
+  const [deliveryMode, setDeliveryMode] = useState<DeliveryMode>('self_pickup');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -106,6 +108,7 @@ export default function FoodDetailsPage() {
           listingId: params.id,
           requestedQuantity: requestedQty,
           idempotencyKey,
+          deliveryMode,
         }),
       });
       setStatusMsg('Request submitted! You can track approval and pickup status in your Receiver Dashboard.');
@@ -319,6 +322,34 @@ export default function FoodDetailsPage() {
                 </FormAlert>
               )}
 
+              {!statusMsg && listing.status !== 'suspended' && !unavailableReason(listing) && (
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-semibold mb-1">How will the food reach you?</legend>
+                <div className="grid sm:grid-cols-2 gap-2">
+                  {DELIVERY_MODE_OPTIONS.map((o) => (
+                    <label
+                      key={o.value}
+                      className={`flex items-start gap-3 rounded-2xl border p-3 cursor-pointer touch-target ${
+                        deliveryMode === o.value ? 'border-provecho-primary bg-provecho-light' : 'border-provecho-border'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="deliveryMode"
+                        value={o.value}
+                        checked={deliveryMode === o.value}
+                        onChange={() => setDeliveryMode(o.value)}
+                        className="mt-1 accent-[rgb(var(--pv-primary))]"
+                      />
+                      <span>
+                        <span className="block text-sm font-semibold">{o.label}</span>
+                        <span className="block text-xs text-provecho-muted">{o.hint}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              )}
               {!statusMsg && listing.status !== 'suspended' && !unavailableReason(listing) && (
               <div className="flex flex-wrap items-center gap-3">
                 <label htmlFor="reqQty" className="text-sm font-semibold whitespace-nowrap">

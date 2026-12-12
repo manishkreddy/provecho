@@ -1,5 +1,6 @@
 import { PushService } from '../../backend/src/notifications/push.service';
 import { ListingsService } from '../../backend/src/listings/listings.service';
+import { LogisticsService } from '../../backend/src/pickups/logistics.service';
 
 const prefs = (overrides: Record<string, unknown> = {}) => ({
   user_id: 'u1',
@@ -108,5 +109,33 @@ describe('ListingsService match alerts', () => {
     const service = new ListingsService({} as any, matching, push);
     await expect(service.alertMatchingReceivers('l1', 't', 'a')).resolves.toBeUndefined();
     expect(push.notifyUsers).not.toHaveBeenCalled();
+  });
+});
+
+describe('LogisticsService volunteer-assigned push', () => {
+  it('pushes the donor and receiver after the task is taken', async () => {
+    const client = {
+      query: jest.fn().mockImplementation((sql: string) =>
+        Promise.resolve(
+          sql.trim().startsWith('UPDATE pickups')
+            ? { rows: [{ id: 'p1', status: 'volunteer_assigned', claim_id: 'c1', receiver_user_id: 'r1', donor_user_id: 'd1', title: 'Biryani' }] }
+            : { rows: [] },
+        ),
+      ),
+    };
+    const db = {
+      query: jest.fn().mockResolvedValue({ rows: [{ verification_status: 'verified', is_available: true }] }),
+      withTransaction: (fn: any) => fn(client),
+    } as any;
+    const push = { sendPush: jest.fn().mockResolvedValue(undefined) } as any;
+
+    const result = await new LogisticsService(db, push).acceptTask('v1', 'p1');
+
+    expect(result).toEqual({ id: 'p1', status: 'volunteer_assigned', claim_id: 'c1' });
+    const [ids, payload, category] = push.sendPush.mock.calls[0];
+    expect(ids).toEqual(['d1', 'r1']);
+    expect(payload).toMatchObject({ type: 'volunteer_assigned', actionUrl: '/dashboard' });
+    expect(payload.body).toContain('Biryani');
+    expect(category).toBe('pickup_reminders');
   });
 });

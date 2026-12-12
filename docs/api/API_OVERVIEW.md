@@ -70,3 +70,23 @@ See docs/donor-reviews.md for the rules.
 `total`; `GET /listings/suggest?q=` gives search suggestions; `GET /listings/recommended`
 (receiver) gives scored suggestions with `score` and `reasons`. `POST`/`PUT /organizations`
 accept `acceptedCategories` and `excludedDietTypes`. See docs/find-food.md.
+
+## Logistics and volunteers (Phase 5)
+
+See [docs/logistics.md](../logistics.md) for the full flow.
+
+| Method | Path | Who | What |
+|---|---|---|---|
+| POST | `/claims` | receiver | Now takes `deliveryMode`: `self_pickup` (default) or `volunteer` |
+| PATCH | `/pickups/claims/:claimId/delivery-mode` | receiver | Switch mode while the request is pending, or accepted with no volunteer yet |
+| GET / PUT | `/pickups/volunteer/me` | volunteer | Profile: area, start point, radius (1–50 km), vehicle |
+| GET | `/pickups/volunteer/tasks` | volunteer | `{ available, assigned, completed, totals, can_see_open_tasks }` |
+| PATCH | `/pickups/:id/accept-task` | volunteer | Take an open volunteer delivery; creates the two codes |
+| POST | `/pickups/:id/decline` | volunteer | Stop offering this task to me |
+| POST | `/pickups/:id/release` | volunteer | Hand back a task before collecting the food |
+| POST | `/pickups/:id/start` | volunteer | On the way to the donor |
+| POST | `/pickups/:id/confirm-pickup` | volunteer | `{ code }` from the donor (5 tries) |
+| POST | `/pickups/:id/confirm-delivery` | volunteer | `{ code }` from the receiver (5 tries); completes the request |
+| POST | `/pickups/:id/problem` | any party | `{ reason }`; puts the pickup on hold (`disputed`) |
+| GET | `/admin/logistics` | admin | Counts, live pickups (areas only), approved volunteers |
+| PATCH | `/admin/pickups/:id/resolve` | admin | `{ outcome: resume \| delivered \| cancelled, note }` |

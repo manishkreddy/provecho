@@ -8,6 +8,7 @@ import { DonorsService } from '../../backend/src/donors/donors.service';
 import { IncidentsService, MAX_REPORTS_PER_HOUR } from '../../backend/src/incidents/incidents.service';
 import { ListingsService } from '../../backend/src/listings/listings.service';
 import { PickupsController } from '../../backend/src/pickups/pickups.module';
+import { LogisticsService } from '../../backend/src/pickups/logistics.service';
 import {
   TEST_DATABASE_URL,
   TestDatabase,
@@ -44,7 +45,7 @@ describeDb('Food safety incidents and volunteer vetting (Postgres)', () => {
     incidents = new IncidentsService(db);
     claims = new ClaimsService(db, pushStub());
     listings = new ListingsService(db, noMatches(), pushStub());
-    pickups = new PickupsController(db, pushStub());
+    pickups = new PickupsController(db, new LogisticsService(db, pushStub()));
     adminId = await insertUser(pool, 'admin');
   });
 
@@ -309,19 +310,26 @@ describeDb('Food safety incidents and volunteer vetting (Postgres)', () => {
     const pickupId = await pickupFor(claimId);
 
     const volunteerId = await insertUser(pool, 'volunteer');
-    await pool.query(`INSERT INTO volunteers (user_id, city) VALUES ($1, 'Bengaluru')`, [volunteerId]);
+    // A volunteer with their area set, near the pickup point.
+    await pool.query(
+      `INSERT INTO volunteers (user_id, city, area_label, base_location)
+       VALUES ($1, 'Bengaluru', 'Indiranagar', ST_SetSRID(ST_MakePoint(77.64, 12.97), 4326)::geography)`,
+      [volunteerId],
+    );
+    await pool.query(`UPDATE pickups SET delivery_mode = 'volunteer', is_direct_collection = FALSE WHERE id = $1`, [pickupId]);
     const req = { user: { id: volunteerId, role: 'volunteer' } };
 
     expect((await pickups.getVolunteerProfile(req)).verification_status).toBe('pending');
-    expect(await pickups.getVolunteerTasks(req)).toEqual([]);
+    expect((await pickups.getVolunteerTasks(req)).available).toEqual([]);
     await expect(pickups.acceptVolunteerTask(req, pickupId)).rejects.toBeInstanceOf(ForbiddenException);
 
     await pool.query(`UPDATE volunteers SET verification_status = 'verified' WHERE user_id = $1`, [volunteerId]);
-    const tasks = await pickups.getVolunteerTasks(req);
+    const tasks = (await pickups.getVolunteerTasks(req)).available;
     expect(tasks.map((t: any) => t.id)).toContain(pickupId);
-    expect(tasks.find((t: any) => t.id === pickupId)?.exact_pickup_address).toBeNull();
+    expect(tasks.find((t: any) => t.id === pickupId)?.exact_pickup_address).toBeUndefined();
     await pickups.acceptVolunteerTask(req, pickupId);
-    const mine = await pickups.getVolunteerTasks(req);
+    const mine = (await pickups.getVolunteerTasks(req)).assigned;
     expect(mine.find((t: any) => t.id === pickupId)?.exact_pickup_address).toBe('1 Test Road');
+    expect(mine.find((t: any) => t.id === pickupId)?.drop_address).toBe('1 Test Road');
   });
 });
