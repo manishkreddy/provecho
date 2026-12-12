@@ -5,6 +5,8 @@ import { Truck } from 'lucide-react';
 import { apiRequest } from '@/services/api';
 import { FormAlert } from '@/components/FormAlert';
 import { VEHICLE_LABEL, deliveryStatusLabel, formatKm } from '@/lib/logistics';
+import { useApp } from '@/components/AppContext';
+import { localeFor, tr, trf } from '@/services/i18n-labels';
 
 type Overview = {
   counts: Record<string, number>;
@@ -22,8 +24,8 @@ const COUNT_TILES: { key: string; label: string }[] = [
   { key: 'delivered_7d', label: 'Delivered (7 days)' },
 ];
 
-function fmt(iso?: string | null) {
-  return iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '–';
+function fmt(iso?: string | null, loc = 'en-IN') {
+  return iso ? new Date(iso).toLocaleString(loc, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '–';
 }
 
 /**
@@ -32,6 +34,8 @@ function fmt(iso?: string | null) {
  * where someone reported a problem. Shows areas only, never exact addresses.
  */
 export function AdminLogistics() {
+  const { lang } = useApp();
+  const T = (s: string) => tr(lang, s);
   const [data, setData] = useState<Overview | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
@@ -41,7 +45,7 @@ export function AdminLogistics() {
     try {
       setData(await apiRequest<Overview>('/admin/logistics'));
     } catch (err: any) {
-      setMsg({ tone: 'error', text: err?.message || 'Could not load logistics.' });
+      setMsg({ tone: 'error', text: err?.message || T('Could not load logistics.') });
     }
   }, []);
 
@@ -52,7 +56,7 @@ export function AdminLogistics() {
   const resolve = async (id: string, outcome: 'resume' | 'delivered' | 'cancelled') => {
     const note = notes[id]?.trim();
     if (!note || note.length < 3) {
-      setMsg({ tone: 'error', text: 'Add a short note saying what you found. Everyone involved will see it.' });
+      setMsg({ tone: 'error', text: T('Add a short note saying what you found. Everyone involved will see it.') });
       return;
     }
     setBusy(id);
@@ -63,14 +67,14 @@ export function AdminLogistics() {
         tone: 'success',
         text:
           outcome === 'resume'
-            ? 'The pickup carries on where it was.'
+            ? T('The pickup carries on where it was.')
             : outcome === 'delivered'
-              ? 'Marked as delivered.'
-              : 'Pickup cancelled. Food still with the donor is offered again.',
+              ? T('Marked as delivered.')
+              : T('Pickup cancelled. Food still with the donor is offered again.'),
       });
       await load();
     } catch (err: any) {
-      setMsg({ tone: 'error', text: err?.message || 'Could not save that.' });
+      setMsg({ tone: 'error', text: err?.message || T('Could not save that.') });
     } finally {
       setBusy(null);
     }
@@ -82,7 +86,7 @@ export function AdminLogistics() {
   return (
     <section id="logistics" className="bg-white rounded-3xl border border-emerald-100 p-6 space-y-5" aria-labelledby="logistics-heading">
       <h2 id="logistics-heading" className="text-xl font-bold flex items-center gap-2">
-        <Truck className="w-5 h-5 text-provecho-primary" aria-hidden="true" /> Logistics
+        <Truck className="w-5 h-5 text-provecho-primary" aria-hidden="true" /> {T('Logistics')}
       </h2>
       {msg && <FormAlert tone={msg.tone}>{msg.text}</FormAlert>}
 
@@ -90,7 +94,7 @@ export function AdminLogistics() {
         <dl className="grid grid-cols-2 md:grid-cols-3 gap-3">
           {COUNT_TILES.map((t) => (
             <div key={t.key} className={`rounded-2xl border p-4 ${t.key === 'disputed' && data.counts[t.key] > 0 ? 'border-amber-300 bg-amber-50' : 'border-provecho-border'}`}>
-              <dt className="text-sm text-provecho-muted">{t.label}</dt>
+              <dt className="text-sm text-provecho-muted">{T(t.label)}</dt>
               <dd className="text-2xl font-extrabold">{data.counts[t.key] ?? 0}</dd>
             </div>
           ))}
@@ -99,7 +103,7 @@ export function AdminLogistics() {
 
       {disputed.length > 0 && (
         <div className="space-y-3">
-          <h3 className="font-bold">Problems reported</h3>
+          <h3 className="font-bold">{T('Problems reported')}</h3>
           <ul className="space-y-3">
             {disputed.map((p) => (
               <li key={p.id} className="rounded-2xl border border-amber-200 bg-amber-50 p-4 space-y-3">
@@ -109,26 +113,26 @@ export function AdminLogistics() {
                   </p>
                   <p className="text-sm">&ldquo;{p.dispute_reason}&rdquo;</p>
                   <p className="text-xs text-provecho-muted">
-                    Reported {fmt(p.disputed_at)} • was &ldquo;{deliveryStatusLabel('accepted', p.status_before_dispute, p.delivery_mode)}&rdquo;
-                    {p.volunteer_name ? ` • volunteer ${p.volunteer_name}` : ''}
+                    {trf(lang, 'Reported {when} • was “{status}”', { when: fmt(p.disputed_at, localeFor(lang)), status: T(deliveryStatusLabel('accepted', p.status_before_dispute, p.delivery_mode)) })}
+                    {p.volunteer_name ? ` • ${trf(lang, 'volunteer {name}', { name: p.volunteer_name })}` : ''}
                   </p>
                 </div>
                 <label className="block space-y-1">
-                  <span className="text-sm font-semibold">Note to everyone involved</span>
+                  <span className="text-sm font-semibold">{T('Note to everyone involved')}</span>
                   <input
                     className="field"
                     maxLength={1000}
                     value={notes[p.id] ?? ''}
                     onChange={(e) => setNotes((n) => ({ ...n, [p.id]: e.target.value }))}
-                    placeholder="What you found and what happens next"
+                    placeholder={T('What you found and what happens next')}
                   />
                 </label>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" className="btn-secondary !py-2" disabled={busy === p.id} onClick={() => resolve(p.id, 'resume')}>
-                    Carry on
+                    {T('Carry on')}
                   </button>
                   <button type="button" className="btn-secondary !py-2" disabled={busy === p.id} onClick={() => resolve(p.id, 'delivered')}>
-                    Mark delivered
+                    {T('Mark delivered')}
                   </button>
                   <button
                     type="button"
@@ -136,7 +140,7 @@ export function AdminLogistics() {
                     disabled={busy === p.id}
                     onClick={() => resolve(p.id, 'cancelled')}
                   >
-                    Cancel pickup
+                    {T('Cancel pickup')}
                   </button>
                 </div>
               </li>
@@ -146,20 +150,20 @@ export function AdminLogistics() {
       )}
 
       <div className="space-y-2">
-        <h3 className="font-bold">Live and recent pickups</h3>
+        <h3 className="font-bold">{T('Live and recent pickups')}</h3>
         {data && others.length === 0 ? (
-          <p className="text-sm text-provecho-muted">No pickups in the last two days.</p>
+          <p className="text-sm text-provecho-muted">{T('No pickups in the last two days.')}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="text-provecho-muted">
                 <tr>
-                  <th scope="col" className="py-2 pr-3 font-semibold">Food</th>
-                  <th scope="col" className="py-2 pr-3 font-semibold">From → to</th>
-                  <th scope="col" className="py-2 pr-3 font-semibold">How</th>
-                  <th scope="col" className="py-2 pr-3 font-semibold">Status</th>
-                  <th scope="col" className="py-2 pr-3 font-semibold">Distance • cost</th>
-                  <th scope="col" className="py-2 font-semibold">Safe until</th>
+                  <th scope="col" className="py-2 pr-3 font-semibold">{T('Food')}</th>
+                  <th scope="col" className="py-2 pr-3 font-semibold">{T('From → to')}</th>
+                  <th scope="col" className="py-2 pr-3 font-semibold">{T('How')}</th>
+                  <th scope="col" className="py-2 pr-3 font-semibold">{T('Status')}</th>
+                  <th scope="col" className="py-2 pr-3 font-semibold">{T('Distance • cost')}</th>
+                  <th scope="col" className="py-2 font-semibold">{T('Safe until')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-emerald-100">
@@ -169,10 +173,10 @@ export function AdminLogistics() {
                     <td className="py-2 pr-3">
                       {p.pickup_area} → {p.receiver_org_name} ({p.drop_area})
                     </td>
-                    <td className="py-2 pr-3">{p.delivery_mode === 'volunteer' ? `Volunteer${p.volunteer_name ? `: ${p.volunteer_name}` : ''}` : 'Self pickup'}</td>
-                    <td className="py-2 pr-3">{deliveryStatusLabel(p.status === 'delivered' ? 'completed' : 'accepted', p.status, p.delivery_mode, p.cost_ready)}</td>
+                    <td className="py-2 pr-3">{p.delivery_mode === 'volunteer' ? (p.volunteer_name ? trf(lang, 'Volunteer: {name}', { name: p.volunteer_name }) : T('Volunteer')) : T('Self pickup')}</td>
+                    <td className="py-2 pr-3">{T(deliveryStatusLabel(p.status === 'delivered' ? 'completed' : 'accepted', p.status, p.delivery_mode, p.cost_ready))}</td>
                     <td className="py-2 pr-3">{formatKm(p.trip_km)}{p.delivery_mode === 'volunteer' && p.est_total_cost > 0 ? ` • ₹${Math.round(p.est_total_cost)}` : ''}</td>
-                    <td className="py-2">{fmt(p.safe_until)}</td>
+                    <td className="py-2">{fmt(p.safe_until, localeFor(lang))}</td>
                   </tr>
                 ))}
               </tbody>
@@ -182,29 +186,29 @@ export function AdminLogistics() {
       </div>
 
       <div className="space-y-2">
-        <h3 className="font-bold">Approved volunteers</h3>
+        <h3 className="font-bold">{T('Approved volunteers')}</h3>
         {data && data.volunteers.length === 0 ? (
-          <p className="text-sm text-provecho-muted">No approved volunteers yet.</p>
+          <p className="text-sm text-provecho-muted">{T('No approved volunteers yet.')}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="text-provecho-muted">
                 <tr>
-                  <th scope="col" className="py-2 pr-3 font-semibold">Name</th>
-                  <th scope="col" className="py-2 pr-3 font-semibold">Area</th>
-                  <th scope="col" className="py-2 pr-3 font-semibold">Vehicle</th>
-                  <th scope="col" className="py-2 pr-3 font-semibold">Now</th>
-                  <th scope="col" className="py-2 font-semibold">Done</th>
+                  <th scope="col" className="py-2 pr-3 font-semibold">{T('Name')}</th>
+                  <th scope="col" className="py-2 pr-3 font-semibold">{T('Area')}</th>
+                  <th scope="col" className="py-2 pr-3 font-semibold">{T('Vehicle')}</th>
+                  <th scope="col" className="py-2 pr-3 font-semibold">{T('Now')}</th>
+                  <th scope="col" className="py-2 font-semibold">{T('Done')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-emerald-100">
                 {data?.volunteers.map((v) => (
                   <tr key={v.user_id}>
                     <td className="py-2 pr-3">{v.full_name}</td>
-                    <td className="py-2 pr-3">{v.area_label ? `${v.area_label} (${v.service_radius_km} km)` : 'Not set'}</td>
-                    <td className="py-2 pr-3">{VEHICLE_LABEL[v.vehicle_type] ?? v.vehicle_type}</td>
+                    <td className="py-2 pr-3">{v.area_label ? `${v.area_label} (${v.service_radius_km} km)` : T('Not set')}</td>
+                    <td className="py-2 pr-3">{VEHICLE_LABEL[v.vehicle_type] ? T(VEHICLE_LABEL[v.vehicle_type]) : v.vehicle_type}</td>
                     <td className="py-2 pr-3">
-                      {v.active_tasks > 0 ? `${v.active_tasks} active` : v.is_available ? 'Available' : 'Offline'}
+                      {v.active_tasks > 0 ? trf(lang, '{n} active', { n: v.active_tasks }) : v.is_available ? T('Available') : T('Offline')}
                     </td>
                     <td className="py-2">
                       {v.completed_tasks_count} • {formatKm(v.total_distance_km)}
