@@ -60,8 +60,14 @@ export function OrgDocuments({ docs }: { docs?: VerificationDocument[] }) {
       <p className="text-sm text-provecho-muted">Documents (opening one is recorded):</p>
       {scanner && !scanner.configured && (
         <p role="alert" className="text-xs text-red-700 mt-1">
-          Virus scanning is not set up, so documents stay unchecked and can&apos;t be opened. Add CLOUDMERSIVE_API_KEY (or CLAMAV_HOST)
-          on the server.
+          A virus scanner is required (DOCUMENT_SCAN_REQUIRED) but none is set up, so documents can&apos;t be opened. Add
+          CLOUDMERSIVE_API_KEY (or CLAMAV_HOST) on the server.
+        </p>
+      )}
+      {scanner?.engine === 'built-in' && (
+        <p className="text-xs text-provecho-muted mt-1">
+          Basic file check only: no virus scanner is set up, so files are checked for type, scripts and attachments but not
+          for other viruses.
         </p>
       )}
       <ul className="flex flex-wrap gap-2 mt-1">
