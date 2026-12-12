@@ -37,3 +37,11 @@ Base URL: `/api/v1` (Interactive Swagger UI at `/api/docs`)
 | PATCH | `/listings/:id` | donor (owner) | Edit an open donation. Safe-to-eat time can only move earlier, allergens can only be added. Requesters are notified |
 
 Listing responses now include `food_form`, `diet_type`, `packing_style`, `servings_estimate`, `pickup_window_start/end`, `donor_category`, `donor_verified`, `donor_profile_id` (only for public donors) and `is_claimable`.
+
+## Receiver organisations
+
+| Method | Path | Who | What |
+| --- | --- | --- | --- |
+| GET | `/organizations/mine` | signed in | Own organisation with capacity, transport and pickup radius |
+| POST | `/organizations` | receiver | Register (starts pending; admins are notified) |
+| PUT | `/organizations/mine` | receiver | Update. Rejected → pending again. Verified stays verified unless name, type or registration number change. Suspended can't edit |

@@ -2,11 +2,12 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Search, MapPin } from 'lucide-react';
+import { Search, MapPin, Building2 } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { PickupTracker, trackerStageFor } from '@/components/PickupTracker';
 import { apiRequest } from '@/services/api';
+import { receiverTypeLabel } from '@/lib/receivers';
 
 const HOUR = 3600_000;
 
@@ -16,6 +17,8 @@ export default function ReceiverDashboardPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [demoStage, setDemoStage] = useState(2);
+  // undefined = still loading, null = no organisation yet
+  const [org, setOrg] = useState<any>(undefined);
 
   const load = useCallback(() => {
     apiRequest<any[]>('/claims/mine')
@@ -27,6 +30,11 @@ export default function ReceiverDashboardPage() {
   }, []);
 
   useEffect(load, [load]);
+  useEffect(() => {
+    apiRequest<any>('/organizations/mine')
+      .then(setOrg)
+      .catch(() => setOrg(undefined));
+  }, []);
 
   const updatePickup = async (pickupId: string, status: 'picked_up' | 'delivered') => {
     setBusy(pickupId);
@@ -57,6 +65,61 @@ export default function ReceiverDashboardPage() {
             Find Food
           </Link>
         </div>
+
+        {!signedOut && org === null && (
+          <div role="status" className="p-5 rounded-3xl bg-provecho-accentTint text-provecho-accentText flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="font-bold">Register your organisation to request food</p>
+              <p className="text-sm">Tell us about your NGO, shelter or home. The Provecho team checks it, usually within a day or two.</p>
+            </div>
+            <Link href="/dashboard/receiver/organisation" className="btn-primary">Register organisation</Link>
+          </div>
+        )}
+        {!signedOut && org && (
+          <section
+            aria-label="Your organisation"
+            className={`p-5 rounded-3xl flex flex-wrap items-center justify-between gap-3 ${
+              org.verification_status === 'verified'
+                ? 'card'
+                : org.verification_status === 'pending'
+                  ? 'bg-provecho-accentTint text-provecho-accentText'
+                  : 'bg-red-50 text-red-800'
+            }`}
+          >
+            <div className="flex items-start gap-3">
+              <Building2 className="w-6 h-6 shrink-0 mt-0.5" aria-hidden="true" />
+              <div>
+                <p className="font-bold">
+                  {org.name}{' '}
+                  <span className="font-normal text-sm">
+                    • {receiverTypeLabel(org.type)} •{' '}
+                    {org.verification_status === 'verified'
+                      ? 'Verified'
+                      : org.verification_status === 'pending'
+                        ? 'Waiting for verification'
+                        : org.verification_status === 'rejected'
+                          ? 'Not verified'
+                          : 'Suspended'}
+                  </span>
+                </p>
+                <p className="text-sm">
+                  {org.verification_status === 'verified'
+                    ? `${org.approximate_area} • up to ${org.daily_capacity_portions ?? 50} meals a day`
+                    : org.verification_status === 'pending'
+                      ? 'You can browse food now and request it once you are verified.'
+                      : org.verification_status === 'rejected'
+                        ? `${org.rejection_reason ? `Reason: ${org.rejection_reason}. ` : ''}Update your details and send them again.`
+                        : 'Please contact Provecho.'}
+                </p>
+              </div>
+            </div>
+            {org.verification_status !== 'suspended' && (
+              <Link href="/dashboard/receiver/organisation" className="btn-secondary !py-2.5">
+                {org.verification_status === 'rejected' ? 'Fix details' : 'Edit details'}
+              </Link>
+            )}
+          </section>
+        )}
 
         {notice && (
           <p role="alert" className="rounded-2xl bg-red-50 border border-red-200 text-red-800 px-4 py-3 text-sm">
