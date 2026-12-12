@@ -15,9 +15,10 @@ live Supabase project first.
 | 5. Logistics | #36 | 008 | Self pickup or volunteer delivery, volunteer area/radius/vehicle, task offers and declines, pickup and delivery codes, delivery problems and admin resolution, logistics dashboard |
 | 6. Cost model | #37 | 009 | Fuel and packaging estimates, who-pays arrangements and agreements gating volunteer offers, volunteer reimbursement records, community delivery fund ledger, public `/delivery-fund` page |
 | 7. Privacy, security, docs | #38 | 010 | Account deletion, data download, server-side consent records, daily retention clean-up, admin two-step sign-in, audit log viewer, security alerts, people search/suspend, the six spec documents |
-| 8. Notifications | this PR | 011 | A notification for every request and delivery step, pickup reminders, nearby food alerts, preferences enforced in the database, notification bell and settings page, email queue and SMTP worker (off until configured) |
+| 8. Notifications | #39 | 011 | A notification for every request and delivery step, pickup reminders, nearby food alerts, preferences enforced in the database, notification bell and settings page, email queue and SMTP worker (off until configured) |
+| 9. Private documents | this PR | 012 | Organisations upload verification documents (PDF/JPG/PNG, 3 MB, five files); only the owner and admins can open them, admin views are audit-logged, files go when the account is deleted |
 
-## Spec coverage after Phase 8
+## Spec coverage after Phase 9
 
 Built: Parts 1–9 core flows (roles, donor categories, listings with safety
 declarations, Find Food, reviews and badges, logistics, cost model as records),
@@ -33,14 +34,13 @@ Not built yet:
   legal advice (80G, FCRA). The owner chose "record only" for now.
 - **Road distances and routing.** Distances are straight-line; ml-service
   routing (PR 2) is not wired in.
-- **Private verification documents** bucket and upload.
 - **Kannada and Hindi** strings for screens added in Phases 2–7.
 - **Legal pages** are drafts with placeholders (entity, grievance officer,
   dates) and need a lawyer's review (`docs/legal-compliance.md`).
 
 ## Testing
 
-- Backend: 126 Jest tests (unit and Postgres integration with PostGIS), run in
+- Backend: 137 Jest tests (unit and Postgres integration with PostGIS), run in
   CI on every pull request, covering claims and concurrency, donors, reviews,
   Find Food, logistics, costs, incidents, privacy and the auth guards.
 - Frontend: type check and production build in CI; screens checked with

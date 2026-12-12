@@ -17,6 +17,7 @@ import { AdminSecurity } from '@/components/admin/AdminSecurity';
 import { AdminAuditLog } from '@/components/admin/AdminAuditLog';
 import { AdminUsers } from '@/components/admin/AdminUsers';
 import { TwoStepCode } from '@/components/TwoStepCode';
+import { OrgDocuments } from '@/components/admin/OrgDocuments';
 import Link from 'next/link';
 
 type Decision = { org: any; status: 'verified' | 'rejected' };
@@ -196,6 +197,7 @@ export default function AdminDashboardPage() {
                       {org.registration_number ? ` • Reg. ${org.registration_number}` : ''}
                     </p>
                     <p className="text-sm text-provecho-muted">Address: {org.exact_address}</p>
+                    <OrgDocuments docs={org.documents} />
                   </div>
                   <div className="flex items-center gap-2">
                     <button

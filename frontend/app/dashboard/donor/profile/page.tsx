@@ -8,6 +8,7 @@ import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { FormAlert } from '@/components/FormAlert';
 import { apiRequest } from '@/services/api';
+import { VerificationDocuments } from '@/components/VerificationDocuments';
 import { BENGALURU_CENTRE } from '@/lib/listings';
 import { DONOR_CATEGORIES, DonorCategory, DonorTrust, TRUST_TEXT } from '@/lib/donors';
 
@@ -415,6 +416,7 @@ export default function DonorProfilePage() {
                 )}
               </div>
             </form>
+            {me?.organization && !isHousehold && <VerificationDocuments disabled={orgLocked} />}
           </>
         )}
       </main>

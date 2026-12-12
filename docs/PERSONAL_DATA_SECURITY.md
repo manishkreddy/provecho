@@ -116,10 +116,25 @@ suspend affected accounts), work out what was exposed and who is affected
 (audit log, Render logs, Supabase logs), then tell affected people and the Data
 Protection Board of India as the DPDP Act and Rules require.
 
+## Verification documents (Phase 9)
+
+- Organisations can upload up to five documents (PDF, JPG or PNG, 3 MB each).
+  The real file type is checked from the file's first bytes, not its name.
+  Photos are re-drawn in the browser first, which drops hidden GPS data.
+- Files live in the `verification_documents` table (migration 012). Row-level
+  security is on and the public database key has no rights, so they cannot be
+  read through the Supabase API. They are never public links.
+- Only the owner and admins can open a file through the API. Each time an admin
+  opens one, `view_verification_document` is written to the audit log. Files are
+  served with `no-store`, `nosniff` and a sandboxing Content-Security-Policy.
+- The owner can remove a file at any time. Deleting the account removes all of
+  them. The data download lists them (name, type, size, date) without contents.
+
 ## Still to do
 
-- A private storage bucket for organisation verification documents (today
-  there is only the public food photo bucket, and no document upload).
+- Virus scanning for uploaded verification documents (today files are checked
+  by their real type and size only), and a retention period for the documents of
+  rejected organisations.
 - Recording withdrawal of the Terms consent (today deleting the account is the
   way to withdraw).
 - Nominee requests and the grievance response period are handled by email

@@ -48,7 +48,11 @@ export class AdminController {
   async getPendingOrganizations() {
     const { rows } = await this.db.query(
       `SELECT o.*, u.email AS owner_email, u.full_name AS owner_name, u.role AS owner_role,
-              dp.donor_category, dp.donor_subtype, dp.display_name AS donor_display_name
+              dp.donor_category, dp.donor_subtype, dp.display_name AS donor_display_name,
+              COALESCE((SELECT json_agg(json_build_object('id', d.id, 'kind', d.kind, 'file_name', d.file_name,
+                                                          'content_type', d.content_type, 'size_bytes', d.size_bytes)
+                                        ORDER BY d.created_at)
+                        FROM verification_documents d WHERE d.organization_id = o.id), '[]'::json) AS documents
        FROM organizations o
        JOIN users u ON u.id = o.owner_user_id
        LEFT JOIN donor_profiles dp ON dp.user_id = o.owner_user_id
