@@ -15,6 +15,10 @@ import {
 } from 'class-validator';
 
 /** Organisation types a food receiver can register as. Donor businesses register through /donors/me. */
+const ACCEPTED_CATEGORY_SLUGS = [
+  'cooked-meals', 'rice-dishes', 'vegetables', 'fruits', 'bakery-bread', 'snacks', 'dairy-beverages', 'packaged-grains', 'other-food',
+];
+
 export const RECEIVER_ORG_TYPES = ['ngo', 'orphanage', 'shelter', 'old_age_home', 'community_kitchen', 'other'];
 import { DatabaseService } from '../common/database.service';
 import { SupabaseJwtGuard } from '../common/supabase-jwt.guard';
@@ -77,6 +81,20 @@ class CreateOrganizationDto {
   @Min(1)
   @Max(100)
   maxPickupRadiusKm?: number;
+
+  /** Food types the organisation accepts (category slugs). Empty = everything. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsIn(ACCEPTED_CATEGORY_SLUGS, { each: true })
+  acceptedCategories?: string[];
+
+  /** Diet types the organisation can't accept, e.g. non_vegetarian for a vegetarian home. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(4)
+  @IsIn(['vegetarian', 'vegan', 'contains_egg', 'non_vegetarian'], { each: true })
+  excludedDietTypes?: string[];
 }
 
 @ApiTags('organizations')
@@ -92,7 +110,9 @@ export class OrganizationsController {
       `SELECT o.id, o.name, o.type, o.registration_number, o.city, o.approximate_area,
               o.exact_address, o.verification_status, o.rejection_reason, o.verified_at, o.created_at,
               ST_Y(o.location::geometry) AS latitude, ST_X(o.location::geometry) AS longitude,
-              rp.daily_capacity_portions, rp.has_own_transport, rp.max_pickup_radius_km
+              rp.daily_capacity_portions, rp.has_own_transport, rp.max_pickup_radius_km,
+              COALESCE(rp.accepted_categories, '{}') AS accepted_categories,
+              COALESCE(rp.dietary_restrictions, '{}') AS excluded_diet_types
        FROM organizations o
        LEFT JOIN receiver_profiles rp ON rp.user_id = o.owner_user_id
        WHERE o.owner_user_id = $1`,
@@ -200,15 +220,27 @@ type Client = { query: (q: string, a?: any[]) => Promise<{ rows: any[] }> };
 
 async function saveReceiverProfile(client: Client, userId: string, orgId: string, dto: CreateOrganizationDto) {
   await client.query(
-    `INSERT INTO receiver_profiles (user_id, organization_id, daily_capacity_portions, has_own_transport, max_pickup_radius_km)
-     VALUES ($1, $2, $3, $4, $5)
+    `INSERT INTO receiver_profiles (user_id, organization_id, daily_capacity_portions, has_own_transport, max_pickup_radius_km,
+       accepted_categories, dietary_restrictions)
+     VALUES ($1, $2, $3, $4, $5, COALESCE($6::text[], '{}'), COALESCE($7::text[], '{}'))
      ON CONFLICT (user_id) DO UPDATE SET
        organization_id = EXCLUDED.organization_id,
        daily_capacity_portions = EXCLUDED.daily_capacity_portions,
        has_own_transport = EXCLUDED.has_own_transport,
        max_pickup_radius_km = EXCLUDED.max_pickup_radius_km,
+       -- Omitted preferences keep what was saved before.
+       accepted_categories = COALESCE($6::text[], receiver_profiles.accepted_categories),
+       dietary_restrictions = COALESCE($7::text[], receiver_profiles.dietary_restrictions),
        updated_at = NOW()`,
-    [userId, orgId, dto.dailyCapacityPortions ?? 50, dto.hasOwnTransport ?? false, dto.maxPickupRadiusKm ?? 15],
+    [
+      userId,
+      orgId,
+      dto.dailyCapacityPortions ?? 50,
+      dto.hasOwnTransport ?? false,
+      dto.maxPickupRadiusKm ?? 15,
+      dto.acceptedCategories ?? null,
+      dto.excludedDietTypes ?? null,
+    ],
   );
 }
 

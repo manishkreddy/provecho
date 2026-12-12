@@ -63,3 +63,10 @@ Listing responses now include `food_form`, `diet_type`, `packing_style`, `servin
 `criteria`, `is_established`) and `badges`. Listings include `donor_rating` and
 `donor_review_count`. `GET /claims/mine` (receiver) includes `can_review` and `review_id`.
 See docs/donor-reviews.md for the rules.
+
+## Find Food
+
+`GET /listings/nearby` now supports combined filters, sorting and paging and returns
+`total`; `GET /listings/suggest?q=` gives search suggestions; `GET /listings/recommended`
+(receiver) gives scored suggestions with `score` and `reasons`. `POST`/`PUT /organizations`
+accept `acceptedCategories` and `excludedDietTypes`. See docs/find-food.md.
