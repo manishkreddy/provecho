@@ -11,6 +11,7 @@ import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { supabase, isSupabaseConfigured } from '@/services/supabase';
 import { apiRequest } from '@/services/api';
+import { LEGAL_VERSION } from '@/lib/legal';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -148,7 +149,7 @@ export default function LoginPage() {
     try {
       await apiRequest('/auth/sync', {
         method: 'POST',
-        body: JSON.stringify({ fullName, role }),
+        body: JSON.stringify({ fullName, role, acceptedTermsVersion: LEGAL_VERSION }),
       });
       router.push(`/dashboard/${role}`);
     } catch (err: any) {

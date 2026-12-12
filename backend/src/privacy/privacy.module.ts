@@ -14,7 +14,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator';
-import { SupabaseJwtGuard } from '../common/supabase-jwt.guard';
+import { AllowWithoutMfa, SupabaseJwtGuard } from '../common/supabase-jwt.guard';
 import { Roles, RolesGuard } from '../common/roles.guard';
 import { ClaimsModule } from '../claims/claims.module';
 import { PickupsModule } from '../pickups/pickups.module';
@@ -81,6 +81,7 @@ class UserListQuery {
 @ApiTags('privacy')
 @ApiBearerAuth()
 @UseGuards(SupabaseJwtGuard)
+@AllowWithoutMfa()
 @Controller('users/me')
 export class PrivacyController {
   constructor(private readonly privacy: PrivacyService) {}

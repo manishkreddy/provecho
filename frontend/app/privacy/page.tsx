@@ -222,12 +222,20 @@ export default function PrivacyPage() {
 
       <h2 id="retention">7. How long we keep it</h2>
       <p>
-        We keep your account data while your account is open. When you ask us to delete your account, or withdraw
-        consent, we delete or anonymise your personal data within <LegalValue value="[RETENTION PERIOD, e.g. 30 days]" />,
-        except where we must keep a record for longer by law or to resolve a food-safety complaint. Records of completed
-        donations may be kept in anonymised form for statistics. Provider logs are kept for the periods those providers
-        set.
+        We keep your account data while your account is open. You can delete your account yourself at any time on{' '}
+        <Link href="/dashboard/account">Your account and data</Link>. Deleting it removes your name, email, phone hint,
+        addresses and notifications straight away and ends your sign-in. Food-safety reports, review scores and records of
+        deliveries stay, shown as &quot;Deleted user&quot;, because other people rely on them and we may need them to
+        resolve a food-safety complaint.
       </p>
+      <p>While accounts are open, we also clear these automatically:</p>
+      <ul>
+        <li>notifications you have read after 90 days, and any notification after one year;</li>
+        <li>pickup and delivery codes 7 days after the handover ends;</li>
+        <li>the exact pickup address and map point of a finished donation after 180 days (we keep only the area);</li>
+        <li>our admin audit log after three years.</li>
+      </ul>
+      <p>Provider logs are kept for the periods those providers set.</p>
 
       <h2 id="security">8. How we protect it</h2>
       <ul>
@@ -251,7 +259,8 @@ export default function PrivacyPage() {
         <li>nominate another person to exercise these rights if you die or become unable to.</li>
       </ul>
       <p>
-        To use any of these rights, write to the Grievance Officer (see <a href="#contact">Contact</a>) from the email
+        You can download your data and delete your account yourself on{' '}
+        <Link href="/dashboard/account">Your account and data</Link>. For anything else, write to the Grievance Officer (see <a href="#contact">Contact</a>) from the email
         address on your account. We will respond within <LegalValue value="[RESPONSE PERIOD, e.g. 30 days]" />. If you are
         not satisfied with our response, you can complain to the Data Protection Board of India.
       </p>

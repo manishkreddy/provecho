@@ -73,7 +73,7 @@ accept `acceptedCategories` and `excludedDietTypes`. See docs/find-food.md.
 
 ## Logistics and volunteers (Phase 5)
 
-See [docs/logistics.md](../logistics.md) for the full flow.
+See [docs/LOGISTICS_WORKFLOW.md](../LOGISTICS_WORKFLOW.md) for the full flow.
 
 | Method | Path | Who | What |
 |---|---|---|---|
@@ -102,3 +102,14 @@ No money moves through the API; amounts are estimates or admin-entered records. 
 - Admin: `PUT /admin/costs/settings`, `GET|POST|PATCH /admin/packaging-items`, `GET /admin/costs/queue`, `POST /admin/pickups/:id/approve-funding`, `POST /admin/pickups/:id/reimbursement-paid`, `GET /admin/fund`, `POST /admin/fund/contributions`.
 - `POST /claims` and `PATCH /pickups/claims/:id/delivery-mode` accept `costArrangement` and `donorSharePercent`.
 - Listing cards include `est_transport_cost`; `sort=transport_cost` is accepted.
+
+## Privacy and admin security (Phase 7)
+
+See `docs/PERSONAL_DATA_SECURITY.md` and `docs/SECURITY_AUDIT.md`.
+
+- `GET|POST /users/me/consents`: consent history; record `{type: terms_privacy|device_storage, choice, version}`.
+- `GET /users/me/export`: everything held about the caller, as JSON (logged).
+- `GET /users/me/deletion-check`, `DELETE /users/me` with `{confirmation: "DELETE MY ACCOUNT"}`.
+- `POST /auth/sync` accepts `acceptedTermsVersion`; `GET /auth/me` returns `mfa` for admins.
+- Admin: `GET /admin/audit-logs?action=&actorId=&before=&limit=`, `GET /admin/security-alerts`, `GET /admin/users/search?q=&role=&includeDeleted=`, `GET /admin/privacy/retention`, `POST /admin/privacy/retention/run`.
+- Admin sessions that need the authenticator code get `403 {code: "mfa_required"}` on every route except `/auth/me` and `/users/me/*`.

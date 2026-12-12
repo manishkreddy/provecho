@@ -21,6 +21,14 @@ import { adminMfaState } from '../privacy/privacy-rules';
 export const ALLOW_WITHOUT_PROFILE_KEY = 'allowWithoutProfile';
 export const AllowWithoutProfile = () => SetMetadata(ALLOW_WITHOUT_PROFILE_KEY, true);
 
+/**
+ * Marks a route an admin may call before entering their authenticator code:
+ * /auth/me (so the site knows to ask for it) and the Account page routes.
+ * Every other route refuses an admin session that still needs the second step.
+ */
+export const ALLOW_WITHOUT_MFA_KEY = 'allowWithoutMfa';
+export const AllowWithoutMfa = () => SetMetadata(ALLOW_WITHOUT_MFA_KEY, true);
+
 export interface AuthenticatedUser {
   id: string;
   authUserId: string;
@@ -108,6 +116,19 @@ export class SupabaseJwtGuard implements CanActivate {
     if (user.role === 'admin') {
       // Checked by RolesGuard on admin-only routes.
       request.adminMfa = await adminMfaState(this.db, user.auth_user_id, decoded.aal);
+      const allowWithoutMfa = this.reflector.getAllAndOverride<boolean>(ALLOW_WITHOUT_MFA_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]);
+      if (request.adminMfa.required && !request.adminMfa.satisfied && !allowWithoutMfa) {
+        throw new ForbiddenException({
+          statusCode: 403,
+          code: 'mfa_required',
+          message: request.adminMfa.enrolled
+            ? 'Enter the code from your authenticator app to use admin tools.'
+            : 'Set up two-step sign-in on your Account page to use admin tools.',
+        });
+      }
     }
 
     return true;
