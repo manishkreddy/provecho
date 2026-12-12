@@ -181,6 +181,16 @@ const EMPTY: DraftForm = {
   safetyConfirmed: false,
 };
 
+/** The photo preview only ever uses a browser-made `blob:` address for the donor's own file. */
+function isBlobUrl(url: string) {
+  return url.startsWith('blob:');
+}
+
+/** `src` for a preview image: the `blob:` address, or nothing if it is anything else. */
+function previewSrc(url: string) {
+  return isBlobUrl(url) ? url : undefined;
+}
+
 function toLocalInput(d: Date) {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -383,8 +393,14 @@ export default function DonateFoodPage() {
       setStepError('Please choose a photo (JPG or PNG).');
       return;
     }
+    const url = URL.createObjectURL(file);
+    if (!isBlobUrl(url)) {
+      URL.revokeObjectURL(url);
+      setStepError('This photo could not be shown. Please try another one.');
+      return;
+    }
     if (photo) URL.revokeObjectURL(photo.url);
-    setPhoto({ file, url: URL.createObjectURL(file) });
+    setPhoto({ file, url });
     setStepError(null);
   };
 
@@ -603,7 +619,7 @@ export default function DonateFoodPage() {
                 aria-label="Your food photo. Change photo"
                 title="Change photo"
               >
-                <img src={photo.url} alt="" className="w-full h-full object-cover" />
+                <img src={previewSrc(photo.url)} alt="" className="w-full h-full object-cover" />
               </button>
             )}
           </div>
@@ -620,7 +636,7 @@ export default function DonateFoodPage() {
                 className="relative flex flex-col items-center justify-center gap-3 min-h-[280px] rounded-[24px] border-2 border-dashed border-provecho-borderStrong bg-provecho-tint cursor-pointer overflow-hidden hover:border-provecho-primary focus-within:outline focus-within:outline-[3px] focus-within:outline-provecho-primary focus-within:outline-offset-[3px]"
               >
                 {photo ? (
-                  <img src={photo.url} alt="Preview of your food photo" className="absolute inset-0 w-full h-full object-cover" />
+                  <img src={previewSrc(photo.url)} alt="Preview of your food photo" className="absolute inset-0 w-full h-full object-cover" />
                 ) : (
                   <>
                     <span className="w-16 h-16 rounded-full bg-provecho-primary text-white flex items-center justify-center">
