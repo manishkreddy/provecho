@@ -40,6 +40,12 @@ const ROWS: { key: string; what: string; why: string; when: string }[] = [
     when: 'While you fill in Donate Food. Removed when you publish.',
   },
   {
+    key: 'provecho:find-food',
+    what: 'Your Find Food filters and sort order (not your location or searches)',
+    why: 'So Find Food opens with the filters you used last time',
+    when: 'After you change a filter. Cleared by “Reset all”.',
+  },
+  {
     key: 'provecho:utm',
     what: 'Campaign tags (utm_source, utm_medium, utm_campaign, utm_term, utm_content) from the link that brought you here, the page you landed on, and when',
     why: 'Tells us which outreach works',

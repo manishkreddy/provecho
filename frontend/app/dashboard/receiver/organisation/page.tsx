@@ -1,5 +1,6 @@
 'use client';
 
+import { DIET_TYPES } from '@/lib/donors';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
@@ -29,6 +30,8 @@ interface Form {
   capacity: number;
   transport: boolean;
   radius: number;
+  acceptedCategories: string[];
+  excludedDiets: string[];
 }
 
 const EMPTY: Form = {
@@ -43,7 +46,25 @@ const EMPTY: Form = {
   capacity: 50,
   transport: false,
   radius: 15,
+  acceptedCategories: [],
+  excludedDiets: [],
 };
+
+const RECEIVER_FOOD_CATEGORIES = [
+  { value: 'cooked-meals', label: 'Meals' },
+  { value: 'rice-dishes', label: 'Rice dishes' },
+  { value: 'vegetables', label: 'Vegetables' },
+  { value: 'fruits', label: 'Fruits' },
+  { value: 'bakery-bread', label: 'Bakery' },
+  { value: 'snacks', label: 'Snacks' },
+  { value: 'dairy-beverages', label: 'Dairy' },
+  { value: 'packaged-grains', label: 'Packaged food' },
+  { value: 'other-food', label: 'Other' },
+];
+
+function toggleValue(list: string[], v: string) {
+  return list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
+}
 
 export default function ReceiverOrganisationPage() {
   const [form, setForm] = useState<Form>(EMPTY);
@@ -74,6 +95,8 @@ export default function ReceiverOrganisationPage() {
             capacity: o.daily_capacity_portions ?? 50,
             transport: Boolean(o.has_own_transport),
             radius: Number(o.max_pickup_radius_km ?? 15),
+            acceptedCategories: o.accepted_categories ?? [],
+            excludedDiets: o.excluded_diet_types ?? [],
           });
         }
         setState('ready');
@@ -133,6 +156,8 @@ export default function ReceiverOrganisationPage() {
         dailyCapacityPortions: Math.round(form.capacity),
         hasOwnTransport: form.transport,
         maxPickupRadiusKm: form.radius,
+        acceptedCategories: form.acceptedCategories,
+        excludedDietTypes: form.excludedDiets,
       });
       const next = await apiRequest<any>(org ? '/organizations/mine' : '/organizations', { method: org ? 'PUT' : 'POST', body });
       setOrg(next);
@@ -288,6 +313,38 @@ export default function ReceiverOrganisationPage() {
                     <span className="block text-sm text-provecho-muted">Leave unticked if you need a volunteer to bring it.</span>
                   </span>
                 </label>
+              </fieldset>
+
+              <fieldset className="card p-6 space-y-4">
+                <legend className="sr-only">Food preferences</legend>
+                <div>
+                  <h2 className="text-xl font-bold">Food preferences</h2>
+                  <p className="text-sm text-provecho-muted">
+                    Used to suggest food on Find Food. You can still see and request everything else.
+                  </p>
+                </div>
+                <div>
+                  <p className="font-semibold mb-2">Food you accept <span className="font-normal text-provecho-muted">(none ticked = everything)</span></p>
+                  <div className="flex flex-wrap gap-2">
+                    {RECEIVER_FOOD_CATEGORIES.map((c) => (
+                      <button key={c.value} type="button" className="chip" aria-pressed={form.acceptedCategories.includes(c.value)}
+                        onClick={() => set('acceptedCategories', toggleValue(form.acceptedCategories, c.value))}>
+                        {c.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <p className="font-semibold mb-2">Food you can&apos;t accept</p>
+                  <div className="flex flex-wrap gap-2">
+                    {DIET_TYPES.map((d) => (
+                      <button key={d.value} type="button" className="chip" aria-pressed={form.excludedDiets.includes(d.value)}
+                        onClick={() => set('excludedDiets', toggleValue(form.excludedDiets, d.value))}>
+                        {d.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </fieldset>
 
               {error && <FormAlert tone="error">{error}</FormAlert>}
