@@ -10,6 +10,7 @@ import * as jwt from 'jsonwebtoken';
 import { createPublicKey, KeyObject } from 'crypto';
 import { Reflector } from '@nestjs/core';
 import { DatabaseService } from './database.service';
+import { adminMfaState } from '../privacy/privacy-rules';
 
 /**
  * Marks a route that a signed-in person may call before they have finished
@@ -74,7 +75,7 @@ export class SupabaseJwtGuard implements CanActivate {
     }>(
       `SELECT id, auth_user_id, email, role, full_name, is_suspended
        FROM users
-       WHERE auth_user_id = $1`,
+       WHERE auth_user_id = $1 AND deleted_at IS NULL`,
       [authUserId],
     );
 
@@ -103,6 +104,11 @@ export class SupabaseJwtGuard implements CanActivate {
       role: user.role,
       fullName: user.full_name,
     } satisfies AuthenticatedUser;
+    request.authAal = decoded.aal ?? 'aal1';
+    if (user.role === 'admin') {
+      // Checked by RolesGuard on admin-only routes.
+      request.adminMfa = await adminMfaState(this.db, user.auth_user_id, decoded.aal);
+    }
 
     return true;
   }

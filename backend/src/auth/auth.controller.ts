@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { IsIn, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 import { DatabaseService } from '../common/database.service';
 import { AllowWithoutProfile, SupabaseJwtGuard } from '../common/supabase-jwt.guard';
+import { recordConsent } from '../privacy/privacy-rules';
 
 class SyncProfileDto {
   @IsString()
@@ -16,6 +17,12 @@ class SyncProfileDto {
   @IsOptional()
   @IsIn(['en', 'kn', 'hi'])
   preferredLanguage?: 'en' | 'kn' | 'hi';
+
+  /** Version of the Terms and Privacy Policy the person ticked to agree to. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  acceptedTermsVersion?: string;
 }
 
 @ApiTags('auth')
@@ -40,6 +47,8 @@ export class AuthController {
       needsOnboarding: false,
       user: req.user,
       organization: orgRows[0] ?? null,
+      // Only for admins: whether admin tools need the authenticator code.
+      mfa: req.adminMfa ?? null,
     };
   }
 
@@ -81,6 +90,9 @@ export class AuthController {
       `INSERT INTO notification_preferences (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING`,
       [user.id],
     );
+    if (dto.acceptedTermsVersion) {
+      await recordConsent(this.db, user.id, 'terms_privacy', 'accepted', dto.acceptedTermsVersion);
+    }
 
     return { user };
   }
