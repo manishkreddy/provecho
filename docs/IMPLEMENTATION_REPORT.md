@@ -23,6 +23,7 @@ live Supabase project first.
 | 13. Volunteer dashboard in Kannada and Hindi | this PR | none | Volunteer dashboard (profile form, tasks, codes, costs, past deliveries) in Kannada and Hindi; a test checks every text has both. Server error messages, the "shared" cost wording with percentages, and the cost panel stay English |
 | 14. Cost panel and review form in Kannada and Hindi, account menu | this PR | none | Cost panel, "Rate this donation" form, star labels and cost options in Kannada and Hindi (tested). The top bar now shows "My dashboard" and a sign-out button when someone is signed in, instead of always "Sign in" |
 | 15. Donate form in Kannada and Hindi | this PR | none | All 7 steps of the donate form (labels, hints, validation messages, success screen, photo dialog) in Kannada and Hindi (services/i18n-donate.ts); a test checks every text has both. Wording not reviewed by a native speaker. Admin screens still English. |
+| 16. Virus scanning for documents | this PR | 014 | Verification documents are scanned (Cloudmersive API, or your own ClamAV) before anyone can open them; PDFs with scripts or attached files are refused at upload; blocked files are wiped; an organisation can't be approved while a document is unchecked or blocked. Needs `CLOUDMERSIVE_API_KEY` on Render |
 
 ## Spec coverage after Phase 14
 
@@ -63,7 +64,9 @@ Not built yet:
 - Render (API) and Vercel (site) deploy automatically from `main`.
 - Optional backend settings: `ADMIN_MFA_REQUIRED`, `DISABLE_RETENTION_JOB`,
   `DISABLE_EXPIRY_JOB`, `REDIS_URL`, `ENABLE_API_DOCS`,
-  `FIREBASE_SERVICE_ACCOUNT_JSON`.
+  `FIREBASE_SERVICE_ACCOUNT_JSON`, `CLOUDMERSIVE_API_KEY` or `CLAMAV_HOST`
+  (document virus scanning; without one, documents can't be opened),
+  `DISABLE_DOCUMENT_SCAN_JOB`.
 
 ## Related documents
 

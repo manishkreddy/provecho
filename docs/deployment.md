@@ -101,6 +101,24 @@ Pickup fuel estimates and volunteer trip distances use real road distances when 
 
 Optional: `OSRM_URL` points at your own OSRM server instead (used only when `ORS_API_KEY` is empty), `ORS_BASE_URL` overrides the OpenRouteService host (default `https://api.heigit.org/openrouteservice`), `ROUTING_TIMEOUT_MS` sets the per-request timeout (default 3000). Admin → Costs says whether road distances are on. Find Food lists and volunteer task lists still show straight-line distances, so browsing doesn't use up the daily quota.
 
+## Virus scanning for verification documents (backend)
+
+Every verification document is checked for viruses before anyone, the owner or an admin, can open it, and an organisation can't be approved while any of its documents is unchecked or blocked. Until a scanner is set up, new documents wait as "checking" and can't be opened.
+
+Render's free plan (512 MB) is too small for a ClamAV daemon, so the default is Cloudmersive's scan API:
+
+1. Make a free account at https://account.cloudmersive.com and copy the API key (free plan: 600 scans a month, 1 a second, files up to 3.5 MB; scans run in North America).
+2. On Render, add `CLOUDMERSIVE_API_KEY` with that key, then "Save, rebuild, and deploy".
+3. Admin → Organisations shows each document as passed, checking or blocked. A "Check now" button retries a file that is still waiting.
+
+What happens:
+
+- At upload, PDFs with scripts, launch actions, attached files or embedded media are refused straight away (no key needed).
+- The file is then sent to the scanner. A clean file opens as before. A blocked one (a virus, a password, macros, a disguised file type) has its contents wiped, is written to the audit log, and the owner sees that they need to upload a clean copy.
+- If the scanner is down, slow or out of quota, the file stays "checking" and a background job tries again, waiting a little longer each time (up to 30 tries; the admin "Check now" button works after that).
+
+Instead of Cloudmersive you can run your own ClamAV (needs about 1.5 GB of memory, so a paid Render plan or another server): set `CLAMAV_HOST` (and `CLAMAV_PORT`, default 3310) to a reachable `clamd`. ClamAV is used when both are set. `DISABLE_DOCUMENT_SCAN_JOB=true` stops the background retries.
+
 ## Email notifications (backend)
 
 Notifications always appear in the app. To also send them by email, set `SMTP_HOST`, `SMTP_PORT` (587 or 465), `SMTP_USER`, `SMTP_PASS` and optionally `EMAIL_FROM` on Render, then redeploy. Admin → Security alerts shows whether email is on. Details and limits: [notifications.md](notifications.md).
