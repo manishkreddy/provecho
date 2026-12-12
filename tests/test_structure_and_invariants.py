@@ -72,6 +72,79 @@ class TestProvechoDesignInvariants(unittest.TestCase):
                     f"No {name} text for filter label: {text}",
                 )
 
+    def test_receiver_dashboard_texts_are_translated(self):
+        """Every text the receiver dashboard and its shared panels show through tr()/T()/trf() has Kannada and Hindi."""
+        import re
+
+        def literals(text):
+            # String literals inside T( ... ) / trf(lang, ... ) calls, found by balanced-paren scan.
+            found = set()
+            for m in re.finditer(r"(?<![A-Za-z0-9_])(T|trf)\(", text):
+                i, depth, start = m.end(), 1, m.end()
+                quote = None
+                while i < len(text) and depth:
+                    c = text[i]
+                    if quote:
+                        if c == "\\":
+                            i += 1
+                        elif c == quote:
+                            quote = None
+                    elif c in "'\"`":
+                        quote = c
+                    elif c == "(":
+                        depth += 1
+                    elif c == ")":
+                        depth -= 1
+                    i += 1
+                body = text[start : i - 1]
+                for lit in re.finditer(r"'((?:[^'\\\n]|\\.)*)'|\"((?:[^\"\\\n]|\\.)*)\"", body):
+                    value = lit.group(1) if lit.group(1) is not None else lit.group(2)
+                    value = value.replace("\\'", "'")
+                    if re.search(r"[A-Za-z]{3}", value) and value not in ("en-IN",) and not value.startswith("/") and (" " in value or value[0].isupper()):
+                        found.add(value)
+            return found
+
+        fe = ROOT / "frontend"
+        english = set()
+        for rel in ["app/dashboard/receiver/page.tsx", "components/PickupTracker.tsx", "components/ReportPickupProblem.tsx"]:
+            english |= literals((fe / rel).read_text(encoding="utf-8"))
+        logistics = (fe / "lib/logistics.ts").read_text(encoding="utf-8")
+        status_fn = logistics.split("export function deliveryStatusLabel", 1)[1].split("/** Five tracker steps", 1)[0]
+        english |= set(re.findall(r"return '([^']+)'", status_fn))
+        english |= set(re.findall(r"\? '([^']+)' : '([^']+)'", status_fn) and [x for pair in re.findall(r"\? '([^']+)' : '([^']+)'", status_fn) for x in pair])
+        stages = logistics.split("VOLUNTEER_TRACKER_STAGES = [", 1)[1].split("]", 1)[0]
+        english |= set(re.findall(r"'([^']+)'", stages))
+        vehicles = logistics.split("VEHICLE_LABEL", 1)[1].split("};", 1)[0]
+        english |= set(re.findall(r": '([^']+)'", vehicles))
+        tracker = (fe / "components/PickupTracker.tsx").read_text(encoding="utf-8")
+        english |= set(re.findall(r"'([^']+)'", tracker.split("TRACKER_STAGES = [", 1)[1].split("]", 1)[0]))
+        receivers = (fe / "lib/receivers.ts").read_text(encoding="utf-8")
+        english |= set(re.findall(r"label: '([^']+)'", receivers)) | set(re.findall(r'label: "([^"]+)"', receivers))
+        english |= {"Organisation", "Replay demo", "Demo Data", "Vegetable Pulao & Dal Tadka \u2022 35 meal portions"}
+        english |= {"Confirm Pickup", "Confirm Handover", "The food has arrived"}
+
+        tables = (fe / "services/i18n-receiver.ts").read_text(encoding="utf-8")
+        kn_block = tables.split("RECEIVER_KN", 1)[1].split("RECEIVER_HI", 1)[0]
+        hi_block = tables.split("RECEIVER_HI", 1)[1]
+        # Keys shared with the Find Food tables live there.
+        labels = (fe / "services/i18n-labels.ts").read_text(encoding="utf-8")
+        kn_block += labels.split("const KN", 1)[1].split("const HI", 1)[0]
+        hi_block += labels.split("const HI", 1)[1].split("const TABLES", 1)[0]
+        self.assertGreater(len(english), 60)
+
+        def has(block, text):
+            esc = re.escape(text)
+            dq = re.escape(text.replace("'", "\\'"))
+            return bool(
+                re.search(rf"(^|\n)\s*'{dq}':", block)
+                or re.search(rf'(^|\n)\s*"{esc}":', block)
+                or re.search(rf"(^|\n)\s*{esc}:", block)
+            )
+
+        for text in sorted(english):
+            for name, block in (("Kannada", kn_block), ("Hindi", hi_block)):
+                self.assertTrue(has(block, text), f"No {name} text for: {text}")
+
 
 if __name__ == "__main__":
     unittest.main()
