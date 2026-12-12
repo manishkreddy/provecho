@@ -19,8 +19,9 @@ live Supabase project first.
 | 9. Private documents | #40 | 012 | Organisations upload verification documents (PDF/JPG/PNG, 3 MB, five files); only the owner and admins can open them, admin views are audit-logged, files go when the account is deleted |
 | 10. Kannada and Hindi | #41 | none | Notifications page and bell, notification settings, verification document upload, Find Food filters and sort, in Kannada and Hindi (wording not yet reviewed by a native speaker; a test checks every filter label has both) |
 | 11. Receiver dashboard in Kannada and Hindi | this PR | none | My food requests, pickup tracker, delivery status, handover code and "report a problem" (shared with the donor and volunteer dashboards) in Kannada and Hindi; a test checks every text has both. Cost panel and review form still English |
+| 12. Donor dashboard in Kannada and Hindi | this PR | none | Donor dashboard (profile card, requests, volunteer line, pickup code, your donations, statuses) in Kannada and Hindi; a test checks every text has both. Safety reviews, ratings panels, cost panel and edit form still English |
 
-## Spec coverage after Phase 11
+## Spec coverage after Phase 12
 
 Built: Parts 1–9 core flows (roles, donor categories, listings with safety
 declarations, Find Food, reviews and badges, logistics, cost model as records),
