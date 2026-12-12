@@ -6,6 +6,7 @@ import { Bell, CheckCheck, Mail, ShieldAlert } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { FormAlert } from '@/components/FormAlert';
+import { PushToggle } from '@/components/PushToggle';
 import { apiRequest } from '@/services/api';
 import { useApp } from '@/components/AppContext';
 import { AppNotification, NotificationPrefs, TONE_CLASS, timeAgo, toneFor } from '@/lib/notifications';
@@ -187,6 +188,12 @@ export default function NotificationsPage() {
                   </label>
                 </li>
               ))}
+              <PushToggle
+                enabled={Boolean(prefs.push_enabled)}
+                serverReady={Boolean(prefs.push_configured)}
+                onChange={(on) => setPrefs({ ...prefs, push_enabled: on })}
+                onMessage={setMsg}
+              />
             </ul>
             <p className="text-sm text-provecho-muted flex gap-2">
               <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
