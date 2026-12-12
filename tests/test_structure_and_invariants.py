@@ -100,6 +100,35 @@ class TestProvechoDesignInvariants(unittest.TestCase):
                 if not re.search(r"(^|\n)\s*'" + re.escape(esc) + r"':", block):
                     self.fail(f"{lang} translation missing for donor dashboard text: {text!r}")
 
+    def test_donate_form_texts_are_translated(self):
+        """Every text the donate form shows (T()/trf(), option labels, step names) has Kannada and Hindi."""
+        import re
+
+        fe = ROOT / "frontend"
+        page = (fe / "app/donate/page.tsx").read_text(encoding="utf-8")
+        english = set()
+        lit = r"(?:'((?:[^'\\\n]|\\.)*)'|\"((?:[^\"\\\n]|\\.)*)\")"
+        for m in re.finditer(r"(?<![A-Za-z0-9_])(?:T|trf)\((?:lang, )?" + lit, page):
+            value = m.group(1) if m.group(1) is not None else m.group(2)
+            english.add(value.replace("\\'", "'"))
+        english |= set(re.findall(r"label: '([^']+)'", page))
+        for name in ("STEP_TITLES", "STEP_SHORT"):
+            block = re.search(name + r"\s*=\s*\[(.*?)\];", page, re.S).group(1)
+            english |= set(re.findall(r"'([^']+)'", block))
+        donors = (fe / "lib/donors.ts").read_text(encoding="utf-8")
+        for name in ("DIET_TYPES", "FOOD_FORMS", "PACKING_STYLES"):
+            english |= set(re.findall(r"label: '([^']+)'", re.search(name + r".*?\] as const", donors, re.S).group(0)))
+        listings = (fe / "lib/listings.ts").read_text(encoding="utf-8")
+        english |= set(re.findall(r"label: '([^']+)'", re.search(r"ALLERGEN_OPTIONS.*?\] as const", listings, re.S).group(0)))
+        self.assertGreater(len(english), 100)
+        tables = (fe / "services/i18n-donate.ts").read_text(encoding="utf-8")
+        blocks = {"kn": tables.split("DONATE_KN", 1)[1].split("DONATE_HI", 1)[0], "hi": tables.split("DONATE_HI", 1)[1]}
+        for lang, block in blocks.items():
+            for text in sorted(english):
+                esc = text.replace("\\", "\\\\").replace("'", "\\'")
+                if not re.search(r"(^|\n)\s*'" + re.escape(esc) + r"':", block):
+                    self.fail(f"{lang} translation missing for donate form text: {text!r}")
+
     def test_volunteer_dashboard_texts_are_translated(self):
         """Every text the volunteer dashboard shows through T()/tr()/trf() has Kannada and Hindi."""
         import re
