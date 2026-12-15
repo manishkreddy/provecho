@@ -79,7 +79,7 @@ export default function FoodDetailsPage() {
     }
     let alive = true;
     supabase.auth.getSession().then(({ data }) => alive && setSignedIn(Boolean(data.session)));
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => setSignedIn(Boolean(session)));
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => alive && setSignedIn(Boolean(session)));
     return () => {
       alive = false;
       sub.subscription.unsubscribe();
@@ -101,6 +101,40 @@ export default function FoodDetailsPage() {
       })
       .catch(() => setNotFound(true));
   }, [params.id]);
+
+  // Who is signed in, so a donor, volunteer or admin account (or a receiver whose
+  // organisation isn't verified yet) gets a plain explanation instead of the
+  // server's "You do not have permission" error.
+  const [viewer, setViewer] = useState<{ role?: string; needsOnboarding: boolean; orgStatus?: string | null } | null>(null);
+  useEffect(() => {
+    if (!signedIn) {
+      setViewer(null);
+      return;
+    }
+    let alive = true;
+    apiRequest<{ needsOnboarding: boolean; user?: { role: string }; organization?: { verification_status: string } | null }>('/auth/me')
+      .then((me) => {
+        if (!alive) return;
+        setViewer({
+          role: me.user?.role,
+          needsOnboarding: me.needsOnboarding,
+          orgStatus: me.organization ? me.organization.verification_status : null,
+        });
+      })
+      .catch(() => alive && setViewer(null));
+    return () => {
+      alive = false;
+    };
+  }, [signedIn]);
+  const blockReason = (() => {
+    if (!viewer || listing?.is_demo) return null;
+    if (viewer.needsOnboarding) return 'setup' as const;
+    if (viewer.role && viewer.role !== 'receiver') return 'role' as const;
+    if (viewer.role === 'receiver' && !viewer.orgStatus) return 'no_org' as const;
+    if (viewer.role === 'receiver' && viewer.orgStatus !== 'verified') return 'unverified' as const;
+    return null;
+  })();
+  const ROLE_NAME: Record<string, string> = { donor: 'a donor', volunteer: 'a volunteer', admin: 'an admin' };
 
   const handleRequestFood = async () => {
     setErrorMsg(null);
@@ -369,7 +403,37 @@ export default function FoodDetailsPage() {
                 </FormAlert>
               )}
 
-              {!statusMsg && listing.status !== 'suspended' && !unavailableReason(listing) && (
+              {blockReason && !statusMsg && listing.status !== 'suspended' && !unavailableReason(listing) && (
+                <FormAlert tone="info" title={blockReason === 'role' ? 'Only food receivers can request food' : blockReason === 'setup' ? 'Finish setting up your account' : blockReason === 'no_org' ? 'Register your organisation first' : 'Your organisation is waiting for verification'}>
+                  {blockReason === 'role' && (
+                    <>
+                      You&apos;re signed in with {ROLE_NAME[viewer?.role || ''] || `a ${viewer?.role}`} account. Food is requested by
+                      verified receiver organisations (NGOs, shelters, community kitchens). To request food, sign out and sign in
+                      with a receiver account.
+                    </>
+                  )}
+                  {blockReason === 'setup' && (
+                    <>
+                      Choose your role to start using Provecho.{' '}
+                      <Link href={loginHref()} className="font-semibold underline underline-offset-4">Finish setup</Link>
+                    </>
+                  )}
+                  {blockReason === 'no_org' && (
+                    <>
+                      Tell us about your NGO, shelter or kitchen so our team can verify it. Then you can request food.{' '}
+                      <Link href="/dashboard/receiver/organisation" className="font-semibold underline underline-offset-4">Register your organisation</Link>
+                    </>
+                  )}
+                  {blockReason === 'unverified' && (
+                    <>
+                      The Provecho team checks every organisation before it can request food. You&apos;ll be notified once it&apos;s
+                      verified.{' '}
+                      <Link href="/dashboard/receiver/organisation" className="font-semibold underline underline-offset-4">Check your organisation status</Link>
+                    </>
+                  )}
+                </FormAlert>
+              )}
+              {!statusMsg && !blockReason && listing.status !== 'suspended' && !unavailableReason(listing) && (
               <fieldset className="space-y-2">
                 <legend className="text-sm font-semibold mb-1">How will the food reach you?</legend>
                 <div className="grid sm:grid-cols-2 gap-2">
@@ -423,7 +487,7 @@ export default function FoodDetailsPage() {
                 )}
               </fieldset>
               )}
-              {!statusMsg && listing.status !== 'suspended' && !unavailableReason(listing) && (
+              {!statusMsg && !blockReason && listing.status !== 'suspended' && !unavailableReason(listing) && (
               <div className="flex flex-wrap items-center gap-3">
                 <label htmlFor="reqQty" className="text-sm font-semibold whitespace-nowrap">
                   Quantity ({listing.quantity_unit}):

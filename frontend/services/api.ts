@@ -20,6 +20,10 @@ export function isSignInRequired(err: unknown): boolean {
 async function toApiError(res: Response): Promise<ApiError> {
   if (res.status === 401) return new ApiError(SIGN_IN_REQUIRED_MESSAGE, 401);
   const errBody = await res.json().catch(() => ({}));
+  // The server's generic role check; say it in plain words.
+  if (res.status === 403 && /do not have permission to perform this action/i.test(errBody.message || '')) {
+    return new ApiError("Your account type can't do this. Sign in with the right kind of account (donor, receiver or volunteer) and try again.", 403);
+  }
   return new ApiError(errBody.message || `Request failed (${res.status})`, res.status);
 }
 
