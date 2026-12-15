@@ -4,6 +4,7 @@ import './globals.css';
 import { AppProvider } from '@/components/AppContext';
 import { ScrollReveal } from '@/components/ScrollReveal';
 import { SiteChrome } from '@/components/SiteChrome';
+import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, OG_IMAGE, SITE_NAME, SITE_URL } from '@/lib/site';
 
 // Fonts are self-hosted (SIL OFL, see app/fonts) so builds never depend on Google Fonts.
 const fraunces = localFont({
@@ -20,41 +21,29 @@ const jakarta = localFont({
   display: 'swap',
 });
 
-// Public URL of the site, e.g. https://provecho.vercel.app or a custom domain.
-// On Vercel, VERCEL_PROJECT_PRODUCTION_URL is set automatically as a fallback.
-const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL
-    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-    : 'http://localhost:3000');
-
-const title = 'Provecho — Bringing Surplus Food to Every Table';
-const description =
-  'Connect surplus food with verified shelters, NGOs, and communities who need it. Quick, safe, and accessible food redistribution.';
-
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
-  title: { default: title, template: '%s · Provecho' },
-  description,
-  applicationName: 'Provecho',
+  metadataBase: new URL(SITE_URL),
+  title: { default: DEFAULT_TITLE, template: '%s · Provecho' },
+  description: DEFAULT_DESCRIPTION,
+  applicationName: SITE_NAME,
   manifest: '/manifest.json',
   // Lets iPhone and iPad users add Provecho to the home screen and open it full screen.
   // iOS ignores most of the web app manifest, so it needs these tags as well.
   appleWebApp: {
     capable: true,
-    title: 'Provecho',
+    title: SITE_NAME,
     statusBarStyle: 'default',
   },
+  // Pages set their own title, description and canonical link with pageMeta() (lib/site.ts).
   openGraph: {
     type: 'website',
-    siteName: 'Provecho',
-    title,
-    description,
-    url: '/',
+    siteName: SITE_NAME,
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
     locale: 'en_IN',
-    images: [{ url: '/icon-512.png', width: 512, height: 512, alt: 'Provecho' }],
+    images: [OG_IMAGE],
   },
-  twitter: { card: 'summary', title, description, images: ['/icon-512.png'] },
+  twitter: { card: 'summary_large_image', title: DEFAULT_TITLE, description: DEFAULT_DESCRIPTION, images: [OG_IMAGE.url] },
 };
 
 export const viewport: Viewport = {

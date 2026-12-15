@@ -22,6 +22,7 @@ import { SkeletonBlock } from '@/components/Skeletons';
 import { useApp } from '@/components/AppContext';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
+import { usePageSeed } from '@/components/PageSeed';
 import { apiRequest, isSignInRequired, loginHref } from '@/services/api';
 import { supabase } from '@/services/supabase';
 import { DELIVERY_MODE_OPTIONS, DeliveryMode } from '@/lib/logistics';
@@ -54,6 +55,7 @@ function unavailableReason(l: any): string | null {
 
 export default function FoodDetailsPage() {
   const params = useParams<{ id: string }>();
+  const seed = usePageSeed();
   const [listing, setListing] = useState<any>(null);
   const [requestedQty, setRequestedQty] = useState(10);
   const [deliveryMode, setDeliveryMode] = useState<DeliveryMode>('self_pickup');
@@ -217,7 +219,14 @@ export default function FoodDetailsPage() {
         <Navbar />
         <main id="main-content" className="flex-1 max-w-4xl w-full mx-auto px-4 py-8 space-y-6" aria-busy="true">
           <p className="sr-only" role="status">Loading food details…</p>
-          <SkeletonBlock className="h-10 w-48 rounded-full" />
+          {seed ? (
+            <header className="space-y-2">
+              <h1 className="text-2xl sm:text-3xl font-semibold text-provecho-text">{seed.heading}</h1>
+              {seed.summary && <p className="text-provecho-muted max-w-[65ch]">{seed.summary}</p>}
+            </header>
+          ) : (
+            <SkeletonBlock className="h-10 w-48 rounded-full" />
+          )}
           <div className="card overflow-hidden grid grid-cols-1 md:grid-cols-2">
             <SkeletonBlock className="min-h-72 !rounded-none" />
             <div className="p-6 sm:p-8 space-y-4">

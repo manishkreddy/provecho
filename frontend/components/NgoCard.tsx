@@ -20,7 +20,7 @@ export function NgoCard({ ngo }: { ngo: DemoNgo }) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={ngo.image}
-            alt=""
+            alt={`Photo for ${ngo.name}, ${ngo.type.toLowerCase()} in ${ngo.area}`}
             loading="lazy"
             onError={() => setImgOk(false)}
             className="w-full h-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"

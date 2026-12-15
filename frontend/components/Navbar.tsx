@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { Breadcrumbs } from './Breadcrumbs';
 import { Menu, X } from 'lucide-react';
 import { InstallAppButton } from './InstallAppButton';
 import { useApp, FontScale } from './AppContext';
@@ -194,6 +195,7 @@ export function Navbar(_props: { variant?: 'light' | 'hero' }) {
           </div>
         )}
       </header>
+      <Breadcrumbs />
     </>
   );
 }

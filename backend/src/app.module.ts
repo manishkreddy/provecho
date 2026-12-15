@@ -20,6 +20,7 @@ import { AdminModule } from './admin/admin.module';
 import { IncidentsModule } from './incidents/incidents.module';
 import { DonorsModule } from './donors/donors.module';
 import { ReviewsModule } from './reviews/reviews.module';
+import { ContactModule } from './contact/contact.module';
 import { REDIS_URL } from './common/redis-config';
 
 const redisImports = REDIS_URL
@@ -63,6 +64,7 @@ export class HealthController {
     IncidentsModule,
     DonorsModule,
     ReviewsModule,
+    ContactModule,
   ],
   providers: [
     {

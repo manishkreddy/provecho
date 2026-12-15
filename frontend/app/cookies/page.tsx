@@ -1,12 +1,14 @@
 import type { Metadata } from 'next';
+import { pageMeta } from '@/lib/site';
 import Link from 'next/link';
 import { LegalPage } from '@/components/LegalPage';
 import { PrivacyChoicesButton } from '@/components/PrivacyChoicesButton';
 
-export const metadata: Metadata = {
-  title: 'Cookie & Storage Policy',
-  description: 'Provecho sets no cookies of its own. This page lists what the site keeps in your browser and why.',
-};
+export const metadata: Metadata = pageMeta(
+  '/cookies',
+  'Cookie & Storage Policy',
+  'Provecho sets no cookies of its own. This page lists what the site keeps in your browser and why.',
+);
 
 const ROWS: { key: string; what: string; why: string; when: string }[] = [
   {

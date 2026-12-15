@@ -395,7 +395,8 @@ export default function DonateFoodPage() {
     // Re-draw the photo straight away, so the preview shows exactly what will be uploaded
     // (upright, without the camera's hidden location data) and a photo the browser
     // can't read is caught now rather than at publish time.
-    const clean = await stripImageMetadata(file);
+    // WebP is about a third smaller than JPEG at the same quality, so listings load faster.
+    const clean = await stripImageMetadata(file, 1600, 0.82, 'image/webp');
     setPreparingPhoto(false);
     if (!clean) {
       setStepError(T('This photo could not be opened. Please try another one.'));
@@ -433,10 +434,11 @@ export default function DonateFoodPage() {
       // photo.blob is already the re-drawn copy: never upload the original, which can hold the
       // camera's GPS position (the donor's exact address).
       const clean = photo.blob;
-      const path = `listings/${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`;
+      const type = clean.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
+      const path = `listings/${Date.now()}-${Math.random().toString(36).slice(2)}.${type === 'image/webp' ? 'webp' : 'jpg'}`;
       const { error } = await supabase.storage
         .from('food-photos')
-        .upload(path, clean, { upsert: false, contentType: 'image/jpeg' });
+        .upload(path, clean, { upsert: false, contentType: type });
       if (error) return null;
       return supabase.storage.from('food-photos').getPublicUrl(path).data.publicUrl;
     } catch {

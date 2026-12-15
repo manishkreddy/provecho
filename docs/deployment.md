@@ -124,3 +124,5 @@ Instead of Cloudmersive you can run your own ClamAV (needs about 1.5 GB of memor
 ## Email notifications (backend)
 
 Notifications always appear in the app. To also send them by email, set `SMTP_HOST`, `SMTP_PORT` (587 or 465), `SMTP_USER`, `SMTP_PASS` and optionally `EMAIL_FROM` on Render, then redeploy. Admin → Security alerts shows whether email is on. Details and limits: [notifications.md](notifications.md).
+
+The contact form (`/contact`) sends through the same SMTP settings. Messages go to `CONTACT_TO` if set, otherwise to `SMTP_USER`, with Reply-To set to the visitor's address. Without SMTP the form says it is unavailable and offers the support email instead.

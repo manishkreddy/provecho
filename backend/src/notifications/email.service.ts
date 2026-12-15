@@ -4,7 +4,7 @@ import { DatabaseService } from '../common/database.service';
 
 /** Something that can send one email. nodemailer in production, a fake in tests. */
 export interface EmailSender {
-  send(message: { to: string; subject: string; text: string; html: string }): Promise<void>;
+  send(message: { to: string; subject: string; text: string; html: string; replyTo?: string }): Promise<void>;
 }
 
 export const MAX_EMAIL_ATTEMPTS = 3;
@@ -98,7 +98,7 @@ export function smtpSender(env = process.env): EmailSender | null {
   const from = env.EMAIL_FROM?.trim() || `Provecho <${user}>`;
   return {
     async send(m) {
-      await transport.sendMail({ from, to: m.to, subject: m.subject, text: m.text, html: m.html });
+      await transport.sendMail({ from, to: m.to, replyTo: m.replyTo, subject: m.subject, text: m.text, html: m.html });
     },
   };
 }
