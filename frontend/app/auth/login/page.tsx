@@ -13,6 +13,15 @@ import { supabase, isSupabaseConfigured } from '@/services/supabase';
 import { apiRequest } from '@/services/api';
 import { LEGAL_VERSION } from '@/lib/legal';
 
+/** The ?next= page to return to after sign-in, only if it is a path on this site. */
+function safeNextPath(): string | null {
+  if (typeof window === 'undefined') return null;
+  const next = new URLSearchParams(window.location.search).get('next');
+  if (!next || !next.startsWith('/') || next.startsWith('//') || next.includes('\\')) return null;
+  if (next.startsWith('/login') || next.startsWith('/auth/login')) return null;
+  return next;
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const [step, setStep] = useState<'email' | 'otp' | 'onboarding'>('email');
@@ -35,7 +44,7 @@ export default function LoginPage() {
     if (me.needsOnboarding) {
       setStep('onboarding');
     } else {
-      router.push(`/dashboard/${me.user?.role || 'donor'}`);
+      router.push(safeNextPath() || `/dashboard/${me.user?.role || 'donor'}`);
     }
   };
 
@@ -97,7 +106,8 @@ export default function LoginPage() {
         email: email.trim(),
         options: {
           shouldCreateUser: true,
-          emailRedirectTo: `${window.location.origin}/auth/login`,
+          // Keep ?next= so the emailed link also returns to the page the user came from.
+          emailRedirectTo: `${window.location.origin}/auth/login${safeNextPath() ? `?next=${encodeURIComponent(safeNextPath()!)}` : ''}`,
         },
       });
       if (authErr) throw authErr;
@@ -151,7 +161,7 @@ export default function LoginPage() {
         method: 'POST',
         body: JSON.stringify({ fullName, role, acceptedTermsVersion: LEGAL_VERSION }),
       });
-      router.push(`/dashboard/${role}`);
+      router.push(safeNextPath() || `/dashboard/${role}`);
     } catch (err: any) {
       setError(err.message || 'Could not save your profile.');
     } finally {

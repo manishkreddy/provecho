@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { AlertTriangle, Loader2, ShieldAlert } from 'lucide-react';
 import { Modal } from './Modal';
 import { FormAlert } from './FormAlert';
-import { apiRequest } from '@/services/api';
+import { apiRequest, loginHref } from '@/services/api';
 import { supabase } from '@/services/supabase';
 
 const CATEGORIES: Array<{ value: string; label: string }> = [
@@ -167,7 +167,7 @@ export function ReportSafetyIssue({
               <p className="text-sm">
                 Please sign in to send a report, so our team can follow up with you. It takes a minute with an email code.
               </p>
-              <Link href="/auth/login" className="btn-primary w-full">Sign in to report</Link>
+              <Link href={loginHref()} className="btn-primary w-full">Sign in to report</Link>
             </div>
           ) : (
             <form onSubmit={submit} noValidate className="space-y-4">

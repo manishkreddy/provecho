@@ -32,7 +32,7 @@ import { Footer } from '@/components/Footer';
 import { FoodCard } from '@/components/FoodCard';
 import { Celebration } from '@/components/Celebration';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { apiRequest } from '@/services/api';
+import { apiRequest, isSignInRequired } from '@/services/api';
 import { supabase } from '@/services/supabase';
 import { prefersReducedMotion } from '@/lib/motion';
 import { ALLERGEN_OPTIONS, BENGALURU_CENTRE, Listing } from '@/lib/listings';
@@ -498,7 +498,9 @@ export default function DonateFoodPage() {
       setSubmitError(
         err.message === 'Failed to fetch'
           ? T('We could not reach Provecho. Check your connection and try again. Your draft is still here.')
-          : /paused on your account|donor profile|open donations|could not be verified/.test(err.message || '')
+          : isSignInRequired(err)
+            ? T('You need to be signed in as a donor to publish.')
+            : /paused on your account|donor profile|open donations|could not be verified/.test(err.message || '')
             ? err.message
             : `${err.message || T('Could not publish.')} ${T('You need to be signed in as a donor to publish.')}`,
       );
