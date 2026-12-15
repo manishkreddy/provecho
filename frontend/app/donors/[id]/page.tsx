@@ -12,6 +12,7 @@ import { DonorBadges } from '@/components/DonorBadges';
 import { RatingSummaryCard, ReviewList } from '@/components/DonorRating';
 import { apiRequest } from '@/services/api';
 import { donorCategoryLabel, donorSubtypeLabel, sampleSizeNote } from '@/lib/donors';
+import { formatQty } from '@/lib/listings';
 
 const MONTH = new Intl.DateTimeFormat('en-IN', { month: 'short' });
 
@@ -120,7 +121,7 @@ export default function DonorProfilePublicPage() {
                         <strong>{d.title}</strong> <span className="text-provecho-muted">• {d.category_name}</span>
                       </span>
                       <span className="text-sm text-provecho-muted">
-                        {d.quantity} {d.quantity_unit}
+                        {formatQty(d.quantity)} {d.quantity_unit}
                         {d.completed_at ? ` • ${new Date(d.completed_at).toLocaleDateString('en-IN')}` : ''}
                       </span>
                     </li>

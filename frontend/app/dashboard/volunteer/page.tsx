@@ -9,7 +9,7 @@ import { Footer } from '@/components/Footer';
 import { FormAlert } from '@/components/FormAlert';
 import { ReportPickupProblem } from '@/components/ReportPickupProblem';
 import { apiRequest } from '@/services/api';
-import { BENGALURU_CENTRE } from '@/lib/listings';
+import { BENGALURU_CENTRE, formatQty } from '@/lib/listings';
 import { VEHICLE_LABEL, VEHICLE_OPTIONS, formatKm } from '@/lib/logistics';
 import { rupees, whoPaysIn } from '@/lib/costs';
 import { useApp } from '@/components/AppContext';
@@ -352,7 +352,7 @@ export default function VolunteerDashboardPage() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="font-bold text-lg">
-                      {t.food_title} ({t.requested_quantity} {t.quantity_unit})
+                      {t.food_title} ({formatQty(t.requested_quantity)} {t.quantity_unit})
                     </p>
                     <p className="text-sm text-provecho-muted">
                       {whoPaysIn(lang, t.cost_arrangement)}
@@ -482,7 +482,7 @@ export default function VolunteerDashboardPage() {
                 <li key={t.id} className="card p-5 flex flex-wrap items-center justify-between gap-4">
                   <div className="space-y-1">
                     <p className="font-bold">
-                      {t.food_title} ({t.requested_quantity} {t.quantity_unit})
+                      {t.food_title} ({formatQty(t.requested_quantity)} {t.quantity_unit})
                     </p>
                     <p className="text-sm flex items-center gap-1.5">
                       <Route className="w-4 h-4 text-provecho-primary" aria-hidden="true" />

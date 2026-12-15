@@ -19,6 +19,8 @@ import { AdminUsers } from '@/components/admin/AdminUsers';
 import { TwoStepCode } from '@/components/TwoStepCode';
 import { OrgDocuments } from '@/components/admin/OrgDocuments';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { supabase } from '@/services/supabase';
 import { useApp } from '@/components/AppContext';
 import { tr, trf } from '@/services/i18n-labels';
 
@@ -37,29 +39,42 @@ export default function AdminDashboardPage() {
   // Set when admin tools need the authenticator code first.
   const [twoStep, setTwoStep] = useState<{ enrolled: boolean } | null>(null);
 
+  const router = useRouter();
+  // Nothing of the console renders until we know the visitor is a signed-in admin.
+  const [gate, setGate] = useState<'checking' | 'allowed' | 'not_admin'>('checking');
+
   const loadAdmin = async () => {
+    const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+    if (!session) {
+      router.replace('/login');
+      return;
+    }
+    const me = await apiRequest('/auth/me').catch(() => null);
+    if (!me?.user) {
+      router.replace('/login');
+      return;
+    }
+    if (me.user.role !== 'admin') {
+      setGate('not_admin');
+      return;
+    }
+    setGate('allowed');
+    if (me.mfa?.required && !me.mfa.satisfied) {
+      setTwoStep({ enrolled: me.mfa.enrolled });
+      return;
+    }
+    setTwoStep(null);
     try {
-      const me = await apiRequest('/auth/me').catch(() => null);
-      if (me?.user?.role === 'admin' && me.mfa?.required && !me.mfa.satisfied) {
-        setTwoStep({ enrolled: me.mfa.enrolled });
-        return;
-      }
-      setTwoStep(null);
       const [ov, orgs] = await Promise.all([
         apiRequest('/analytics/admin-overview'),
         apiRequest<any[]>('/admin/organizations/pending'),
       ]);
       setOverview(ov);
       setPendingOrgs(orgs);
+      setNotice(null);
       setLive(true);
-    } catch {
-      setNotice(T('Sign in with an Administrator account for live moderation. Showing clearly labelled Demo Data.'));
-      setOverview({
-        users: { total_users: 42, total_donors: 18, total_receivers: 15, total_volunteers: 9 },
-        organizations: { verified_orgs: 12, pending_verifications: 2 },
-        listings: { active_listings: 8, completed_donations: 26, expired_donations: 1 },
-        cityStats: [{ city: 'Bengaluru (Demo)', listings_count: 35, portions_collected: 1240 }],
-      });
+    } catch (err: any) {
+      setNotice(err?.message || T('Could not load the admin tools. Please refresh the page.'));
     }
   };
 
@@ -89,6 +104,25 @@ export default function AdminDashboardPage() {
       setPending(null);
     }
   };
+
+  if (gate !== 'allowed') {
+    return (
+      <div className="min-h-screen flex flex-col">
+        <Navbar />
+        <main id="main-content" className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-16">
+          {gate === 'checking' ? (
+            <p role="status" className="text-provecho-muted">{T('Checking your sign-in…')}</p>
+          ) : (
+            <FormAlert tone="info" title={T('Admins only')}>
+              {T('This page is only for Provecho administrators.')}{' '}
+              <Link href="/dashboard/account" className="underline font-semibold">{T('Go to your account')}</Link>
+            </FormAlert>
+          )}
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col">

@@ -29,6 +29,10 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  async redirects() {
+    // The old internal "Database & Storage" page was removed before launch.
+    return [{ source: '/database', destination: '/', permanent: true }];
+  },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },
