@@ -153,29 +153,71 @@ function FloatingContact() {
   );
 }
 
+/**
+ * Compact privacy bar along the bottom edge. While it is open the page gets matching bottom
+ * padding, so it never sits on top of buttons at the end of a page. The X keeps "Essential only".
+ */
 function CookieBanner({ onChoice }: { onChoice: (c: Consent) => void }) {
   const { t } = useApp();
+  const ref = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const body = document.body;
+    const previous = body.style.paddingBottom;
+    const sync = () => {
+      body.style.paddingBottom = `${el.offsetHeight}px`;
+    };
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      body.style.paddingBottom = previous;
+    };
+  }, []);
+
   return (
     <section
+      ref={ref}
       role="region"
       aria-labelledby="privacy-title"
-      className="no-print fixed z-[160] bottom-3 left-3 right-3 sm:right-auto sm:max-w-[26rem] card shadow-[0_24px_60px_rgba(0,0,0,0.18)] p-5 space-y-3 motion-safe:animate-[pv-rise_0.3s_ease-out]"
+      className="no-print fixed z-[160] inset-x-0 bottom-0 border-t border-provecho-primary/15 bg-[var(--surface-card)] shadow-[0_-8px_30px_rgba(0,0,0,0.10)] motion-safe:animate-[pv-rise_0.3s_ease-out]"
     >
-      <h2 id="privacy-title" className="flex items-center gap-2 text-lg text-provecho-text">
-        <ShieldCheck className="w-5 h-5 text-provecho-primary" aria-hidden="true" />
-        {t.cookieTitle}
-      </h2>
-      <p className="text-sm text-provecho-muted leading-relaxed">{t.cookieBody}</p>
-      <div className="flex flex-wrap items-center gap-2 pt-1">
-        <button type="button" className="btn-primary !py-2.5 !px-4 text-sm" onClick={() => onChoice('all')}>
-          {t.cookieAllow}
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-3 pr-14 flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-6 lg:max-w-none">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline gap-x-3">
+            <h2 id="privacy-title" className="flex items-center gap-2 text-base text-provecho-text">
+              <ShieldCheck className="w-4 h-4 text-provecho-primary shrink-0" aria-hidden="true" />
+              {t.cookieTitle}
+            </h2>
+            <a href="/cookies" className="text-xs font-semibold text-provecho-primary underline underline-offset-4 lg:hidden">
+              {t.cookieMore}
+            </a>
+          </div>
+          <p className="text-xs sm:text-sm text-provecho-muted leading-snug line-clamp-2 lg:line-clamp-none">{t.cookieBody}</p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <button type="button" className="btn-primary !min-h-[2.5rem] !py-2 !px-4 text-sm" onClick={() => onChoice('all')}>
+            {t.cookieAllow}
+          </button>
+          <button type="button" className="btn-secondary !min-h-[2.5rem] !py-1.5 !px-4 text-sm" onClick={() => onChoice('essential')}>
+            {t.cookieEssential}
+          </button>
+          <a href="/cookies" className="hidden lg:inline-flex items-center min-h-[2.5rem] px-1 text-sm font-semibold text-provecho-primary underline underline-offset-4">
+            {t.cookieMore}
+          </a>
+        </div>
+        <button
+          type="button"
+          onClick={() => onChoice('essential')}
+          aria-label={`${t.close}: ${t.cookieEssential}`}
+          title={t.close}
+          className="absolute top-2 right-2 inline-flex items-center justify-center w-10 h-10 rounded-full text-provecho-muted hover:bg-provecho-light hover:text-provecho-text"
+        >
+          <X className="w-5 h-5" aria-hidden="true" />
         </button>
-        <button type="button" className="btn-secondary !py-2 !px-4 text-sm" onClick={() => onChoice('essential')}>
-          {t.cookieEssential}
-        </button>
-        <a href="/cookies" className="inline-flex items-center min-h-[3rem] px-1 text-sm font-semibold text-provecho-primary underline underline-offset-4">
-          {t.cookieMore}
-        </a>
       </div>
     </section>
   );
@@ -232,7 +274,7 @@ export function SiteChrome() {
       {bannerOpen && <CookieBanner onChoice={choose} />}
       <div
         className={`no-print fixed z-[140] right-4 bottom-4 sm:right-6 sm:bottom-6 flex-col items-end gap-3 ${
-          bannerOpen ? 'hidden sm:flex' : 'flex'
+          bannerOpen ? 'hidden' : 'flex'
         }`}
       >
         <BackToTop visible={scrolled} />

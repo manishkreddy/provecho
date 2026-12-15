@@ -11,6 +11,7 @@ import { DonorBadges } from '@/components/DonorBadges';
 import { Stars } from '@/components/Stars';
 import { ratingNote } from '@/lib/reviews';
 import { apiRequest } from '@/services/api';
+import { filterDemoDonors } from '@/lib/demoDonors';
 import { DONOR_CATEGORIES, donorCategoryLabel, donorSubtypeLabel, sampleSizeNote } from '@/lib/donors';
 
 const PAGE_SIZE = 12;
@@ -24,6 +25,8 @@ export default function DonorDirectoryPage() {
   const [data, setData] = useState<{ items: any[]; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  // True when the live directory has nobody in it at all (or can't be reached): show sample donors instead.
+  const [directoryEmpty, setDirectoryEmpty] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
@@ -35,8 +38,12 @@ export default function DonorDirectoryPage() {
       .then((d) => {
         setData(d);
         setError(null);
+        if (!query && !category && !verified) setDirectoryEmpty(d.total === 0);
       })
-      .catch(() => setError('The donor directory could not be loaded. Please try again in a moment.'))
+      .catch(() => {
+        setError('The donor directory could not be loaded. Please try again in a moment.');
+        setDirectoryEmpty(true);
+      })
       .finally(() => setLoading(false));
   }, [query, category, verified, page]);
 
@@ -107,19 +114,63 @@ export default function DonorDirectoryPage() {
           </button>
         </form>
 
-        {error && <FormAlert tone="error">{error}</FormAlert>}
+        {error && !directoryEmpty && <FormAlert tone="error">{error}</FormAlert>}
 
-        <p className="text-sm text-provecho-muted" aria-live="polite">
-          {loading ? 'Loading donors…' : data ? `${data.total} donor${data.total === 1 ? '' : 's'} found` : ''}
-        </p>
+        {!loading && directoryEmpty && (
+          <>
+            <FormAlert tone="info">
+              {error
+                ? 'The live donor directory could not be reached, so you are seeing sample donors marked Demo Data.'
+                : 'No donors have joined the live directory yet, so you are seeing sample donors marked Demo Data.'}
+            </FormAlert>
+            <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" aria-label="Sample donors">
+              {filterDemoDonors(query, category, verified).map((d) => (
+                <li key={d.id}>
+                  <div className="card p-5 flex flex-col gap-2 h-full">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-lg text-provecho-text">{d.display_name}</span>
+                      {d.is_verified && <VerifiedDonorBadge />}
+                      <span className="ml-auto px-2.5 py-0.5 rounded-full bg-provecho-text/80 text-white text-xs font-semibold">Demo Data</span>
+                    </div>
+                    <span className="text-sm text-provecho-muted">{donorCategoryLabel(d.donor_category)}</span>
+                    <span className="flex items-center gap-1.5 text-sm text-provecho-muted">
+                      <MapPin className="w-4 h-4 text-provecho-primary" aria-hidden="true" />
+                      {d.public_area}, {d.city}
+                    </span>
+                    {d.rating && (
+                      <span className="flex items-center gap-2 text-sm">
+                        <Stars value={d.rating.average} />
+                        <strong>{d.rating.average.toFixed(1)}</strong>
+                      </span>
+                    )}
+                    <span className="mt-auto pt-2 text-sm">
+                      <strong>{d.meals_donated}</strong> meals shared •{' '}
+                      <span className="text-provecho-muted">{sampleSizeNote(d.completed_donations)}</span>
+                    </span>
+                  </div>
+                </li>
+              ))}
+              <li>
+                <div className="card p-5 flex flex-col gap-3 h-full border-dashed border-provecho-primary/50 bg-provecho-light/60">
+                  <span className="font-bold text-lg text-provecho-text">Become a donor</span>
+                  <span className="text-sm text-provecho-muted">
+                    Have surplus food? List it in a couple of minutes and a verified receiver nearby can collect it.
+                  </span>
+                  <Link href="/donate" className="btn-primary mt-auto self-start">Donate food</Link>
+                </div>
+              </li>
+            </ul>
+          </>
+        )}
 
-        {loading && !data ? (
+        {directoryEmpty ? null : loading && !data ? (
           <div className="flex justify-center py-12">
             <Loader2 className="w-8 h-8 animate-spin text-provecho-primary" aria-hidden="true" />
           </div>
         ) : data && data.items.length === 0 ? (
-          <div className="card p-8 text-center text-provecho-muted">
-            No donors match that yet. Try another type, or clear the search.
+          <div className="card p-8 text-center text-provecho-muted space-y-3">
+            <p>No donors match that yet. Try another type, or clear the search.</p>
+            <Link href="/donate" className="btn-secondary inline-flex">Become a donor</Link>
           </div>
         ) : (
           <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -156,7 +207,7 @@ export default function DonorDirectoryPage() {
           </ul>
         )}
 
-        {pages > 1 && (
+        {!directoryEmpty && pages > 1 && (
           <nav className="flex items-center justify-center gap-3" aria-label="Pages">
             <button type="button" className="btn-secondary" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
               Previous

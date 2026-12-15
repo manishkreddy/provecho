@@ -31,8 +31,6 @@ export function Footer() {
             <li><Link href="/donate" className="hover:text-white underline-offset-4 hover:underline">Donate Food</Link></li>
             <li><Link href="/find-food" className="hover:text-white underline-offset-4 hover:underline">Find Food</Link></li>
             <li><Link href="/dashboard/volunteer" className="hover:text-white underline-offset-4 hover:underline">Volunteer</Link></li>
-            <li><Link href="/dashboard/admin" className="hover:text-white underline-offset-4 hover:underline">Admin Console</Link></li>
-            <li><Link href="/database" className="hover:text-white underline-offset-4 hover:underline">Database & Storage</Link></li>
           </ul>
         </div>
 

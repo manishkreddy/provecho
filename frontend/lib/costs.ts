@@ -1,6 +1,13 @@
 import { tr, trf } from '@/services/i18n-labels';
 import type { LanguageCode } from '@/services/i18n';
 
+/**
+ * The one rule on optional delivery costs. Shown word for word on /refunds and /delivery-fund
+ * so the two pages can never disagree.
+ */
+export const COST_SHARING_RULE =
+  'Food is always free, and Provecho charges no fees or commission. When a volunteer delivers, the only possible costs are fuel and food-grade packaging. Sharing them is optional, the estimate is agreed by whoever pays before a volunteer is asked, and it is settled directly between the people involved (or from the community delivery fund), never paid to Provecho. Provecho does not collect or hold this money, so it cannot refund it.';
+
 /** Delivery cost labels. Mirrors backend/src/costs/cost-rules.ts. */
 
 export type CostArrangement = 'volunteer' | 'receiver' | 'donor' | 'shared' | 'community_fund' | 'admin_subsidy';

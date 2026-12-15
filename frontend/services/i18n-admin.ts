@@ -5,6 +5,11 @@
  * alert texts, server errors) stays English. Wordings have not been reviewed by a native speaker yet.
  */
 export const ADMIN_KN: Record<string, string> = {
+  'Checking your sign-in…': 'ನಿಮ್ಮ ಸೈನ್ ಇನ್ ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ…',
+  'Admins only': 'ನಿರ್ವಾಹಕರಿಗೆ ಮಾತ್ರ',
+  'This page is only for Provecho administrators.': 'ಈ ಪುಟ Provecho ನಿರ್ವಾಹಕರಿಗೆ ಮಾತ್ರ.',
+  'Go to your account': 'ನಿಮ್ಮ ಖಾತೆಗೆ ಹೋಗಿ',
+  'Could not load the admin tools. Please refresh the page.': 'ನಿರ್ವಾಹಕ ಉಪಕರಣಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಆಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಪುಟವನ್ನು ರಿಫ್ರೆಶ್ ಮಾಡಿ.',
   'Sign in with an Administrator account for live moderation. Showing clearly labelled Demo Data.':
     'ಲೈವ್ ಮೇಲ್ವಿಚಾರಣೆಗಾಗಿ ನಿರ್ವಾಹಕ ಖಾತೆಯಿಂದ ಸೈನ್ ಇನ್ ಮಾಡಿ. ಸ್ಪಷ್ಟವಾಗಿ ಗುರುತಿಸಿದ ಡೆಮೊ ಡೇಟಾ ತೋರಿಸಲಾಗುತ್ತಿದೆ.',
   '{name} is now verified and gets the verified donor badge.':
@@ -620,6 +625,11 @@ export const ADMIN_KN: Record<string, string> = {
 };
 
 export const ADMIN_HI: Record<string, string> = {
+  'Checking your sign-in…': 'आपका साइन इन जाँचा जा रहा है…',
+  'Admins only': 'केवल व्यवस्थापकों के लिए',
+  'This page is only for Provecho administrators.': 'यह पेज केवल Provecho व्यवस्थापकों के लिए है।',
+  'Go to your account': 'अपने खाते पर जाएँ',
+  'Could not load the admin tools. Please refresh the page.': 'व्यवस्थापक टूल लोड नहीं हो सके। कृपया पेज रीफ़्रेश करें।',
   'Sign in with an Administrator account for live moderation. Showing clearly labelled Demo Data.':
     'लाइव मॉडरेशन के लिए व्यवस्थापक खाते से साइन इन करें। साफ़ तौर पर चिह्नित डेमो डेटा दिखाया जा रहा है।',
   '{name} is now verified and gets the verified donor badge.':

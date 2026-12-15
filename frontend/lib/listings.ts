@@ -78,7 +78,7 @@ type DemoSeed = Omit<Listing, 'preparedAt' | 'safeUntil' | 'isDemo' | 'city'> & 
 /** Fictional sample listings. Every one is flagged isDemo so the UI labels it "Demo Data". */
 const DEMO_SEEDS: DemoSeed[] = [
   {
-    id: '66666666-6666-6666-6666-666666666661',
+    id: 'demo-1',
     title: 'Vegetable Pulao & Dal Tadka',
     availableQuantity: 35, quantityUnit: 'portions', approximateArea: 'Indiranagar',
     preparedHoursAgo: 1, safeForHours: 2,
@@ -244,6 +244,29 @@ export function withDemoFallback(apiItems: Listing[]): { items: Listing[]; demoO
   return { items: [...apiItems, ...demoListings().filter((d) => !ids.has(d.id))], demoOnly: true };
 }
 
+/** The local sample listing with this id, shaped like the API's listing detail. */
+export function demoListingDetail(id: string): Record<string, any> | null {
+  const l = demoListings().find((d) => d.id === id);
+  if (!l) return null;
+  return {
+    id: l.id,
+    title: `${l.title} (Demo)`,
+    description: l.description ?? 'Sample listing to show how Provecho works. It is not real food.',
+    available_quantity: l.availableQuantity,
+    quantity_unit: l.quantityUnit,
+    category_name: l.categoryName,
+    prepared_at: l.preparedAt,
+    safe_until: l.safeUntil,
+    approximate_area: `${l.approximateArea}, Bengaluru`,
+    storage_method: l.storageMethod,
+    allergens: l.allergens,
+    image_urls: l.imageUrl ? [l.imageUrl] : [],
+    donor_org_name: `${l.donorOrgName ?? 'Sample donor'} (Demo)`,
+    donor_verification_status: 'verified',
+    is_demo: true,
+  };
+}
+
 export function hoursLeft(safeUntil: string): number {
   return Math.max(0, (new Date(safeUntil).getTime() - Date.now()) / HOUR);
 }
@@ -283,8 +306,19 @@ const UNIT_LABEL: Record<string, string> = {
   packets: 'Packets',
 };
 
+const QTY_FORMAT = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 });
+
+/**
+ * Quantities come from the API as numeric strings such as "50.00".
+ * Show whole numbers without decimals (50) and keep real fractions (2.5 kg).
+ */
+export function formatQty(qty: number | string | null | undefined): string {
+  const n = Number(qty);
+  return Number.isFinite(n) ? QTY_FORMAT.format(n) : '0';
+}
+
 export function quantityLabel(qty: number, unit: string): string {
-  return `${qty} ${UNIT_LABEL[unit] ?? unit}`;
+  return `${formatQty(qty)} ${UNIT_LABEL[unit] ?? unit}`;
 }
 
 const STORAGE_LABEL: Record<string, string> = {

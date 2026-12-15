@@ -20,6 +20,7 @@ import {
   deliveryStatusLabel,
   volunteerTrackerStage,
 } from '@/lib/logistics';
+import { formatQty } from '@/lib/listings';
 
 const RouteMap = dynamic(() => import('@/components/RouteMap').then((m) => m.RouteMap), { ssr: false });
 const OPEN_PICKUP = ['confirmed', 'volunteer_assigned', 'en_route', 'picked_up'];
@@ -186,7 +187,7 @@ export default function ReceiverDashboardPage() {
                     <div>
                       <p className="font-bold text-lg text-provecho-text">{claim.listing_title}</p>
                       <p className="text-sm text-provecho-muted">
-                        {claim.requested_quantity} {claim.quantity_unit}
+                        {formatQty(claim.requested_quantity)} {claim.quantity_unit}
                         {claim.approximate_area ? ` • ${trf(lang, '{area} area', { area: claim.approximate_area })}` : ''}
                         {` • ${byVolunteer ? T('brought by a volunteer') : T('you collect it')}`}
                       </p>

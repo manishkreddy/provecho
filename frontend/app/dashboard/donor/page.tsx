@@ -21,6 +21,7 @@ import { Stars } from '@/components/Stars';
 import { ratingNote } from '@/lib/reviews';
 import { useApp } from '@/components/AppContext';
 import { localeFor, tr, trf } from '@/services/i18n-labels';
+import { formatQty } from '@/lib/listings';
 
 const STATUS_LABEL: Record<string, string> = {
   draft: 'Draft',
@@ -111,7 +112,7 @@ export default function DonorDashboardPage() {
     return (
       <>
         {before}
-        <strong>{claim.requested_quantity} {claim.quantity_unit}</strong>
+        <strong>{formatQty(claim.requested_quantity)} {claim.quantity_unit}</strong>
         {after}
       </>
     );

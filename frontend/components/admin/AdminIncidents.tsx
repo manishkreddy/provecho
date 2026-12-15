@@ -7,6 +7,7 @@ import { FormAlert } from '@/components/FormAlert';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useApp } from '@/components/AppContext';
 import { localeFor, tr, trf } from '@/services/i18n-labels';
+import { formatQty } from '@/lib/listings';
 
 const CATEGORY_LABEL: Record<string, string> = {
   spoiled: 'Spoiled food',
@@ -226,7 +227,7 @@ function IncidentDetail({ id, onChanged }: { id: string; onChanged: () => void }
                     {l.temperature_celsius != null ? ` (${l.temperature_celsius}°C)` : ''}
                   </td>
                   <td className="py-1.5">
-                    {l.available_quantity} / {l.collected_quantity} {l.quantity_unit}
+                    {formatQty(l.available_quantity)} / {formatQty(l.collected_quantity)} {l.quantity_unit}
                   </td>
                 </tr>
               ))}
@@ -255,7 +256,7 @@ function IncidentDetail({ id, onChanged }: { id: string; onChanged: () => void }
                   <td className="py-1.5 pr-3">
                     {h.receiver_org_name} ({h.receiver_contact}, {h.receiver_email})
                   </td>
-                  <td className="py-1.5 pr-3">{h.claim_status} · {h.requested_quantity}</td>
+                  <td className="py-1.5 pr-3">{h.claim_status} · {formatQty(h.requested_quantity)}</td>
                   <td className="py-1.5 pr-3">{h.pickup_status ?? '—'}{h.is_direct_collection === false ? T(' (volunteer)') : ''}</td>
                   <td className="py-1.5 pr-3">{h.volunteer_name ? `${h.volunteer_name} (${h.volunteer_email})` : '—'}</td>
                   <td className="py-1.5">{when(h.picked_up_at)} / {when(h.delivered_at)}</td>

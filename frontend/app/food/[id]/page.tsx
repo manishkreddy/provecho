@@ -25,7 +25,7 @@ import { DELIVERY_MODE_OPTIONS, DeliveryMode } from '@/lib/logistics';
 import { COST_ARRANGEMENT_OPTIONS, CostArrangement } from '@/lib/costs';
 import { ReportSafetyIssue } from '@/components/ReportSafetyIssue';
 import { DIET_TYPES, FOOD_FORMS, PACKING_STYLES, donorCategoryLabel, labelFor } from '@/lib/donors';
-import { allergenLabel } from '@/lib/listings';
+import { allergenLabel, demoListingDetail, formatQty } from '@/lib/listings';
 
 const PACKAGING_LABEL: Record<string, string> = {
   sealed_food_grade: 'Sealed food-grade containers',
@@ -65,32 +65,22 @@ export default function FoodDetailsPage() {
     setOpenReport(new URLSearchParams(window.location.search).get('report') === '1');
   }, []);
 
+  const [notFound, setNotFound] = useState(false);
+
   useEffect(() => {
+    // Sample cards (ids "demo-N") live only in the browser, so show that card's own details.
+    const demo = demoListingDetail(params.id);
+    if (demo) {
+      setListing(demo);
+      setRequestedQty(Math.min(10, Number(demo.available_quantity || 1)));
+      return;
+    }
     apiRequest(`/listings/${params.id}`)
       .then((data) => {
         setListing(data);
         setRequestedQty(Math.min(10, Number(data.available_quantity || 1)));
       })
-      .catch(() => {
-        // Fallback demo preview when viewing demo item offline
-        setListing({
-          id: params.id,
-          title: 'Vegetable Pulao & Dal Tadka (Demo)',
-          description: 'Freshly prepared surplus lunch portions packed in food-grade insulated containers.',
-          available_quantity: 50,
-          quantity_unit: 'portions',
-          category_name: 'Cooked Meals',
-          prepared_at: new Date(Date.now() - 3600_000).toISOString(),
-          safe_until: new Date(Date.now() + 4 * 3600_000).toISOString(),
-          approximate_area: 'Indiranagar 100ft Road, Bengaluru',
-          storage_method: 'hot_held',
-          allergens: ['dairy'],
-          packaging_condition: 'sealed_food_grade',
-          donor_org_name: 'Green Leaf Kitchen (Demo)',
-          donor_verification_status: 'verified',
-          is_demo: true,
-        });
-      });
+      .catch(() => setNotFound(true));
   }, [params.id]);
 
   const handleRequestFood = async () => {
@@ -124,6 +114,21 @@ export default function FoodDetailsPage() {
       setSubmitting(false);
     }
   };
+
+  if (!listing && notFound) {
+    return (
+      <div className="min-h-screen flex flex-col">
+        <Navbar />
+        <main id="main-content" className="flex-1 max-w-4xl w-full mx-auto px-4 py-8 space-y-6">
+          <FormAlert tone="info" title="Food not found">
+            This donation may have been removed, or the link is wrong.{' '}
+            <Link href="/find-food" className="underline font-semibold">See available food</Link>
+          </FormAlert>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   if (!listing) {
     return (
@@ -218,7 +223,7 @@ export default function FoodDetailsPage() {
                 <div className="flex items-center gap-2.5">
                   <Package className="w-5 h-5 text-provecho-primary" aria-hidden="true" />
                   <dd>
-                    <strong>{listing.available_quantity} {listing.quantity_unit}</strong> available
+                    <strong>{formatQty(listing.available_quantity)} {listing.quantity_unit}</strong> available
                     {listing.servings_estimate ? ` (feeds about ${listing.servings_estimate})` : ''}
                   </dd>
                 </div>

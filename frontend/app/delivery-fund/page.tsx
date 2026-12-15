@@ -7,7 +7,7 @@ import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { FormAlert } from '@/components/FormAlert';
 import { apiRequest } from '@/services/api';
-import { COST_ARRANGEMENT_OPTIONS, rupees } from '@/lib/costs';
+import { COST_ARRANGEMENT_OPTIONS, COST_SHARING_RULE, rupees } from '@/lib/costs';
 
 type Settings = {
   fuel_price_per_litre: number;
@@ -115,6 +115,7 @@ export default function DeliveryFundPage() {
             The receiver chooses one of these when they ask for a volunteer, and everyone who pays agrees to the estimate before a
             volunteer is asked. Nothing is ever added as a hidden or compulsory charge.
           </p>
+          <p className="text-sm font-semibold">{COST_SHARING_RULE}</p>
           <ul className="grid sm:grid-cols-2 gap-3 text-sm">
             {COST_ARRANGEMENT_OPTIONS.map((o) => (
               <li key={o.value} className="rounded-2xl border border-provecho-border p-3">
