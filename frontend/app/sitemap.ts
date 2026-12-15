@@ -7,8 +7,9 @@ const siteUrl =
     : 'http://localhost:3000');
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  return ['', '/find-food', '/donate', '/donors', '/how-it-works', '/delivery-fund', '/login', '/privacy', '/terms', '/cookies', '/refunds'].map((path) => ({
+  return ['', '/find-food', '/donate', '/donors', '/how-it-works', '/delivery-fund', '/contact', '/login', '/privacy', '/terms', '/cookies', '/refunds'].map((path) => ({
     url: `${siteUrl}${path}`,
+    lastModified: process.env.NEXT_PUBLIC_BUILD_DATE,
     changeFrequency: 'weekly',
     priority: path === '' ? 1 : 0.6,
   }));

@@ -1,12 +1,14 @@
 import type { Metadata } from 'next';
+import { pageMeta } from '@/lib/site';
 import Link from 'next/link';
 import { LegalPage, LegalValue } from '@/components/LegalPage';
 import { LEGAL } from '@/lib/legal';
 
-export const metadata: Metadata = {
-  title: 'Terms of Use',
-  description: 'The rules for donating, requesting and delivering food through Provecho.',
-};
+export const metadata: Metadata = pageMeta(
+  '/terms',
+  'Terms of Use',
+  'The rules for donating, requesting and delivering food through Provecho.',
+);
 
 const SECTIONS = [
   { id: 'about', title: 'About these terms' },

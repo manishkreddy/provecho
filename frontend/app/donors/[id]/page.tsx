@@ -11,12 +11,14 @@ import { VerifiedDonorBadge } from '@/components/DonorBadge';
 import { DonorBadges } from '@/components/DonorBadges';
 import { RatingSummaryCard, ReviewList } from '@/components/DonorRating';
 import { apiRequest } from '@/services/api';
+import { usePageSeed } from '@/components/PageSeed';
 import { donorCategoryLabel, donorSubtypeLabel, sampleSizeNote } from '@/lib/donors';
 import { formatQty } from '@/lib/listings';
 
 const MONTH = new Intl.DateTimeFormat('en-IN', { month: 'short' });
 
 export default function DonorProfilePublicPage() {
+  const seed = usePageSeed();
   const { id } = useParams<{ id: string }>();
   const [p, setP] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
@@ -39,6 +41,12 @@ export default function DonorProfilePublicPage() {
           ← All donors
         </Link>
         {error && <FormAlert tone="error">{error}</FormAlert>}
+        {!p && !error && seed && (
+          <header className="card p-6 sm:p-8 space-y-3">
+            <h1 className="text-[clamp(2rem,4vw,2.8rem)] text-provecho-text">{seed.heading}</h1>
+            {seed.summary && <p className="text-provecho-muted">{seed.summary}</p>}
+          </header>
+        )}
         {!p && !error && (
           <div className="flex justify-center py-16">
             <Loader2 className="w-8 h-8 animate-spin text-provecho-primary" aria-label="Loading" />

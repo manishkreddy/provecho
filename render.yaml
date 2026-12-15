@@ -44,6 +44,8 @@ services:
         sync: false
       - key: SMTP_PASS
         sync: false
+      - key: CONTACT_TO
+        sync: false
       - key: EMAIL_FROM
         sync: false
       # Optional: road distances for delivery estimates. Free OpenRouteService key

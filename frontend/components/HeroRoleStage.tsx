@@ -16,6 +16,11 @@ const PREVIEW_IMG: Record<HeroRole, string> = {
   receiver: 'https://images.unsplash.com/photo-1593113598332-cd288d649433?auto=format&fit=crop&w=900&q=75',
 };
 
+const PREVIEW_ALT: Record<HeroRole, string> = {
+  donor: 'Freshly cooked food ready to be shared',
+  receiver: 'A meal being served to people who need it',
+};
+
 /** Right-hand hero stage: role switcher cards + staged live preview card (spec §3.3). */
 export function HeroRoleStage() {
   const { t, role, setRole } = useApp();
@@ -158,7 +163,7 @@ export function HeroRoleStage() {
             <img
               key={role}
               src={PREVIEW_IMG[role]}
-              alt=""
+              alt={PREVIEW_ALT[role]}
               className="w-full h-full object-cover"
               onError={() => setImgFailed((s) => ({ ...s, [role]: true }))}
             />

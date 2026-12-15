@@ -1,12 +1,14 @@
 import type { Metadata } from 'next';
+import { pageMeta } from '@/lib/site';
 import Link from 'next/link';
 import { LegalPage, LegalValue } from '@/components/LegalPage';
 import { LEGAL } from '@/lib/legal';
 
-export const metadata: Metadata = {
-  title: 'Privacy Policy',
-  description: 'What personal data Provecho collects, why, who it is shared with, and your rights.',
-};
+export const metadata: Metadata = pageMeta(
+  '/privacy',
+  'Privacy Policy',
+  'What personal data Provecho collects, why, who it is shared with, and your rights.',
+);
 
 const SECTIONS = [
   { id: 'who', title: 'Who we are' },

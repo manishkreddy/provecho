@@ -1,13 +1,15 @@
 import type { Metadata } from 'next';
+import { pageMeta } from '@/lib/site';
 import Link from 'next/link';
 import { LegalPage } from '@/components/LegalPage';
 import { LEGAL } from '@/lib/legal';
 import { COST_SHARING_RULE } from '@/lib/costs';
 
-export const metadata: Metadata = {
-  title: 'Payments & Refunds',
-  description: 'Provecho is free, charges no fees and takes no payments, so there is nothing to refund.',
-};
+export const metadata: Metadata = pageMeta(
+  '/refunds',
+  'Payments & Refunds',
+  'Provecho is free, charges no fees and takes no payments, so there is nothing to refund.',
+);
 
 export default function RefundsPage() {
   return (

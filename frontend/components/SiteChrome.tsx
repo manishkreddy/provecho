@@ -129,6 +129,13 @@ function FloatingContact() {
           </div>
           <p className="text-xs text-provecho-muted break-all">{SUPPORT_EMAIL}</p>
           <a
+            href="/contact"
+            onClick={() => setOpen(false)}
+            className="flex items-center min-h-[3rem] text-sm font-semibold text-provecho-primary underline-offset-4 hover:underline"
+          >
+            {t.contactForm}
+          </a>
+          <a
             href="/#faq"
             onClick={() => setOpen(false)}
             className="inline-flex items-center min-h-[3rem] text-sm font-semibold text-provecho-primary underline-offset-4 hover:underline"

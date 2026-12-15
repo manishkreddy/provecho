@@ -51,6 +51,7 @@ export function Footer() {
               <a href="mailto:support@provecho.org" className="hover:text-white underline-offset-4 hover:underline">support@provecho.org</a>
               <CopyButton text="support@provecho.org" label={`${t.copy}: support@provecho.org`} compact className="copy-btn-on-dark" />
             </li>
+            <li><Link href="/contact" className="hover:text-white underline-offset-4 hover:underline">Contact us</Link></li>
             <li><Link href="/privacy" className="hover:text-white underline-offset-4 hover:underline">Privacy Policy</Link></li>
             <li><Link href="/dashboard/account" className="hover:text-white underline-offset-4 hover:underline">Your account &amp; data</Link></li>
             <li><Link href="/terms" className="hover:text-white underline-offset-4 hover:underline">Terms of Use</Link></li>

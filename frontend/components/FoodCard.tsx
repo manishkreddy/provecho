@@ -62,7 +62,7 @@ export const FoodCard = forwardRef<HTMLElement, FoodCardProps>(function FoodCard
         {listing.imageUrl && !imgFailed ? (
           <img
             src={listing.imageUrl}
-            alt=""
+            alt={`Photo of ${listing.title}`}
             loading="lazy"
             onError={() => setImgFailed(true)}
             className="w-full h-full object-cover transition-transform duration-[900ms] ease-out motion-safe:group-hover:scale-[1.06]"
