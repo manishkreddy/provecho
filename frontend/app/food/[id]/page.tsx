@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -13,6 +13,8 @@ import {
   AlertTriangle,
   CheckCircle2,
   Loader2,
+  LogIn,
+  Info,
 } from 'lucide-react';
 import { FormAlert } from '@/components/FormAlert';
 import { CopyButton } from '@/components/CopyButton';
@@ -20,7 +22,8 @@ import { SkeletonBlock } from '@/components/Skeletons';
 import { useApp } from '@/components/AppContext';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
-import { apiRequest } from '@/services/api';
+import { apiRequest, isSignInRequired, loginHref } from '@/services/api';
+import { supabase } from '@/services/supabase';
 import { DELIVERY_MODE_OPTIONS, DeliveryMode } from '@/lib/logistics';
 import { COST_ARRANGEMENT_OPTIONS, CostArrangement } from '@/lib/costs';
 import { ReportSafetyIssue } from '@/components/ReportSafetyIssue';
@@ -66,6 +69,22 @@ export default function FoodDetailsPage() {
   }, []);
 
   const [notFound, setNotFound] = useState(false);
+  const router = useRouter();
+  // null while checking; false shows "Sign in to request" instead of sending a request the API would refuse.
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!supabase) {
+      setSignedIn(false);
+      return;
+    }
+    let alive = true;
+    supabase.auth.getSession().then(({ data }) => alive && setSignedIn(Boolean(data.session)));
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => setSignedIn(Boolean(session)));
+    return () => {
+      alive = false;
+      sub.subscription.unsubscribe();
+    };
+  }, []);
 
   useEffect(() => {
     // Sample cards (ids "demo-N") live only in the browser, so show that card's own details.
@@ -86,6 +105,12 @@ export default function FoodDetailsPage() {
   const handleRequestFood = async () => {
     setErrorMsg(null);
     setStatusMsg(null);
+    // Sample listings exist only in the browser: never send them to the API.
+    if (listing?.is_demo) return;
+    if (!signedIn) {
+      router.push(loginHref());
+      return;
+    }
     const max = Number(listing?.available_quantity) || 1;
     if (!Number.isFinite(requestedQty) || requestedQty < 1 || requestedQty > max) {
       setErrorMsg(`Choose a quantity between 1 and ${max}.`);
@@ -109,7 +134,12 @@ export default function FoodDetailsPage() {
       });
       setStatusMsg('Request submitted! You can track approval and pickup status in your Receiver Dashboard.');
     } catch (err: any) {
-      setErrorMsg(err.message || 'Sign in as a Verified Food Receiver to request food.');
+      if (isSignInRequired(err)) {
+        setSignedIn(false);
+        setErrorMsg('Your sign-in has expired. Please sign in again to request this food.');
+      } else {
+        setErrorMsg(err.message || 'Sign in as a Verified Food Receiver to request food.');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -308,6 +338,12 @@ export default function FoodDetailsPage() {
               {errorMsg && (
                 <FormAlert tone="error">
                   {errorMsg}
+                  {signedIn === false && !listing.is_demo && (
+                    <>
+                      {' '}
+                      <Link href={loginHref()} className="font-semibold underline underline-offset-4">Sign in</Link>
+                    </>
+                  )}
                   {/register your receiver organisation|not verified yet/i.test(errorMsg) && (
                     <>
                       {' '}
@@ -405,16 +441,47 @@ export default function FoodDetailsPage() {
                   aria-invalid={errorMsg?.startsWith('Choose a quantity') ? true : undefined}
                   className="field touch-target !w-24 !px-3 !py-2 font-bold text-center"
                 />
-                <button
-                  type="button"
-                  onClick={handleRequestFood}
-                  disabled={submitting}
-                  className="btn-primary flex-1 whitespace-nowrap !px-5"
-                >
-                  {submitting ? <Loader2 className="w-5 h-5 shrink-0 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden="true" />}
-                  {submitting ? 'Sending request…' : 'Request This Food'}
-                </button>
+                {listing.is_demo ? (
+                  <button
+                    type="button"
+                    disabled
+                    aria-describedby="demo-note"
+                    className="btn-primary flex-1 whitespace-nowrap !px-5 opacity-60 cursor-not-allowed"
+                  >
+                    <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden="true" />
+                    Request This Food
+                  </button>
+                ) : signedIn === false ? (
+                  <Link href={loginHref()} className="btn-primary flex-1 whitespace-nowrap !px-5">
+                    <LogIn className="w-5 h-5 shrink-0" aria-hidden="true" />
+                    Sign in to request this food
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleRequestFood}
+                    disabled={submitting || signedIn === null}
+                    className="btn-primary flex-1 whitespace-nowrap !px-5"
+                  >
+                    {submitting ? <Loader2 className="w-5 h-5 shrink-0 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden="true" />}
+                    {submitting ? 'Sending request…' : 'Request This Food'}
+                  </button>
+                )}
               </div>
+              )}
+              {listing.is_demo && !statusMsg && (
+                <p id="demo-note" className="flex items-start gap-2 rounded-2xl bg-provecho-light p-3 text-sm">
+                  <Info className="w-4 h-4 mt-0.5 shrink-0 text-provecho-primary" aria-hidden="true" />
+                  <span>
+                    This is demo data to show how Provecho works, so it can&apos;t be requested.{' '}
+                    <Link href="/find-food" className="font-semibold underline underline-offset-4">Browse other food</Link>
+                  </span>
+                </p>
+              )}
+              {!listing.is_demo && signedIn === false && !statusMsg && listing.status !== 'suspended' && !unavailableReason(listing) && (
+                <p className="text-xs text-provecho-muted">
+                  Requests come from verified food receivers (NGOs, shelters, community kitchens). Sign in with an email code to continue.
+                </p>
               )}
             </div>
           </div>
