@@ -224,8 +224,9 @@ export class CostsService {
   }
 
   private roleIn(p: any, actor: Actor): 'receiver' | 'donor' | 'volunteer' | 'admin' | null {
-    if (actor.role === 'admin') return 'admin';
+    // An admin who requested this food acts as its receiver here (so they can't sign off their own costs as admin).
     if (p.receiver_user_id === actor.id) return 'receiver';
+    if (actor.role === 'admin') return 'admin';
     if (p.donor_user_id === actor.id) return 'donor';
     if (p.volunteer_user_id && p.volunteer_user_id === actor.id) return 'volunteer';
     return null;

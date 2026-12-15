@@ -27,6 +27,7 @@ import { supabase } from '@/services/supabase';
 import { DELIVERY_MODE_OPTIONS, DeliveryMode } from '@/lib/logistics';
 import { COST_ARRANGEMENT_OPTIONS, CostArrangement } from '@/lib/costs';
 import { ReportSafetyIssue } from '@/components/ReportSafetyIssue';
+import { TwoStepCode } from '@/components/TwoStepCode';
 import { DIET_TYPES, FOOD_FORMS, PACKING_STYLES, donorCategoryLabel, labelFor } from '@/lib/donors';
 import { allergenLabel, demoListingDetail, formatQty } from '@/lib/listings';
 
@@ -105,36 +106,52 @@ export default function FoodDetailsPage() {
   // Who is signed in, so a donor, volunteer or admin account (or a receiver whose
   // organisation isn't verified yet) gets a plain explanation instead of the
   // server's "You do not have permission" error.
-  const [viewer, setViewer] = useState<{ role?: string; needsOnboarding: boolean; orgStatus?: string | null } | null>(null);
+  const [viewer, setViewer] = useState<{
+    role?: string;
+    needsOnboarding: boolean;
+    orgStatus?: string | null;
+    mfa?: { required: boolean; satisfied: boolean; enrolled: boolean } | null;
+  } | null>(null);
+  const [viewerReload, setViewerReload] = useState(0);
   useEffect(() => {
     if (!signedIn) {
       setViewer(null);
       return;
     }
     let alive = true;
-    apiRequest<{ needsOnboarding: boolean; user?: { role: string }; organization?: { verification_status: string } | null }>('/auth/me')
+    apiRequest<{
+      needsOnboarding: boolean;
+      user?: { role: string };
+      organization?: { verification_status: string } | null;
+      mfa?: { required: boolean; satisfied: boolean; enrolled: boolean } | null;
+    }>('/auth/me')
       .then((me) => {
         if (!alive) return;
         setViewer({
           role: me.user?.role,
           needsOnboarding: me.needsOnboarding,
           orgStatus: me.organization ? me.organization.verification_status : null,
+          mfa: me.mfa ?? null,
         });
       })
       .catch(() => alive && setViewer(null));
     return () => {
       alive = false;
     };
-  }, [signedIn]);
+  }, [signedIn, viewerReload]);
   const blockReason = (() => {
     if (!viewer || listing?.is_demo) return null;
     if (viewer.needsOnboarding) return 'setup' as const;
-    if (viewer.role && viewer.role !== 'receiver') return 'role' as const;
-    if (viewer.role === 'receiver' && !viewer.orgStatus) return 'no_org' as const;
-    if (viewer.role === 'receiver' && viewer.orgStatus !== 'verified') return 'unverified' as const;
+    // Admins can request food too, through their own verified organisation.
+    const actsAsReceiver = viewer.role === 'receiver' || viewer.role === 'admin';
+    if (viewer.role && !actsAsReceiver) return 'role' as const;
+    if (actsAsReceiver && !viewer.orgStatus) return 'no_org' as const;
+    if (actsAsReceiver && viewer.orgStatus !== 'verified') return 'unverified' as const;
+    // Admin accounts with two-step sign-in must enter their authenticator code first, as for admin tools.
+    if (viewer.role === 'admin' && viewer.mfa?.required && !viewer.mfa.satisfied) return 'mfa' as const;
     return null;
   })();
-  const ROLE_NAME: Record<string, string> = { donor: 'a donor', volunteer: 'a volunteer', admin: 'an admin' };
+  const ROLE_NAME: Record<string, string> = { donor: 'a donor', volunteer: 'a volunteer' };
 
   const handleRequestFood = async () => {
     setErrorMsg(null);
@@ -403,7 +420,10 @@ export default function FoodDetailsPage() {
                 </FormAlert>
               )}
 
-              {blockReason && !statusMsg && listing.status !== 'suspended' && !unavailableReason(listing) && (
+              {blockReason === 'mfa' && !statusMsg && listing.status !== 'suspended' && !unavailableReason(listing) && (
+                <TwoStepCode enrolled={Boolean(viewer?.mfa?.enrolled)} onDone={() => setViewerReload((n) => n + 1)} />
+              )}
+              {blockReason && blockReason !== 'mfa' && !statusMsg && listing.status !== 'suspended' && !unavailableReason(listing) && (
                 <FormAlert tone="info" title={blockReason === 'role' ? 'Only food receivers can request food' : blockReason === 'setup' ? 'Finish setting up your account' : blockReason === 'no_org' ? 'Register your organisation first' : 'Your organisation is waiting for verification'}>
                   {blockReason === 'role' && (
                     <>

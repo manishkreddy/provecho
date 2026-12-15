@@ -45,7 +45,7 @@ export class ReviewsController {
   @Post('reviews')
   @ApiBearerAuth()
   @UseGuards(SupabaseJwtGuard, RolesGuard)
-  @Roles('receiver')
+  @Roles('receiver', 'admin') // admins can also act as a receiver organisation
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   create(@Req() req: any, @Body() dto: CreateReviewDto) {
     return this.reviews.create(req.user.id, dto);

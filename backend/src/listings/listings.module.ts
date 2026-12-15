@@ -99,7 +99,7 @@ export class ListingsController {
   @Get('recommended')
   @ApiBearerAuth()
   @UseGuards(SupabaseJwtGuard, RolesGuard)
-  @Roles('receiver')
+  @Roles('receiver', 'admin') // admins can also act as a receiver organisation
   recommended(@Req() req: any) {
     return this.listingsService.recommendFor(req.user.id);
   }

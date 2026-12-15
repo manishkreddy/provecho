@@ -146,7 +146,8 @@ export class ClaimsService {
   }
 
   async getMyClaims(userId: string, role: string) {
-    if (role === 'receiver') {
+    // Admins can request food for their own (verified) organisation, so they see their requests like a receiver.
+    if (role === 'receiver' || role === 'admin') {
       const { rows } = await this.db.query(
         `SELECT
            c.*,
@@ -392,7 +393,7 @@ export class ClaimsController {
   constructor(private readonly claimsService: ClaimsService) {}
 
   @Post()
-  @Roles('receiver')
+  @Roles('receiver', 'admin') // admins can also act as a receiver organisation
   create(@Req() req: any, @Body() dto: CreateClaimDto) {
     return this.claimsService.createClaim(req.user.id, dto);
   }
@@ -415,7 +416,7 @@ export class ClaimsController {
   }
 
   @Patch(':id/cancel')
-  @Roles('receiver')
+  @Roles('receiver', 'admin') // admins can also act as a receiver organisation
   cancel(@Req() req: any, @Param('id', ParseUUIDPipe) id: string, @Body() dto: DecisionDto) {
     return this.claimsService.rejectOrCancelClaim(req.user.id, id, 'cancelled', dto.reason);
   }
