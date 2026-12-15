@@ -170,7 +170,7 @@ export class OrganizationsController {
 
   /** A receiver registers their organisation. It starts as pending until an admin verifies it. */
   @Post()
-  @Roles('receiver')
+  @Roles('receiver', 'admin') // admins can also act as a receiver organisation
   async registerOrganization(@Req() req: any, @Body() dto: CreateOrganizationDto) {
     await this.db.withTransaction(async (client) => {
       const existing = await client.query(`SELECT id FROM organizations WHERE owner_user_id = $1`, [req.user.id]);
@@ -212,7 +212,7 @@ export class OrganizationsController {
    * registration number changes. A suspended one can't be edited.
    */
   @Put('mine')
-  @Roles('receiver')
+  @Roles('receiver', 'admin') // admins can also act as a receiver organisation
   async updateMyOrganization(@Req() req: any, @Body() dto: CreateOrganizationDto) {
     await this.db.withTransaction(async (client) => {
       const { rows } = await client.query(

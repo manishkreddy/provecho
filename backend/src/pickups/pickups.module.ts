@@ -213,7 +213,7 @@ export class PickupsController {
 
   /** Receiver chooses self pickup or a volunteer for one of their requests. */
   @Patch('claims/:claimId/delivery-mode')
-  @Roles('receiver')
+  @Roles('receiver', 'admin') // admins can also act as a receiver organisation
   setDeliveryMode(@Req() req: any, @Param('claimId', ParseUUIDPipe) claimId: string, @Body() dto: DeliveryModeDto) {
     return this.logistics.setDeliveryMode(req.user.id, claimId, dto.mode, dto.costArrangement, dto.donorSharePercent);
   }

@@ -154,7 +154,7 @@ export class PickupCostsController {
   }
 
   @Patch(':id/cost-arrangement')
-  @Roles('receiver')
+  @Roles('receiver', 'admin') // admins can also act as a receiver organisation
   arrangement(@Req() req: any, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ArrangementDto) {
     return this.costs.setArrangement(req.user.id, id, dto.arrangement, dto.donorSharePercent);
   }
