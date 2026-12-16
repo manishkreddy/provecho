@@ -124,3 +124,19 @@ export const PACKING_STYLES = [
 export function labelFor(list: readonly { value: string; label: string }[], v?: string | null): string | null {
   return list.find((x) => x.value === v)?.label ?? null;
 }
+
+/**
+ * How fresh donated fruit is. Asked instead of "when was it prepared" for the Fruits
+ * category only. `days` is the suggested "stays good for".
+ */
+export const FRESHNESS = [
+  { value: 'fresh', label: 'Fresh', hint: 'Firm, no bruises or soft spots', days: 4 },
+  { value: 'ripe', label: 'Ripe', hint: 'Best eaten in 1 to 2 days', days: 2 },
+  { value: 'very_ripe', label: 'Very ripe', hint: 'Eat today', days: 0.5 },
+] as const;
+
+export type Freshness = (typeof FRESHNESS)[number]['value'];
+
+export function freshnessLabel(v: string | null | undefined): string | null {
+  return FRESHNESS.find((f) => f.value === v)?.label ?? null;
+}

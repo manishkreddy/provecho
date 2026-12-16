@@ -4,6 +4,31 @@
  * tables in i18n-labels.ts. Wordings have not been reviewed by a native speaker yet.
  */
 export const DONATE_KN: Record<string, string> = {
+  // Fruit freshness (donate step 4, Fruits only)
+  'How fresh is it, and how long will it stay good?': 'ಇದು ಎಷ್ಟು ತಾಜಾ, ಎಷ್ಟು ದಿನ ಚೆನ್ನಾಗಿರುತ್ತದೆ?',
+  'How fresh is it?': 'ಇದು ಎಷ್ಟು ತಾಜಾ ಇದೆ?',
+  'Receivers use this to judge the fruit.': 'ಸ್ವೀಕರಿಸುವವರು ಹಣ್ಣನ್ನು ನಿರ್ಣಯಿಸಲು ಇದನ್ನು ಬಳಸುತ್ತಾರೆ.',
+  Fresh: 'ತಾಜಾ',
+  'Firm, no bruises or soft spots': 'ಗಟ್ಟಿಯಾಗಿದೆ, ಮೂಗೇಟು ಅಥವಾ ಮೃದು ಕಲೆಗಳಿಲ್ಲ',
+  Ripe: 'ಹಣ್ಣಾಗಿದೆ',
+  'Best eaten in 1 to 2 days': '1 ರಿಂದ 2 ದಿನಗಳಲ್ಲಿ ತಿನ್ನುವುದು ಉತ್ತಮ',
+  'Very ripe': 'ತುಂಬಾ ಹಣ್ಣಾಗಿದೆ',
+  'Eat today': 'ಇಂದೇ ತಿನ್ನಿ',
+  'When was it picked or bought?': 'ಇದನ್ನು ಯಾವಾಗ ಕಿತ್ತಿದ್ದು ಅಥವಾ ಖರೀದಿಸಿದ್ದು?',
+  Today: 'ಇಂದು',
+  Yesterday: 'ನಿನ್ನೆ',
+  '2 to 3 days ago': '2 ರಿಂದ 3 ದಿನಗಳ ಹಿಂದೆ',
+  'Other date': 'ಬೇರೆ ದಿನಾಂಕ',
+  'How long will it stay good?': 'ಇದು ಎಷ್ಟು ದಿನ ಚೆನ್ನಾಗಿರುತ್ತದೆ?',
+  'Today only': 'ಇಂದು ಮಾತ್ರ',
+  '2 days': '2 ದಿನಗಳು',
+  '4 days': '4 ದಿನಗಳು',
+  'Custom date': 'ಬೇರೆ ದಿನಾಂಕ',
+  'Picked or bought on': 'ಕಿತ್ತ ಅಥವಾ ಖರೀದಿಸಿದ ದಿನ',
+  'Good until': 'ಇವರೆಗೆ ಚೆನ್ನಾಗಿರುತ್ತದೆ',
+  'Receivers will see: “Good until {time}”': 'ಸ್ವೀಕರಿಸುವವರು ನೋಡುವುದು: “{time} ವರೆಗೆ ಚೆನ್ನಾಗಿರುತ್ತದೆ”',
+  'Please say how fresh it is.': 'ದಯವಿಟ್ಟು ಇದು ಎಷ್ಟು ತಾಜಾ ಇದೆ ಎಂದು ತಿಳಿಸಿ.',
+  'Please choose when it was picked or bought.': 'ದಯವಿಟ್ಟು ಇದನ್ನು ಯಾವಾಗ ಕಿತ್ತಿದ್ದು ಅಥವಾ ಖರೀದಿಸಿದ್ದು ಎಂದು ಆಯ್ಕೆಮಾಡಿ.',
   'Start with a photo of the food':
     'ಆಹಾರದ ಫೋಟೋದಿಂದ ಆರಂಭಿಸಿ',
   'What food are you sharing?':
@@ -365,6 +390,31 @@ export const DONATE_KN: Record<string, string> = {
 };
 
 export const DONATE_HI: Record<string, string> = {
+  // Fruit freshness (donate step 4, Fruits only)
+  'How fresh is it, and how long will it stay good?': 'यह कितना ताज़ा है, और कब तक ठीक रहेगा?',
+  'How fresh is it?': 'यह कितना ताज़ा है?',
+  'Receivers use this to judge the fruit.': 'प्राप्तकर्ता इससे फल की हालत समझते हैं।',
+  Fresh: 'ताज़ा',
+  'Firm, no bruises or soft spots': 'सख़्त, कोई दाग़ या नरम जगह नहीं',
+  Ripe: 'पका हुआ',
+  'Best eaten in 1 to 2 days': '1 से 2 दिन में खाना बेहतर',
+  'Very ripe': 'बहुत पका हुआ',
+  'Eat today': 'आज ही खाएँ',
+  'When was it picked or bought?': 'यह कब तोड़ा या ख़रीदा गया?',
+  Today: 'आज',
+  Yesterday: 'कल',
+  '2 to 3 days ago': '2 से 3 दिन पहले',
+  'Other date': 'दूसरी तारीख़',
+  'How long will it stay good?': 'यह कितने समय तक ठीक रहेगा?',
+  'Today only': 'केवल आज',
+  '2 days': '2 दिन',
+  '4 days': '4 दिन',
+  'Custom date': 'दूसरी तारीख़',
+  'Picked or bought on': 'तोड़ने या ख़रीदने की तारीख़',
+  'Good until': 'तक ठीक',
+  'Receivers will see: “Good until {time}”': 'प्राप्तकर्ता देखेंगे: “{time} तक ठीक”',
+  'Please say how fresh it is.': 'कृपया बताएँ कि यह कितना ताज़ा है।',
+  'Please choose when it was picked or bought.': 'कृपया चुनें कि यह कब तोड़ा या ख़रीदा गया।',
   'Start with a photo of the food':
     'भोजन की फ़ोटो से शुरू करें',
   'What food are you sharing?':

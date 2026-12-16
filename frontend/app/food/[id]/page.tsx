@@ -15,6 +15,7 @@ import {
   Loader2,
   LogIn,
   Info,
+  Leaf,
 } from 'lucide-react';
 import { FormAlert } from '@/components/FormAlert';
 import { CopyButton } from '@/components/CopyButton';
@@ -29,11 +30,12 @@ import { DELIVERY_MODE_OPTIONS, DeliveryMode } from '@/lib/logistics';
 import { COST_ARRANGEMENT_OPTIONS, CostArrangement } from '@/lib/costs';
 import { ReportSafetyIssue } from '@/components/ReportSafetyIssue';
 import { TwoStepCode } from '@/components/TwoStepCode';
-import { DIET_TYPES, FOOD_FORMS, PACKING_STYLES, donorCategoryLabel, labelFor } from '@/lib/donors';
+import { DIET_TYPES, FOOD_FORMS, FRESHNESS, PACKING_STYLES, donorCategoryLabel, labelFor } from '@/lib/donors';
 import { allergenLabel, demoListingDetail, formatQty } from '@/lib/listings';
 
 /** Indian date order and a 12-hour clock without seconds, e.g. 16 Dec 2026, 6:13 am. */
 const WHEN: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' };
+const DAY: Intl.DateTimeFormatOptions = { dateStyle: 'medium' };
 
 const PACKAGING_LABEL: Record<string, string> = {
   sealed_food_grade: 'Sealed food-grade containers',
@@ -247,6 +249,8 @@ export default function FoodDetailsPage() {
     );
   }
 
+  // Set only for fruit (see the donate form).
+  const freshness = FRESHNESS.find((f) => f.value === listing.freshness) ?? null;
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
@@ -320,15 +324,26 @@ export default function FoodDetailsPage() {
                     {listing.servings_estimate ? ` (feeds about ${listing.servings_estimate})` : ''}
                   </dd>
                 </div>
+                {/* Fruit is judged by freshness; other food by when it was prepared. */}
+                {freshness && (
+                  <div className="flex items-center gap-2.5">
+                    <Leaf className="w-5 h-5 text-provecho-primary" aria-hidden="true" />
+                    <dd>
+                      Freshness: <strong>{freshness.label}</strong> <span className="text-provecho-muted">({freshness.hint})</span>
+                    </dd>
+                  </div>
+                )}
                 {listing.prepared_at && (
                   <div className="flex items-center gap-2.5">
                     <Clock className="w-5 h-5 text-provecho-primary" aria-hidden="true" />
-                    <dd>Prepared: <strong>{new Date(listing.prepared_at).toLocaleString('en-IN', WHEN)}</strong></dd>
+                    <dd>
+                      {freshness ? 'Picked or bought' : 'Prepared'}: <strong>{new Date(listing.prepared_at).toLocaleString('en-IN', freshness ? DAY : WHEN)}</strong>
+                    </dd>
                   </div>
                 )}
                 <div className="flex items-center gap-2.5">
                   <Clock className="w-5 h-5 text-provecho-accent" aria-hidden="true" />
-                  <dd>Safe to eat until: <strong>{new Date(listing.safe_until).toLocaleString('en-IN', WHEN)}</strong></dd>
+                  <dd>{freshness ? 'Good until' : 'Safe to eat until'}: <strong>{new Date(listing.safe_until).toLocaleString('en-IN', WHEN)}</strong></dd>
                 </div>
                 {(listing.pickup_window_start || listing.pickup_window_end) && (
                   <div className="flex items-center gap-2.5">

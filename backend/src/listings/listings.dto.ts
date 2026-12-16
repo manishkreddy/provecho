@@ -16,6 +16,8 @@ import {
 } from 'class-validator';
 
 export const FOOD_FORMS = ['cooked', 'raw', 'packaged'] as const;
+/** How fresh donated fruit is. Required for the Fruits category, ignored for other food. */
+export const FRESHNESS_LEVELS = ['fresh', 'ripe', 'very_ripe'] as const;
 export const PACKING_STYLES = ['individually_packed', 'bulk_packed', 'loose'] as const;
 export const DIET_TYPES = ['vegetarian', 'vegan', 'contains_egg', 'non_vegetarian'] as const;
 /** Bump when the wording of the donor's food safety declaration changes. */
@@ -126,6 +128,10 @@ export class CreateListingDto {
   @IsOptional()
   @IsIn(FOOD_FORMS)
   foodForm?: (typeof FOOD_FORMS)[number];
+
+  @IsOptional()
+  @IsIn(FRESHNESS_LEVELS)
+  freshness?: (typeof FRESHNESS_LEVELS)[number];
 
   @IsOptional()
   @IsIn(PACKING_STYLES)

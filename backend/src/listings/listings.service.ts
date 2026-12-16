@@ -45,7 +45,7 @@ const LISTING_CARD_COLUMNS = `         fl.id,
          (SELECT ROUND(AVG(r.overall)::numeric, 1) FROM ratings r WHERE r.rated_user_id = fl.donor_user_id AND r.status IN ('published', 'disputed'))::float AS donor_rating,
          (SELECT COUNT(*) FROM ratings r WHERE r.rated_user_id = fl.donor_user_id AND r.status IN ('published', 'disputed'))::int AS donor_review_count,
          o.verification_status AS donor_verification_status,
-         fl.food_form, fl.packing_style, fl.diet_type, fl.servings_estimate,
+         fl.food_form, fl.freshness, fl.packing_style, fl.diet_type, fl.servings_estimate,
          fl.pickup_window_start, fl.pickup_window_end,
          ${CLAIMABLE_SQL} AS is_claimable,
          ROUND(ST_Y(fl.location::geometry)::numeric, 2) AS approx_lat,
@@ -189,7 +189,7 @@ ${LISTING_CARD_COLUMNS}
          (SELECT ROUND(AVG(r.overall)::numeric, 1) FROM ratings r WHERE r.rated_user_id = fl.donor_user_id AND r.status IN ('published', 'disputed'))::float AS donor_rating,
          (SELECT COUNT(*) FROM ratings r WHERE r.rated_user_id = fl.donor_user_id AND r.status IN ('published', 'disputed'))::int AS donor_review_count,
          o.verification_status AS donor_verification_status,
-         fl.food_form, fl.packing_style, fl.diet_type, fl.servings_estimate,
+         fl.food_form, fl.freshness, fl.packing_style, fl.diet_type, fl.servings_estimate,
          fl.pickup_window_start, fl.pickup_window_end,
          ${CLAIMABLE_SQL} AS is_claimable
        FROM food_listings fl
@@ -252,6 +252,16 @@ ${LISTING_CARD_COLUMNS}
         batchId = batchRows[0].batch_id;
       }
 
+      // Fruit is judged by freshness rather than preparation time; other food doesn't store it.
+      const { rows: catRows } = await client.query<{ slug: string }>(`SELECT slug FROM food_categories WHERE id = $1`, [
+        dto.categoryId,
+      ]);
+      const isFruit = catRows[0]?.slug === 'fruits';
+      if (isFruit && !dto.isDraft && !dto.freshness) {
+        throw new BadRequestException('Please say how fresh the fruit is');
+      }
+      const freshness = isFruit ? (dto.freshness ?? null) : null;
+
       const orgRes = await client.query(
         `SELECT id FROM organizations WHERE owner_user_id = $1 LIMIT 1`,
         [donorUserId],
@@ -265,12 +275,12 @@ ${LISTING_CARD_COLUMNS}
           total_quantity, available_quantity, quantity_unit,
           prepared_at, safe_until, city, approximate_area, exact_pickup_address,
           pickup_instructions, location, image_urls, dietary_tags, status, batch_id,
-          food_form, packing_style, diet_type, servings_estimate, pickup_window_start, pickup_window_end
+          food_form, packing_style, diet_type, servings_estimate, pickup_window_start, pickup_window_end, freshness
         ) VALUES (
           $1, $2, $3, $4, $5, $6, $6, $7, $8, $9, $10, $11, $12, $13,
           ST_SetSRID(ST_MakePoint($14, $15), 4326)::geography, $16, $17, $18::listing_status,
           COALESCE($19::uuid, uuid_generate_v4()),
-          $20, $21, $22, $23, $24, $25
+          $20, $21, $22, $23, $24, $25, $26
         )
         RETURNING id, title, available_quantity, quantity_unit, status, safe_until, approximate_area, batch_id`,
         [
@@ -299,6 +309,7 @@ ${LISTING_CARD_COLUMNS}
           dto.servingsEstimate ?? null,
           dto.pickupWindowStart ?? null,
           dto.pickupWindowEnd ?? null,
+          freshness,
         ],
       );
 
