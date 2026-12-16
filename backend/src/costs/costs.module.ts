@@ -140,6 +140,22 @@ export class CostsPublicController {
   }
 }
 
+/** What a volunteer delivery would cost the requesting NGO, shown before it confirms a request. */
+@ApiTags('costs')
+@ApiBearerAuth()
+@UseGuards(SupabaseJwtGuard, RolesGuard)
+@Controller('costs')
+export class CostsEstimateController {
+  constructor(private readonly costs: CostsService) {}
+
+  @Get('estimate/:listingId')
+  @Roles('receiver', 'admin')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } }) // each call may use the road-routing quota
+  estimate(@Req() req: any, @Param('listingId', ParseUUIDPipe) listingId: string) {
+    return this.costs.deliveryEstimate(req.user.id, listingId);
+  }
+}
+
 /** Cost breakdown and agreements for one pickup. */
 @ApiTags('costs')
 @ApiBearerAuth()
@@ -247,7 +263,7 @@ export class CostsAdminController {
 }
 
 @Module({
-  controllers: [CostsPublicController, PickupCostsController, CostsAdminController],
+  controllers: [CostsPublicController, CostsEstimateController, PickupCostsController, CostsAdminController],
   providers: [CostsService],
   exports: [CostsService],
 })

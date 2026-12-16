@@ -36,19 +36,27 @@ total     = fuel cost + packaging (unit price x quantity, per item)
 
 The rules live in `backend/src/costs/cost-rules.ts`.
 
-## Who pays: cost arrangements
+## Who pays: the three delivery choices
 
-The receiver picks one when requesting volunteer delivery, and can change it
-on their dashboard until a volunteer takes the task.
+When an NGO requests food it picks one of three choices (request form on the
+food page, `DELIVERY_CHOICES` in `frontend/lib/logistics.ts`):
 
-| Arrangement      | Who covers it                      | Who must agree      |
-|------------------|------------------------------------|---------------------|
-| `volunteer`      | The volunteer, as a contribution   | nobody              |
-| `receiver`       | The receiving organisation         | receiver            |
-| `donor`          | The donor                          | donor               |
-| `shared`         | Split by `donor_share_percent`     | receiver and donor  |
-| `community_fund` | The community delivery fund        | an admin (approval) |
-| `admin_subsidy`  | Provecho, case by case             | an admin (approval) |
+| Choice                    | Delivery mode | Arrangement | NGO pays            | Who must agree |
+|---------------------------|---------------|-------------|---------------------|----------------|
+| Volunteer delivery        | `volunteer`   | `receiver`  | the fuel estimate   | receiver       |
+| Donor-sponsored transport | `volunteer`   | `donor`     | nothing             | donor          |
+| Self-pickup               | `self_pickup` | none        | nothing             | nobody         |
+
+- Before the NGO confirms a volunteer delivery, the form calls
+  `GET /costs/estimate/:listingId`, which uses the same formula from the listing
+  to the NGO's own location, so the NGO sees the fuel charge first.
+- Under `receiver` the NGO agrees to the **fuel only**. Packaging is provided by
+  the donor in kind and is never charged to the NGO. No food charge, no fee.
+- Only `receiver` and `donor` can be chosen now (`OFFERED_ARRANGEMENTS` in
+  `cost-rules.ts`). `volunteer`, `shared`, `community_fund` and `admin_subsidy`
+  remain only so older pickups that carry them keep working.
+- If the donor declines to sponsor, the NGO chooses again on its dashboard.
+- When the last needed agreement arrives, nearby volunteers are notified then.
 
 An agreement is a stored amount (`receiver_agreed_total`,
 `donor_agreed_total`, `admin_approved_total`). It only counts while it equals

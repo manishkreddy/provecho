@@ -6,24 +6,34 @@ import type { LanguageCode } from '@/services/i18n';
  * so the two pages can never disagree.
  */
 export const COST_SHARING_RULE =
-  'Food is always free, and Provecho charges no fees or commission. When a volunteer delivers, the only possible costs are fuel and food-grade packaging. Sharing them is optional, the estimate is agreed by whoever pays before a volunteer is asked, and it is settled directly between the people involved (or from the community delivery fund), never paid to Provecho. Provecho does not collect or hold this money, so it cannot refund it.';
+  'Food is always free, and Provecho charges no fees or commission. When a volunteer delivers, the NGO pays only the agreed fuel estimate, which it sees before it confirms, unless the donor sponsors the transport. When the NGO collects the food itself, nothing is paid. Any fuel payment is settled directly between the people involved, never paid to Provecho. Provecho does not collect or hold this money, so it cannot refund it.';
 
 /** Delivery cost labels. Mirrors backend/src/costs/cost-rules.ts. */
 
 export type CostArrangement = 'volunteer' | 'receiver' | 'donor' | 'shared' | 'community_fund' | 'admin_subsidy';
 
+/** The two ways a volunteer delivery can be paid for. Mirrors OFFERED_ARRANGEMENTS in the backend. */
 export const COST_ARRANGEMENT_OPTIONS: { value: CostArrangement; label: string; hint: string }[] = [
-  { value: 'volunteer', label: 'Volunteer-supported', hint: 'The volunteer covers their own fuel and the donor their own packaging. No money changes hands.' },
-  { value: 'receiver', label: 'We contribute', hint: 'Your organisation covers the estimate, settled directly with the volunteer and donor.' },
-  { value: 'donor', label: 'Ask the donor to sponsor it', hint: 'The donor is asked to cover the estimate. They can say no.' },
-  { value: 'shared', label: 'Share with the donor', hint: 'You and the donor split the estimate. The donor has to agree.' },
-  { value: 'community_fund', label: 'Ask the community fund', hint: 'The sponsored delivery fund covers it if there is money in it. An admin approves.' },
-  { value: 'admin_subsidy', label: 'Ask Provecho to subsidise it', hint: 'For receivers who cannot pay. An admin approves.' },
+  {
+    value: 'receiver',
+    label: 'We pay the fuel',
+    hint: 'Your organisation pays only the agreed fuel estimate, settled directly with the volunteer. No food charges and no Provecho fee.',
+  },
+  {
+    value: 'donor',
+    label: 'Donor-sponsored transport',
+    hint: 'The donor is asked to cover the transport. Your organisation pays nothing. If the donor says no, you choose again.',
+  },
 ];
 
-export const COST_ARRANGEMENT_LABEL: Record<string, string> = Object.fromEntries(
-  COST_ARRANGEMENT_OPTIONS.map((o) => [o.value, o.label]),
-);
+/** Names for every arrangement, including ones older deliveries may still carry. */
+export const COST_ARRANGEMENT_LABEL: Record<string, string> = {
+  volunteer: 'Volunteer-supported',
+  shared: 'Share with the donor',
+  community_fund: 'Ask the community fund',
+  admin_subsidy: 'Ask Provecho to subsidise it',
+  ...Object.fromEntries(COST_ARRANGEMENT_OPTIONS.map((o) => [o.value, o.label])),
+};
 
 export function rupees(n?: number | null): string {
   if (n == null || !Number.isFinite(Number(n))) return '–';
@@ -61,9 +71,9 @@ export function whoPays(arrangement: string | null | undefined, sharePct?: numbe
     case 'volunteer':
       return 'Volunteer-supported (no money changes hands)';
     case 'receiver':
-      return 'Covered by the receiver';
+      return 'Fuel paid by the receiver';
     case 'donor':
-      return 'Sponsored by the donor';
+      return 'Transport sponsored by the donor';
     case 'shared':
       return `Shared: donor ${sharePct ?? 50}%, receiver ${100 - (sharePct ?? 50)}%`;
     case 'community_fund':

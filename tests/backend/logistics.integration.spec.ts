@@ -4,6 +4,7 @@ import { Pool } from 'pg';
 import { ClaimsService } from '../../backend/src/claims/claims.module';
 import { DatabaseService } from '../../backend/src/common/database.service';
 import { LogisticsService, MAX_CODE_ATTEMPTS } from '../../backend/src/pickups/logistics.service';
+import { CostsService } from '../../backend/src/costs/costs.service';
 import { PickupsController } from '../../backend/src/pickups/pickups.module';
 import {
   TEST_DATABASE_URL,
@@ -73,8 +74,18 @@ describeDb('Logistics: volunteer deliveries (Postgres)', () => {
     });
     await claims.acceptClaim(donorId, c.claim_id);
     const { rows } = await pool.query(`SELECT id FROM pickups WHERE claim_id = $1`, [c.claim_id]);
+    if (mode === 'volunteer') await ngoAgreesToFuel(rows[0].id);
     return { donorId, listingId, receiver: r, claimId: c.claim_id as string, pickupId: rows[0].id as string };
   }
+
+  /** Volunteer delivery: the NGO agrees to pay the fuel estimate before volunteers are asked. */
+  const ngoAgreesToFuel = async (pickupId: string) => {
+    const { rows } = await pool.query(
+      `SELECT c.receiver_user_id FROM pickups p JOIN claims c ON c.id = p.claim_id WHERE p.id = $1`,
+      [pickupId],
+    );
+    await new CostsService(db).agree({ id: rows[0].receiver_user_id, role: 'receiver' }, pickupId);
+  };
 
   const as = (id: string, role: string) => ({ user: { id, role } });
   const codes = async (pickupId: string) =>
@@ -210,6 +221,8 @@ describeDb('Logistics: volunteer deliveries (Postgres)', () => {
 
     expect((await pickups.getVolunteerTasks(as(v, 'volunteer'))).available.map((t: any) => t.id)).not.toContain(d.pickupId);
     await pickups.setDeliveryMode(rq, d.claimId, { mode: 'volunteer' });
+    expect((await pickups.getVolunteerTasks(as(v, 'volunteer'))).available.map((t: any) => t.id)).not.toContain(d.pickupId);
+    await ngoAgreesToFuel(d.pickupId);
     expect((await pickups.getVolunteerTasks(as(v, 'volunteer'))).available.map((t: any) => t.id)).toContain(d.pickupId);
 
     const stranger = await insertReceiver(pool);

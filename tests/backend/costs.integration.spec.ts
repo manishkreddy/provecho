@@ -88,7 +88,26 @@ describeDb('Delivery costs and the community fund (Postgres)', () => {
     return id;
   }
 
+  /**
+   * Requests can now only choose 'receiver' (the NGO pays the fuel) or 'donor' (donor-sponsored).
+   * Older pickups may still carry the arrangements that are no longer offered, so tests of those
+   * create a normal request and then set the old arrangement directly.
+   */
   async function request(arrangement: string, extra: Record<string, unknown> = {}) {
+    const offered = arrangement === 'receiver' || arrangement === 'donor';
+    const d = await newRequest(offered ? arrangement : 'receiver', offered ? extra : {});
+    if (!offered) {
+      const share = (extra.donorSharePercent as number | undefined) ?? null;
+      await pool.query(`UPDATE claims SET cost_arrangement = $2, donor_share_percent = $3 WHERE id = $1`, [d.claimId, arrangement, share]);
+      await pool.query(
+        `UPDATE pickups SET cost_arrangement = $2, donor_share_percent = $3, receiver_agreed_total = NULL, donor_agreed_total = NULL WHERE id = $1`,
+        [d.pickupId, arrangement, share],
+      );
+    }
+    return d;
+  }
+
+  async function newRequest(arrangement: string, extra: Record<string, unknown> = {}) {
     const donorId = await insertUser(pool, 'donor');
     const listingId = await insertListing(pool, donorId, { quantity: 20 });
     const r = await insertReceiver(pool);
@@ -141,9 +160,10 @@ describeDb('Delivery costs and the community fund (Postgres)', () => {
     );
     try {
       const v = await volunteer();
-      const d = await request('volunteer');
+      const d = await request('receiver');
       const breakdown = await costs.pickupCosts(as(d.receiver.userId, 'receiver'), d.pickupId);
       expect(breakdown.estimate.route_km).toBe(18); // 9 km each way, trip back counted, no factor
+      await costs.agree(as(d.receiver.userId, 'receiver'), d.pickupId);
       await logistics.acceptTask(v, d.pickupId);
       const { rows } = await pool.query(`SELECT distance_km::float AS km FROM pickups WHERE id = $1`, [d.pickupId]);
       expect(rows[0].km).toBe(9);
@@ -184,7 +204,8 @@ describeDb('Delivery costs and the community fund (Postgres)', () => {
 
     await costs.declineSponsorship(d.donorId, d.pickupId);
     expect(await open(v)).not.toContain(d.pickupId);
-    await costs.setArrangement(d.receiver.userId, d.pickupId, 'volunteer');
+    // Choosing to pay the fuel themselves counts as the receiver agreeing to it.
+    await costs.setArrangement(d.receiver.userId, d.pickupId, 'receiver');
     expect(await open(v)).toContain(d.pickupId);
   });
 
@@ -259,6 +280,61 @@ describeDb('Delivery costs and the community fund (Postgres)', () => {
     await logistics.confirmPickup(v, d2.pickupId, c2[0].pickup_code);
     await logistics.confirmDelivery(v, d2.pickupId, c2[0].delivery_code);
     expect((await costs.pickupCosts(as(v, 'volunteer'), d2.pickupId)).reimbursement.status).toBe('not_applicable');
+  });
+
+  it('asks the NGO to agree to the fuel only, never packaging, and shows the same figure before it requests', async () => {
+    const donorId = await insertUser(pool, 'donor');
+    const listingId = await insertListing(pool, donorId, { quantity: 20 });
+    const r = await insertReceiver(pool);
+    await pool.query(
+      `UPDATE organizations SET location = ST_SetSRID(ST_MakePoint(77.6408, 13.0234), 4326)::geography WHERE id = $1`,
+      [r.orgId],
+    );
+    const before = await costs.deliveryEstimate(r.userId, listingId);
+    expect(before.fuel_cost).toBeGreaterThan(25);
+
+    // No arrangement sent: the NGO pays the fuel.
+    const c = await claims.createClaim(r.userId, { listingId, requestedQuantity: 5, idempotencyKey: randomUUID(), deliveryMode: 'volunteer' });
+    await claims.acceptClaim(donorId, c.claim_id);
+    const { rows } = await pool.query(`SELECT id FROM pickups WHERE claim_id = $1`, [c.claim_id]);
+    const pickupId = rows[0].id as string;
+    const { rows: items } = await pool.query(`SELECT id FROM packaging_items ORDER BY name LIMIT 1`);
+    await costs.setPackaging(donorId, pickupId, [{ itemId: items[0].id, quantity: 10 }]);
+
+    const b = await costs.pickupCosts(as(r.userId, 'receiver'), pickupId);
+    expect(b.arrangement).toBe('receiver');
+    expect(b.estimate.fuel_cost).toBe(before.fuel_cost);
+    expect(b.estimate.packaging_cost).toBeGreaterThan(0);
+    expect(b.shares.receiver).toBe(b.estimate.fuel_cost);
+    expect((b as any).estimate.payable).toBe(b.estimate.fuel_cost);
+
+    const v = await volunteer();
+    expect(await open(v)).not.toContain(pickupId);
+    await costs.agree(as(r.userId, 'receiver'), pickupId);
+    const { rows: agreed } = await pool.query(`SELECT receiver_agreed_total::float AS t FROM pickups WHERE id = $1`, [pickupId]);
+    expect(agreed[0].t).toBe(b.estimate.fuel_cost);
+    expect(await open(v)).toContain(pickupId);
+  });
+
+  it('offers only NGO-paid fuel or donor-sponsored transport', async () => {
+    const donorId = await insertUser(pool, 'donor');
+    const listingId = await insertListing(pool, donorId, { quantity: 20 });
+    const r = await insertReceiver(pool);
+    for (const arrangement of ['shared', 'community_fund', 'admin_subsidy', 'volunteer']) {
+      await expect(
+        claims.createClaim(r.userId, {
+          listingId,
+          requestedQuantity: 1,
+          idempotencyKey: randomUUID(),
+          deliveryMode: 'volunteer',
+          costArrangement: arrangement as any,
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    }
+    const d = await request('receiver');
+    await expect(costs.setArrangement(d.receiver.userId, d.pickupId, 'community_fund')).rejects.toBeInstanceOf(BadRequestException);
+    await costs.setArrangement(d.receiver.userId, d.pickupId, 'donor');
+    expect((await costs.pickupCosts(as(d.donorId, 'donor'), d.pickupId)).missing_agreements).toEqual(['donor']);
   });
 
   it('updates open estimates when an admin changes the fuel price', async () => {

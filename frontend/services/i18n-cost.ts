@@ -91,6 +91,12 @@ export const COST_KN: Record<string, string> = {
   'Please don\'t include phone numbers or names. Food made someone ill? Use "Report a food safety issue" instead, so we can act fast.': 'ದಯವಿಟ್ಟು ಫೋನ್ ಸಂಖ್ಯೆ ಅಥವಾ ಹೆಸರುಗಳನ್ನು ಸೇರಿಸಬೇಡಿ. ಆಹಾರದಿಂದ ಯಾರಿಗಾದರೂ ಅನಾರೋಗ್ಯವಾಯಿತೇ? ನಾವು ಬೇಗ ಕ್ರಮ ತೆಗೆದುಕೊಳ್ಳಲು ಬದಲಿಗೆ "ಆಹಾರ ಸುರಕ್ಷತಾ ಸಮಸ್ಯೆಯನ್ನು ವರದಿ ಮಾಡಿ" ಬಳಸಿ.',
   'Overall: {n} out of 5 (the average of the seven scores)': 'ಒಟ್ಟಾರೆ: 5 ರಲ್ಲಿ {n} (ಏಳು ಅಂಕಗಳ ಸರಾಸರಿ)',
   'Submit review': 'ವಿಮರ್ಶೆ ಸಲ್ಲಿಸಿ',
+  'Your organisation pays only the fuel: {amount}. Packaging is provided by the donor.': 'ನಿಮ್ಮ ಸಂಸ್ಥೆ ಇಂಧನ ವೆಚ್ಚವನ್ನು ಮಾತ್ರ ಪಾವತಿಸುತ್ತದೆ: {amount}. ಪ್ಯಾಕೇಜಿಂಗ್ ಅನ್ನು ದಾನಿ ಒದಗಿಸುತ್ತಾರೆ.',
+  'Estimates only. Fuel is settled directly between the people involved, never paid to Provecho. No money is taken through this site.': 'ಇವು ಅಂದಾಜುಗಳು ಮಾತ್ರ. ಇಂಧನ ವೆಚ್ಚವನ್ನು ಸಂಬಂಧಪಟ್ಟವರ ನಡುವೆ ನೇರವಾಗಿ ಇತ್ಯರ್ಥಪಡಿಸಲಾಗುತ್ತದೆ, Provecho ಗೆ ಎಂದಿಗೂ ಪಾವತಿಸುವುದಿಲ್ಲ. ಈ ಸೈಟ್ ಮೂಲಕ ಯಾವುದೇ ಹಣ ತೆಗೆದುಕೊಳ್ಳುವುದಿಲ್ಲ.',
+  'We pay the fuel': 'ನಾವು ಇಂಧನ ವೆಚ್ಚ ಪಾವತಿಸುತ್ತೇವೆ',
+  'Your organisation pays only the agreed fuel estimate, settled directly with the volunteer. No food charges and no Provecho fee.': 'ನಿಮ್ಮ ಸಂಸ್ಥೆ ಒಪ್ಪಿದ ಇಂಧನ ಅಂದಾಜನ್ನು ಮಾತ್ರ ಪಾವತಿಸುತ್ತದೆ, ಸ್ವಯಂಸೇವಕರೊಂದಿಗೆ ನೇರವಾಗಿ ಇತ್ಯರ್ಥ. ಆಹಾರಕ್ಕೆ ಶುಲ್ಕವಿಲ್ಲ, Provecho ಶುಲ್ಕವೂ ಇಲ್ಲ.',
+  'Donor-sponsored transport': 'ದಾನಿ ಪ್ರಾಯೋಜಿತ ಸಾಗಣೆ',
+  'The donor is asked to cover the transport. Your organisation pays nothing. If the donor says no, you choose again.': 'ಸಾಗಣೆ ವೆಚ್ಚ ಭರಿಸಲು ದಾನಿಯನ್ನು ಕೇಳಲಾಗುತ್ತದೆ. ನಿಮ್ಮ ಸಂಸ್ಥೆ ಏನನ್ನೂ ಪಾವತಿಸುವುದಿಲ್ಲ. ದಾನಿ ಬೇಡ ಎಂದರೆ, ನೀವು ಮತ್ತೆ ಆಯ್ಕೆ ಮಾಡುತ್ತೀರಿ.',
 };
 
 export const COST_HI: Record<string, string> = {
@@ -180,4 +186,10 @@ export const COST_HI: Record<string, string> = {
   'Please don\'t include phone numbers or names. Food made someone ill? Use "Report a food safety issue" instead, so we can act fast.': 'कृपया फ़ोन नंबर या नाम न लिखें। खाने से कोई बीमार हुआ? तो हम जल्दी कार्रवाई कर सकें, इसलिए इसके बजाय "भोजन सुरक्षा की समस्या बताएँ" इस्तेमाल करें।',
   'Overall: {n} out of 5 (the average of the seven scores)': 'कुल मिलाकर: 5 में से {n} (सातों अंकों का औसत)',
   'Submit review': 'समीक्षा जमा करें',
+  'Your organisation pays only the fuel: {amount}. Packaging is provided by the donor.': 'आपकी संस्था केवल ईंधन का खर्च देती है: {amount}. पैकेजिंग दानकर्ता देते हैं।',
+  'Estimates only. Fuel is settled directly between the people involved, never paid to Provecho. No money is taken through this site.': 'ये केवल अनुमान हैं। ईंधन का भुगतान सीधे संबंधित लोगों के बीच होता है, Provecho को कभी नहीं। इस साइट के ज़रिए कोई पैसा नहीं लिया जाता।',
+  'We pay the fuel': 'ईंधन का खर्च हम देंगे',
+  'Your organisation pays only the agreed fuel estimate, settled directly with the volunteer. No food charges and no Provecho fee.': 'आपकी संस्था केवल तय ईंधन अनुमान देती है, सीधे स्वयंसेवक के साथ। खाने का कोई शुल्क नहीं और Provecho का कोई शुल्क नहीं।',
+  'Donor-sponsored transport': 'दानकर्ता द्वारा प्रायोजित परिवहन',
+  'The donor is asked to cover the transport. Your organisation pays nothing. If the donor says no, you choose again.': 'दानकर्ता से परिवहन का खर्च उठाने को कहा जाता है। आपकी संस्था कुछ नहीं देती। अगर दानकर्ता मना करें, तो आप फिर से चुनें।',
 };
