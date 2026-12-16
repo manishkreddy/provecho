@@ -5,6 +5,9 @@ import { ShieldAlert } from 'lucide-react';
 import { apiRequest } from '@/services/api';
 import { FormAlert } from './FormAlert';
 
+/** Indian date order and a 12-hour clock without seconds, e.g. 16 Dec 2026, 6:13 am. */
+const WHEN: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' };
+
 const CATEGORY_LABEL: Record<string, string> = {
   spoiled: 'Food seemed spoiled',
   smell_or_appearance: 'Unusual smell or appearance',
@@ -85,7 +88,7 @@ export function DonorSafetyReviews() {
               <span className="tag">{STATUS_LABEL[i.status] ?? i.status}</span>
             </div>
             <p className="text-sm text-provecho-muted">
-              {CATEGORY_LABEL[i.category] ?? i.category} · reported {new Date(i.created_at).toLocaleString()}
+              {CATEGORY_LABEL[i.category] ?? i.category} · reported {new Date(i.created_at).toLocaleString('en-IN', WHEN)}
             </p>
             {i.donor_response && (
               <p className="text-sm">

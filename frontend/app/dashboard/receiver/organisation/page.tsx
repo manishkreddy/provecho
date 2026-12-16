@@ -12,6 +12,7 @@ import { VerificationDocuments } from '@/components/VerificationDocuments';
 import { apiRequest } from '@/services/api';
 import { BENGALURU_CENTRE } from '@/lib/listings';
 import { RECEIVER_TYPES } from '@/lib/receivers';
+import { RoleGate } from '@/components/RoleGate';
 
 const LocationPicker = dynamic(() => import('@/components/LocationPicker').then((m) => m.LocationPicker), {
   ssr: false,
@@ -68,6 +69,14 @@ function toggleValue(list: string[], v: string) {
 }
 
 export default function ReceiverOrganisationPage() {
+  return (
+    <RoleGate roles={['receiver', 'admin']}>
+      <ReceiverOrganisationPageInner />
+    </RoleGate>
+  );
+}
+
+function ReceiverOrganisationPageInner() {
   const [form, setForm] = useState<Form>(EMPTY);
   const [org, setOrg] = useState<any>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'signed-out'>('loading');

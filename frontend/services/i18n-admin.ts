@@ -5,6 +5,12 @@
  * alert texts, server errors) stays English. Wordings have not been reviewed by a native speaker yet.
  */
 export const ADMIN_KN: Record<string, string> = {
+  'Not your dashboard': 'ಇದು ನಿಮ್ಮ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ಅಲ್ಲ',
+  'This page is only for food donors.': 'ಈ ಪುಟ ಆಹಾರ ದಾನಿಗಳಿಗೆ ಮಾತ್ರ.',
+  'This page is only for receiving organisations.': 'ಈ ಪುಟ ಆಹಾರ ಸ್ವೀಕರಿಸುವ ಸಂಸ್ಥೆಗಳಿಗೆ ಮಾತ್ರ.',
+  'This page is only for volunteers.': 'ಈ ಪುಟ ಸ್ವಯಂಸೇವಕರಿಗೆ ಮಾತ್ರ.',
+  'Go to my dashboard': 'ನನ್ನ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ಗೆ ಹೋಗಿ',
+  'Could not load your donations. Please refresh the page.': 'ನಿಮ್ಮ ದಾನಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಆಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಪುಟವನ್ನು ರಿಫ್ರೆಶ್ ಮಾಡಿ.',
   'Checking your sign-in…': 'ನಿಮ್ಮ ಸೈನ್ ಇನ್ ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ…',
   'Admins only': 'ನಿರ್ವಾಹಕರಿಗೆ ಮಾತ್ರ',
   'This page is only for Provecho administrators.': 'ಈ ಪುಟ Provecho ನಿರ್ವಾಹಕರಿಗೆ ಮಾತ್ರ.',
@@ -625,6 +631,12 @@ export const ADMIN_KN: Record<string, string> = {
 };
 
 export const ADMIN_HI: Record<string, string> = {
+  'Not your dashboard': 'यह आपका डैशबोर्ड नहीं है',
+  'This page is only for food donors.': 'यह पेज केवल भोजन दाताओं के लिए है।',
+  'This page is only for receiving organisations.': 'यह पेज केवल भोजन लेने वाली संस्थाओं के लिए है।',
+  'This page is only for volunteers.': 'यह पेज केवल स्वयंसेवकों के लिए है।',
+  'Go to my dashboard': 'मेरे डैशबोर्ड पर जाएँ',
+  'Could not load your donations. Please refresh the page.': 'आपके दान लोड नहीं हो सके। कृपया पेज रीफ़्रेश करें।',
   'Checking your sign-in…': 'आपका साइन इन जाँचा जा रहा है…',
   'Admins only': 'केवल व्यवस्थापकों के लिए',
   'This page is only for Provecho administrators.': 'यह पेज केवल Provecho व्यवस्थापकों के लिए है।',

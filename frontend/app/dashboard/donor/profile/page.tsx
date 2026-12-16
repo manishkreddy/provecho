@@ -11,6 +11,7 @@ import { apiRequest } from '@/services/api';
 import { VerificationDocuments } from '@/components/VerificationDocuments';
 import { BENGALURU_CENTRE } from '@/lib/listings';
 import { DONOR_CATEGORIES, DonorCategory, DonorTrust, TRUST_TEXT } from '@/lib/donors';
+import { RoleGate } from '@/components/RoleGate';
 
 const LocationPicker = dynamic(() => import('@/components/LocationPicker').then((m) => m.LocationPicker), {
   ssr: false,
@@ -50,6 +51,14 @@ const EMPTY: Form = {
 };
 
 export default function DonorProfilePage() {
+  return (
+    <RoleGate roles={['donor']}>
+      <DonorProfilePageInner />
+    </RoleGate>
+  );
+}
+
+function DonorProfilePageInner() {
   const [form, setForm] = useState<Form>(EMPTY);
   const [me, setMe] = useState<any>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'signed-out'>('loading');

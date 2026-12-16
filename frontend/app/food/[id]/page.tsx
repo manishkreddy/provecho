@@ -32,6 +32,9 @@ import { TwoStepCode } from '@/components/TwoStepCode';
 import { DIET_TYPES, FOOD_FORMS, PACKING_STYLES, donorCategoryLabel, labelFor } from '@/lib/donors';
 import { allergenLabel, demoListingDetail, formatQty } from '@/lib/listings';
 
+/** Indian date order and a 12-hour clock without seconds, e.g. 16 Dec 2026, 6:13 am. */
+const WHEN: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' };
+
 const PACKAGING_LABEL: Record<string, string> = {
   sealed_food_grade: 'Sealed food-grade containers',
   covered_container: 'Covered containers',
@@ -320,12 +323,12 @@ export default function FoodDetailsPage() {
                 {listing.prepared_at && (
                   <div className="flex items-center gap-2.5">
                     <Clock className="w-5 h-5 text-provecho-primary" aria-hidden="true" />
-                    <dd>Prepared: <strong>{new Date(listing.prepared_at).toLocaleString()}</strong></dd>
+                    <dd>Prepared: <strong>{new Date(listing.prepared_at).toLocaleString('en-IN', WHEN)}</strong></dd>
                   </div>
                 )}
                 <div className="flex items-center gap-2.5">
                   <Clock className="w-5 h-5 text-provecho-accent" aria-hidden="true" />
-                  <dd>Safe to eat until: <strong>{new Date(listing.safe_until).toLocaleString()}</strong></dd>
+                  <dd>Safe to eat until: <strong>{new Date(listing.safe_until).toLocaleString('en-IN', WHEN)}</strong></dd>
                 </div>
                 {(listing.pickup_window_start || listing.pickup_window_end) && (
                   <div className="flex items-center gap-2.5">
@@ -333,8 +336,8 @@ export default function FoodDetailsPage() {
                     <dd>
                       Pickup:{' '}
                       <strong>
-                        {listing.pickup_window_start ? `from ${new Date(listing.pickup_window_start).toLocaleString()} ` : ''}
-                        {listing.pickup_window_end ? `until ${new Date(listing.pickup_window_end).toLocaleString()}` : ''}
+                        {listing.pickup_window_start ? `from ${new Date(listing.pickup_window_start).toLocaleString('en-IN', WHEN)} ` : ''}
+                        {listing.pickup_window_end ? `until ${new Date(listing.pickup_window_end).toLocaleString('en-IN', WHEN)}` : ''}
                       </strong>
                     </dd>
                   </div>

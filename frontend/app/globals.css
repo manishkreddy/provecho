@@ -33,8 +33,8 @@
   --glow-outer: rgba(248, 250, 247, 0);
 
   /* Typography (font families are injected by next/font in layout.tsx) */
-  --font-display: var(--font-fraunces), Georgia, serif;
-  --font-sans: var(--font-jakarta), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-display: var(--font-fraunces), var(--font-kannada), var(--font-devanagari), Georgia, serif;
+  --font-sans: var(--font-jakarta), var(--font-kannada), var(--font-devanagari), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-scale: 1;
 
   /* Same palette as RGB triplets for Tailwind's provecho-* colours (tailwind.config.ts) */
@@ -239,6 +239,18 @@ body {
   color: var(--text-slate);
   white-space: nowrap;
   transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+/* Between 1280 and 1535px the full header (links, search, language, text size, theme, bell,
+   Sign in) only just fits, so tighten the spacing there instead of pushing Sign in off screen. */
+@media (max-width: 1535px) {
+  .nav-pill {
+    padding: 0.6rem 0.65rem;
+    font-size: 0.9rem;
+  }
+  .glass-pill {
+    gap: 0.5rem;
+  }
 }
 
 .nav-pill:hover,
@@ -858,4 +870,11 @@ input[type='search']::-webkit-search-cancel-button {
   border-radius: 0.35rem;
   padding: 0 0.3rem;
   font-weight: 600;
+}
+
+/* Same laptop range as the .nav-pill rule above: slimmer language and text-size buttons. */
+@media (min-width: 1280px) and (max-width: 1535px) {
+  .seg-btn {
+    padding: 0 0.45rem;
+  }
 }

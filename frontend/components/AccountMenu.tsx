@@ -3,14 +3,23 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { LogOut } from 'lucide-react';
+import { LayoutDashboard, LogOut } from 'lucide-react';
 import { apiRequest } from '@/services/api';
 import { supabase } from '@/services/supabase';
 import { useApp } from './AppContext';
 import { tr } from '@/services/i18n-labels';
 
 /** "Sign in" for visitors; "My dashboard" and "Sign out" once someone is signed in. */
-export function AccountMenu({ className = '', block = false }: { className?: string; block?: boolean }) {
+/** `compact`: on laptop widths (below 1536px) "My dashboard" shows as an icon so the header fits. */
+export function AccountMenu({
+  className = '',
+  block = false,
+  compact = false,
+}: {
+  className?: string;
+  block?: boolean;
+  compact?: boolean;
+}) {
   const { t, lang } = useApp();
   const router = useRouter();
   const [signedIn, setSignedIn] = useState(false);
@@ -43,7 +52,7 @@ export function AccountMenu({ className = '', block = false }: { className?: str
 
   if (!signedIn) {
     return (
-      <Link href="/login" className={`btn-primary !py-2.5 !px-5 ${className}`}>
+      <Link href="/login" className={`btn-primary !py-2.5 !px-5 whitespace-nowrap shrink-0 ${className}`}>
         {t.navSignIn}
       </Link>
     );
@@ -52,8 +61,14 @@ export function AccountMenu({ className = '', block = false }: { className?: str
   const home = role && ['donor', 'receiver', 'volunteer', 'admin'].includes(role) ? `/dashboard/${role}` : '/dashboard/account';
   return (
     <div className={`flex items-center gap-2 ${block ? 'w-full' : ''} ${className}`}>
-      <Link href={home} className={`btn-primary !py-2.5 !px-4 whitespace-nowrap ${block ? 'flex-1' : ''}`}>
-        {tr(lang, 'My dashboard')}
+      <Link
+        href={home}
+        className={`btn-primary !py-2.5 !px-4 whitespace-nowrap ${block ? 'flex-1' : ''}`}
+        aria-label={compact ? tr(lang, 'My dashboard') : undefined}
+        title={compact ? tr(lang, 'My dashboard') : undefined}
+      >
+        {compact && <LayoutDashboard className="w-4 h-4 2xl:hidden" aria-hidden="true" />}
+        <span className={compact ? 'hidden 2xl:inline' : undefined}>{tr(lang, 'My dashboard')}</span>
       </Link>
       <button
         type="button"
