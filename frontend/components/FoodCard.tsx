@@ -73,28 +73,31 @@ export const FoodCard = forwardRef<HTMLElement, FoodCardProps>(function FoodCard
           </div>
         )}
 
-        <span
-          className={`absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[0.82rem] font-bold shadow-sm ${
-            urgent
-              ? 'bg-provecho-accentTint text-provecho-accentText ring-1 ring-provecho-accent/40'
-              : 'bg-white/95 text-provecho-primaryDark'
-          }`}
-        >
-          {urgent ? (
-            <AlertTriangle className="w-4 h-4" aria-hidden="true" />
-          ) : (
-            <Clock className="w-4 h-4" aria-hidden="true" />
-          )}
-          <span>
-            {t.safeUntil} {formatClock(listing.safeUntil, lang)} • {formatTimeLeft(listing.safeUntil)} {t.left}
+        {/* Time pill and Demo badge share one row so long (Kannada/Hindi) text wraps instead of overlapping. */}
+        <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
+          <span
+            className={`min-w-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[0.82rem] font-bold shadow-sm ${
+              urgent
+                ? 'bg-provecho-accentTint text-provecho-accentText ring-1 ring-provecho-accent/40'
+                : 'bg-white/95 text-provecho-primaryDark'
+            }`}
+          >
+            {urgent ? (
+              <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <Clock className="w-4 h-4 shrink-0" aria-hidden="true" />
+            )}
+            <span>
+              {t.safeUntil} {formatClock(listing.safeUntil, lang)} • {formatTimeLeft(listing.safeUntil)} {t.left}
+            </span>
           </span>
-        </span>
 
-        {listing.isDemo && (
-          <span className="absolute right-3 top-3 rounded-full bg-provecho-text/80 text-white px-2.5 py-1 text-xs font-semibold">
-            {t.demoBadge}
-          </span>
-        )}
+          {listing.isDemo && (
+            <span className="shrink-0 rounded-full bg-provecho-text/80 text-white px-2.5 py-1 text-xs font-semibold">
+              {t.demoBadge}
+            </span>
+          )}
+        </div>
 
         {/* Freshness bar: share of the safe-to-eat window still remaining (the pill above says it in words) */}
         <div className="absolute inset-x-3 bottom-3 h-2 rounded-full bg-white/75 backdrop-blur overflow-hidden" aria-hidden="true">

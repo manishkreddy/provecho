@@ -135,8 +135,8 @@ export default function AdminDashboardPage() {
               {T('Verify donor and receiver organizations, monitor city-wise activity, and review safety reports.')}
             </p>
           </div>
-          <div className="flex items-center gap-3">
-            <Link href="/dashboard/account" className="text-sm font-semibold text-provecho-primary underline underline-offset-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <Link href="/dashboard/account" className="inline-flex items-center min-h-[44px] text-sm font-semibold text-provecho-primary underline underline-offset-2">
               {T('Account and two-step sign-in')}
             </Link>
             <span className="px-3 py-1 rounded-full bg-provecho-light text-provecho-primary text-xs font-bold">

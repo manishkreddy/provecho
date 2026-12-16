@@ -100,8 +100,9 @@ function ReceiverOrganisationPageInner() {
             approximateArea: o.approximate_area,
             city: o.city,
             exactAddress: o.exact_address,
-            lat: Number(o.latitude),
-            lng: Number(o.longitude),
+            // No saved point yet (or a bad value): start the map at the city centre instead of breaking it.
+            lat: Number.isFinite(Number(o.latitude)) && o.latitude != null ? Number(o.latitude) : BENGALURU_CENTRE.lat,
+            lng: Number.isFinite(Number(o.longitude)) && o.longitude != null ? Number(o.longitude) : BENGALURU_CENTRE.lng,
             capacity: o.daily_capacity_portions ?? 50,
             transport: Boolean(o.has_own_transport),
             radius: Number(o.max_pickup_radius_km ?? 15),
@@ -187,7 +188,7 @@ function ReceiverOrganisationPageInner() {
       <Navbar />
       <main id="main-content" className="flex-1 w-full max-w-3xl mx-auto px-[4%] py-10 space-y-6">
         <div>
-          <Link href="/dashboard/receiver" className="text-sm font-semibold text-provecho-primary hover:underline">
+          <Link href="/dashboard/receiver" className="text-sm font-semibold text-provecho-primary hover:underline inline-flex items-center min-h-[44px]">
             ← My food requests
           </Link>
           <h1 className="mt-2 text-[clamp(2rem,4vw,2.8rem)] text-provecho-text">Your organisation</h1>

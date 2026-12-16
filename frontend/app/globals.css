@@ -878,3 +878,34 @@ input[type='search']::-webkit-search-cancel-button {
     padding: 0 0.45rem;
   }
 }
+
+/* ---------- Phone fixes ---------- */
+
+/* Long unbroken text (emails, registration numbers, addresses) wraps instead of pushing the page sideways. */
+main :where(p, li, dd, dt, blockquote) {
+  overflow-wrap: anywhere;
+}
+
+/* iPhone Safari zooms the whole page when a field under 16px gets focus. Keep fields at 16px on touch screens. */
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: max(16px, 1rem) !important;
+  }
+
+  /* Bigger map zoom buttons for fingers. */
+  .leaflet-container.leaflet-touch .leaflet-bar a {
+    width: 40px;
+    height: 40px;
+    line-height: 40px;
+    font-size: 22px;
+  }
+}
+
+/* Footer links: taller tap area without changing how they look. */
+footer li > a,
+footer li > button {
+  display: inline-block;
+  padding-block: 0.4rem;
+}
