@@ -8,6 +8,7 @@ import { Footer } from '@/components/Footer';
 import { FormAlert } from '@/components/FormAlert';
 import { apiRequest } from '@/services/api';
 import { donorCategoryLabel, donorSubtypeLabel } from '@/lib/donors';
+import { RoleGate } from '@/components/RoleGate';
 
 const MONTH_FMT = new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
@@ -17,6 +18,14 @@ function periodLabel(period: string) {
 
 /** Monthly and yearly contribution reports, printable as a certificate (Print, then Save as PDF). */
 export default function DonorReportPage() {
+  return (
+    <RoleGate roles={['donor']}>
+      <DonorReportPageInner />
+    </RoleGate>
+  );
+}
+
+function DonorReportPageInner() {
   const options = useMemo(() => {
     const now = new Date();
     const out: { value: string; label: string }[] = [];

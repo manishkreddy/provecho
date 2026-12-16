@@ -67,6 +67,26 @@ function FontControls() {
   );
 }
 
+/** One button that steps through the text sizes; used on laptop widths where three won't fit. */
+function FontCycleButton() {
+  const { fontScale, setFontScale, t } = useApp();
+  const i = Math.max(0, SIZES.findIndex((s) => s.scale === fontScale));
+  const next = SIZES[(i + 1) % SIZES.length];
+  return (
+    <div className="seg-group">
+      <button
+        type="button"
+        className="seg-btn"
+        aria-label={`${t.textSizeLabel}: ${SIZES[i].label}`}
+        title={t.textSizeLabel}
+        onClick={() => setFontScale(next.scale)}
+      >
+        {SIZES[i].label}
+      </button>
+    </div>
+  );
+}
+
 /**
  * Floating glass-pill header (spec §2). `variant` is kept for backwards compatibility
  * with older pages; the header looks the same everywhere.
@@ -119,7 +139,7 @@ export function Navbar(_props: { variant?: 'light' | 'hero' }) {
       >
         {t.skipToContent}
       </a>
-      <header className="sticky top-4 z-[100] mx-[4%] mt-4">
+      <header className="sticky top-4 z-[100] mx-[4%] xl:mx-4 2xl:mx-[4%] mt-4">
         <div className={`glass-pill ${scrolled ? 'is-scrolled' : ''}`}>
           <Link href="/" className="flex items-center gap-2.5 min-h-[3rem] pr-2 rounded-full shrink-0">
             <BrandMark />
@@ -144,10 +164,15 @@ export function Navbar(_props: { variant?: 'light' | 'hero' }) {
           <div className="hidden xl:flex items-center gap-2">
             <SiteSearch />
             <LanguageSwitcher />
-            <FontControls />
+            <div className="hidden 2xl:block">
+              <FontControls />
+            </div>
+            <div className="2xl:hidden">
+              <FontCycleButton />
+            </div>
             <ThemeToggle />
             <NotificationBell />
-            <AccountMenu />
+            <AccountMenu compact />
           </div>
 
           <div className="flex xl:hidden items-center gap-2">

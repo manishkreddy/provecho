@@ -15,6 +15,7 @@ import { rupees, whoPaysIn } from '@/lib/costs';
 import { useApp } from '@/components/AppContext';
 import { localeFor, tr, trf } from '@/services/i18n-labels';
 import type { LanguageCode } from '@/services/i18n';
+import { RoleGate } from '@/components/RoleGate';
 
 const RouteMap = dynamic(() => import('@/components/RouteMap').then((m) => m.RouteMap), { ssr: false });
 const LocationPicker = dynamic(() => import('@/components/LocationPicker').then((m) => m.LocationPicker), {
@@ -192,6 +193,14 @@ function CodeForm({ label, busy, onSubmit }: { label: string; busy: boolean; onS
 }
 
 export default function VolunteerDashboardPage() {
+  return (
+    <RoleGate roles={['volunteer']}>
+      <VolunteerDashboardPageInner />
+    </RoleGate>
+  );
+}
+
+function VolunteerDashboardPageInner() {
   const { lang } = useApp();
   const T = (s: string) => tr(lang, s);
   const [profile, setProfile] = useState<VolunteerProfile | null>(null);

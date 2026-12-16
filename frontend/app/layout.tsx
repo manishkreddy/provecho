@@ -21,6 +21,27 @@ const jakarta = localFont({
   display: 'swap',
 });
 
+// Kannada and Hindi glyphs. Plus Jakarta Sans and Fraunces have none, so without these the browser
+// picks whatever system font it has (often a mismatched or missing one on phones). unicode-range
+// means a visitor only downloads the file when that script is actually on the page.
+const notoKannada = localFont({
+  src: './fonts/NotoSansKannada-Variable.woff2',
+  variable: '--font-kannada',
+  weight: '100 900',
+  display: 'swap',
+  preload: false,
+  declarations: [{ prop: 'unicode-range', value: 'U+0C80-0CFF, U+200C-200D, U+25CC, U+0964-0965' }],
+});
+
+const notoDevanagari = localFont({
+  src: './fonts/NotoSansDevanagari-Variable.woff2',
+  variable: '--font-devanagari',
+  weight: '100 900',
+  display: 'swap',
+  preload: false,
+  declarations: [{ prop: 'unicode-range', value: 'U+0900-097F, U+A8E0-A8FF, U+200C-200D, U+25CC, U+20B9' }],
+});
+
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: DEFAULT_TITLE, template: '%s · Provecho' },
@@ -61,7 +82,7 @@ const themeScript = `(function(){try{var t=localStorage.getItem('provecho:theme'
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${fraunces.variable} ${jakarta.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${fraunces.variable} ${jakarta.variable} ${notoKannada.variable} ${notoDevanagari.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

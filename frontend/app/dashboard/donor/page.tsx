@@ -10,7 +10,6 @@ import { HandoverCode, ReportPickupProblem } from '@/components/ReportPickupProb
 import { CostPanel } from '@/components/CostPanel';
 import { VEHICLE_LABEL, VOLUNTEER_TRACKER_STAGES, deliveryStatusLabel, volunteerTrackerStage } from '@/lib/logistics';
 import { PickupTracker, trackerStageFor } from '@/components/PickupTracker';
-import { DEMO_NGOS } from '@/lib/demoNgos';
 import { DonorSafetyReviews } from '@/components/DonorSafetyReviews';
 import { EditDonation } from '@/components/EditDonation';
 import { VerifiedDonorBadge } from '@/components/DonorBadge';
@@ -22,6 +21,7 @@ import { ratingNote } from '@/lib/reviews';
 import { useApp } from '@/components/AppContext';
 import { localeFor, tr, trf } from '@/services/i18n-labels';
 import { formatQty } from '@/lib/listings';
+import { RoleGate } from '@/components/RoleGate';
 
 const STATUS_LABEL: Record<string, string> = {
   draft: 'Draft',
@@ -36,8 +36,6 @@ const STATUS_LABEL: Record<string, string> = {
 };
 const EDITABLE = ['draft', 'active', 'partially_claimed'];
 
-const MIN = 60_000;
-
 /**
  * Pending requests first, fair-share ones (no food recently) at the top of
  * those, then everything else newest first as the API sends it.
@@ -47,30 +45,15 @@ function fairOrder(claims: any[]) {
   return claims.map((c, i) => ({ c, i })).sort((a, b) => rank(a.c) - rank(b.c) || a.i - b.i).map((x) => x.c);
 }
 
-/** Sample incoming requests from fictional receivers, shown only when signed out. */
-function demoClaims() {
-  const now = Date.now();
-  const rows: [number, number, string, string][] = [
-    [0, 20, 'portions', 'Vegetable Pulao & Dal Tadka'],
-    [1, 40, 'portions', 'Vegetable Pulao & Dal Tadka'],
-    [4, 15, 'portions', 'Paneer Butter Masala & Jeera Rice'],
-    [2, 10, 'packets', 'Whole Wheat Bread Loaves'],
-  ];
-  return rows.map(([ngo, qty, unit, title], i) => ({
-    id: `demo-claim-${i}`,
-    receiver_org_name: DEMO_NGOS[ngo].name,
-    receiver_area: DEMO_NGOS[ngo].area,
-    requested_quantity: qty,
-    quantity_unit: unit,
-    listing_title: title,
-    status: i === 3 ? 'accepted' : 'pending',
-    created_at: new Date(now - (i + 1) * 12 * MIN).toISOString(),
-    accepted_at: i === 3 ? new Date(now - 20 * MIN).toISOString() : null,
-    is_demo: true,
-  }));
+export default function DonorDashboardPage() {
+  return (
+    <RoleGate roles={['donor']}>
+      <DonorDashboard />
+    </RoleGate>
+  );
 }
 
-export default function DonorDashboardPage() {
+function DonorDashboard() {
   const { t, lang } = useApp();
   const T = (s: string) => tr(lang, s);
   const [listings, setListings] = useState<any[]>([]);
@@ -90,9 +73,7 @@ export default function DonorDashboardPage() {
       setClaims(myClaims);
       apiRequest<any>('/donors/me').then(setMe).catch(() => setMe(null));
     } catch {
-      setNotice('Sign in as a donor to manage your real donations. Below are sample requests from fictional receivers (Demo Data) so you can try accepting one.');
-      setDemo(true);
-      setClaims(demoClaims());
+      setNotice('Could not load your donations. Please refresh the page.');
     }
   };
 

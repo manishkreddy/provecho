@@ -21,6 +21,7 @@ import {
   volunteerTrackerStage,
 } from '@/lib/logistics';
 import { formatQty } from '@/lib/listings';
+import { RoleGate } from '@/components/RoleGate';
 
 const RouteMap = dynamic(() => import('@/components/RouteMap').then((m) => m.RouteMap), { ssr: false });
 const OPEN_PICKUP = ['confirmed', 'volunteer_assigned', 'en_route', 'picked_up'];
@@ -28,6 +29,14 @@ const OPEN_PICKUP = ['confirmed', 'volunteer_assigned', 'en_route', 'picked_up']
 const HOUR = 3600_000;
 
 export default function ReceiverDashboardPage() {
+  return (
+    <RoleGate roles={['receiver', 'admin']}>
+      <ReceiverDashboardPageInner />
+    </RoleGate>
+  );
+}
+
+function ReceiverDashboardPageInner() {
   const { t, lang } = useApp();
   const T = (s: string) => tr(lang, s);
   const [claims, setClaims] = useState<any[] | null>(null);
