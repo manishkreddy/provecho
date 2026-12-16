@@ -198,7 +198,7 @@ function DonorProfilePageInner() {
       <Navbar />
       <main id="main-content" className="flex-1 w-full max-w-3xl mx-auto px-[4%] py-10 space-y-6">
         <div>
-          <Link href="/dashboard/donor" className="text-sm font-semibold text-provecho-primary hover:underline">
+          <Link href="/dashboard/donor" className="text-sm font-semibold text-provecho-primary hover:underline inline-flex items-center min-h-[44px]">
             ← Donor dashboard
           </Link>
           <h1 className="mt-2 text-[clamp(2rem,4vw,2.8rem)] text-provecho-text">Your donor profile</h1>

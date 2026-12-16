@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { ArrowUp, Mail, MessageCircle, ShieldCheck, X } from 'lucide-react';
 import { useApp } from './AppContext';
 import { CopyButton } from './CopyButton';
@@ -235,9 +236,35 @@ function CookieBanner({ onChoice }: { onChoice: (c: Consent) => void }) {
  * privacy banner (+ first-party UTM capture), back-to-top and contact buttons,
  * and opening every FAQ answer when the page is printed.
  */
+// Pages where a phone screen is mostly a form with its main button near the bottom.
+// The floating buttons would sit on top of that button, so phones don't show them there.
+const FORM_PAGES = ['/login', '/auth', '/donate', '/contact'];
+
+/** True while a text field has focus, i.e. the on-screen keyboard is likely up. */
+function useTyping() {
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    const check = () => {
+      const el = document.activeElement as HTMLElement | null;
+      setTyping(Boolean(el && (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || (el.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit'].includes((el as HTMLInputElement).type)))));
+    };
+    const later = () => setTimeout(check, 0);
+    document.addEventListener('focusin', check);
+    document.addEventListener('focusout', later);
+    return () => {
+      document.removeEventListener('focusin', check);
+      document.removeEventListener('focusout', later);
+    };
+  }, []);
+  return typing;
+}
+
 export function SiteChrome() {
   const [bannerOpen, setBannerOpen] = useState(false);
   const scrolled = useScrolledPast(600);
+  const pathname = usePathname() ?? '/';
+  const typing = useTyping();
+  const formPage = FORM_PAGES.some((p) => pathname === p || pathname.startsWith(p + '/'));
 
   useEffect(() => {
     const consent = getConsent();
@@ -281,7 +308,7 @@ export function SiteChrome() {
       {bannerOpen && <CookieBanner onChoice={choose} />}
       <div
         className={`no-print fixed z-[140] right-4 bottom-4 sm:right-6 sm:bottom-6 flex-col items-end gap-3 ${
-          bannerOpen ? 'hidden' : 'flex'
+          bannerOpen ? 'hidden' : typing || formPage ? 'hidden sm:flex' : 'flex'
         }`}
       >
         <BackToTop visible={scrolled} />

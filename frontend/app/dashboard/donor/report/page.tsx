@@ -65,7 +65,7 @@ function DonorReportPageInner() {
       </div>
       <main id="main-content" className="flex-1 w-full max-w-4xl mx-auto px-[4%] py-10 space-y-6 print:p-0">
         <div className="print:hidden space-y-4">
-          <Link href="/dashboard/donor" className="text-sm font-semibold text-provecho-primary hover:underline">
+          <Link href="/dashboard/donor" className="text-sm font-semibold text-provecho-primary hover:underline inline-flex items-center min-h-[44px]">
             ← Donor dashboard
           </Link>
           <h1 className="text-[clamp(2rem,4vw,2.8rem)] text-provecho-text">Reports &amp; certificates</h1>

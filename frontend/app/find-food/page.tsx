@@ -276,10 +276,10 @@ export default function FindFoodPage() {
                   </span>
                 )}
               </button>
-              <label className="flex items-center gap-2 text-sm">
-                <span className="font-semibold">{tr(lang, 'Sort')}</span>
+              <label className="flex flex-wrap items-center gap-2 text-sm max-w-full">
+                <span className="font-semibold whitespace-nowrap">{tr(lang, 'Sort')}</span>
                 <select
-                  className="field !py-2.5 !w-auto"
+                  className="field !py-2.5 !w-auto max-w-full"
                   value={filters.sort}
                   onChange={(e) => applyFilters({ ...filters, sort: e.target.value as SortKey })}
                 >
