@@ -36,7 +36,7 @@ import { apiRequest, isSignInRequired } from '@/services/api';
 import { supabase } from '@/services/supabase';
 import { prefersReducedMotion } from '@/lib/motion';
 import { ALLERGEN_OPTIONS, BENGALURU_CENTRE, Listing } from '@/lib/listings';
-import { DIET_TYPES, FOOD_FORMS, PACKING_STYLES } from '@/lib/donors';
+import { DIET_TYPES, FOOD_FORMS, FRESHNESS, PACKING_STYLES } from '@/lib/donors';
 import { stripImageMetadata } from '@/lib/image';
 import { useApp } from '@/components/AppContext';
 import { localeFor, tr, trf } from '@/services/i18n-labels';
@@ -113,6 +113,38 @@ const SAFE = [
   { key: 'custom', label: 'Custom time', hours: 0 },
 ] as const;
 
+// Fruit isn't "prepared": ask when it was picked or bought, and count in days.
+const RECEIVED = [
+  { key: 'today', label: 'Today', hoursAgo: 0 },
+  { key: 'yesterday', label: 'Yesterday', hoursAgo: 24 },
+  { key: '2-3d', label: '2 to 3 days ago', hoursAgo: 60 },
+  { key: 'custom', label: 'Other date', hoursAgo: 0 },
+] as const;
+
+const GOOD_FOR = [
+  { key: '12h', label: 'Today only', hours: 12 },
+  { key: '2d', label: '2 days', hours: 48 },
+  { key: '4d', label: '4 days', hours: 96 },
+  { key: 'custom', label: 'Custom date', hours: 0 },
+] as const;
+
+/** Only fruit gets the freshness questions; everything else is asked when it was prepared. */
+const FRESHNESS_CATEGORY = 'fruits';
+
+/** Switching into or out of Fruits swaps the time questions, so reset their answers. */
+function withCategory(f: DraftForm, next: Partial<DraftForm>): DraftForm {
+  const n = { ...f, ...next };
+  const wasFruit = f.categorySlug === FRESHNESS_CATEGORY;
+  const isFruit = n.categorySlug === FRESHNESS_CATEGORY;
+  if (wasFruit === isFruit) return n;
+  return isFruit
+    ? { ...n, preparedKey: 'today', safeKey: '2d', freshness: '' }
+    : { ...n, preparedKey: 'now', safeKey: '3h', freshness: '' };
+}
+
+/** The "good for" choice that matches a freshness level. */
+const GOOD_FOR_BY_FRESHNESS: Record<string, DraftForm['safeKey']> = { fresh: '4d', ripe: '2d', very_ripe: '12h' };
+
 const STORAGE = [
   { value: 'hot_held', label: 'Hot', Icon: Flame },
   { value: 'room_temperature', label: 'Room Temperature', Icon: Thermometer },
@@ -127,9 +159,11 @@ interface DraftForm {
   categorySlug: string;
   quantity: number;
   unit: string;
-  preparedKey: 'now' | '1h' | '2h' | 'custom';
+  preparedKey: (typeof PREPARED)[number]['key'] | (typeof RECEIVED)[number]['key'];
   customPreparedAt: string;
-  safeKey: '3h' | '6h' | 'custom';
+  safeKey: (typeof SAFE)[number]['key'] | (typeof GOOD_FOR)[number]['key'];
+  /** Raw food only: fresh, ripe or very ripe. */
+  freshness: string;
   customSafeUntil: string;
   /** Legacy drafts only; replaced by dietType. */
   vegetarian?: boolean;
@@ -163,6 +197,7 @@ const EMPTY: DraftForm = {
   customPreparedAt: '',
   safeKey: '3h',
   customSafeUntil: '',
+  freshness: '',
   dietType: '',
   foodForm: 'cooked',
   packingStyle: '',
@@ -274,7 +309,7 @@ export default function DonateFoodPage() {
 
   const preparedAt = useMemo(() => {
     if (form.preparedKey === 'custom') return form.customPreparedAt ? new Date(form.customPreparedAt) : new Date(NaN);
-    const h = PREPARED.find((p) => p.key === form.preparedKey)?.hoursAgo ?? 0;
+    const h = [...PREPARED, ...RECEIVED].find((p) => p.key === form.preparedKey)?.hoursAgo ?? 0;
     return new Date(startedAt - h * HOUR);
   }, [form.preparedKey, form.customPreparedAt, startedAt]);
 
@@ -288,9 +323,12 @@ export default function DonateFoodPage() {
 
   const safeUntil = useMemo(() => {
     if (form.safeKey === 'custom') return form.customSafeUntil ? new Date(form.customSafeUntil) : null;
-    const h = SAFE.find((s) => s.key === form.safeKey)?.hours ?? 3;
+    const h = [...SAFE, ...GOOD_FOR].find((s) => s.key === form.safeKey)?.hours ?? 3;
     return new Date(startedAt + h * HOUR);
   }, [form.safeKey, form.customSafeUntil, startedAt]);
+
+  // Fruit is judged by freshness, not by when it was "prepared".
+  const isFruit = form.categorySlug === FRESHNESS_CATEGORY;
 
   const validate = (s: number): string | null => {
     switch (s) {
@@ -300,7 +338,9 @@ export default function DonateFoodPage() {
         if (!form.foodForm) return T('Please say whether the food is cooked, raw or packaged.');
         return form.quantity < 1 ? T('Please add how much food there is.') : null;
       case 4:
-        if (Number.isNaN(preparedAt.getTime())) return T('Please choose when the food was prepared.');
+        if (isFruit && !form.freshness) return T('Please say how fresh it is.');
+        if (Number.isNaN(preparedAt.getTime()))
+          return T(isFruit ? 'Please choose when it was picked or bought.' : 'Please choose when the food was prepared.');
         if (preparedAt.getTime() > Date.now() + 5 * 60_000) return T('The preparation time can’t be in the future.');
         if (!safeUntil || Number.isNaN(safeUntil.getTime())) return T('Please choose until when the food is safe to eat.');
         if (safeUntil.getTime() <= Date.now()) return T('The safe-to-eat time must be later than now.');
@@ -422,6 +462,7 @@ export default function DonateFoodPage() {
     dietaryTags: [],
     dietType: form.dietType || null,
     foodForm: form.foodForm || null,
+    freshness: isFruit ? form.freshness || null : null,
     donorOrgName: donorName ?? undefined,
     donorVerified: donorVerified,
     allergens: form.noAllergens ? [] : form.allergens,
@@ -481,6 +522,7 @@ export default function DonateFoodPage() {
           dietaryTags: [],
           dietType: form.dietType,
           foodForm: form.foodForm,
+          freshness: isFruit ? form.freshness : undefined,
           packingStyle: form.packingStyle || undefined,
           servingsEstimate: form.unit !== 'portions' && form.servings ? Number(form.servings) : undefined,
           pickupWindowStart: pickupWindow.start?.toISOString(),
@@ -555,8 +597,11 @@ export default function DonateFoodPage() {
     );
   }
 
+  // Raw food lasts days, so show the date too.
   const safeLabel = safeUntil && !Number.isNaN(safeUntil.getTime())
-    ? safeUntil.toLocaleTimeString(localeFor(lang), { hour: 'numeric', minute: '2-digit' })
+    ? isFruit
+      ? safeUntil.toLocaleString(localeFor(lang), { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+      : safeUntil.toLocaleTimeString(localeFor(lang), { hour: 'numeric', minute: '2-digit' })
     : null;
 
   return (
@@ -616,7 +661,7 @@ export default function DonateFoodPage() {
         <div ref={panelRef} className="card p-6 sm:p-9 space-y-6 shadow-[0_24px_50px_rgba(28,36,31,0.06)]">
           <div className="flex items-start justify-between gap-4">
             <h1 ref={headingRef} tabIndex={-1} className="text-[clamp(1.9rem,3.6vw,2.6rem)] text-provecho-text outline-none">
-              {T(STEP_TITLES[step - 1])}
+              {T(step === 4 && isFruit ? 'How fresh is it, and how long will it stay good?' : STEP_TITLES[step - 1])}
             </h1>
             {photo && step !== PHOTO_STEP && step !== TOTAL_STEPS && (
               <button
@@ -747,7 +792,7 @@ export default function DonateFoodPage() {
                         type="button"
                         role="radio"
                         aria-checked={active}
-                        onClick={() => setForm((f) => ({ ...f, categorySlug: slug, unit, foodForm: foodForm || f.foodForm }))}
+                        onClick={() => setForm((f) => withCategory(f, { categorySlug: slug, unit, foodForm: foodForm || f.foodForm }))}
                         className={`rounded-[20px] p-4 min-h-[6rem] text-left border-2 flex flex-col gap-2 transition-colors ${
                           active
                             ? 'border-provecho-primary bg-provecho-light'
@@ -829,10 +874,35 @@ export default function DonateFoodPage() {
 
           {step === 4 && (
             <div className="space-y-6">
+              {isFruit && (
+                <fieldset>
+                  <legend className="font-semibold mb-1">{T('How fresh is it?')}</legend>
+                  <p className="text-sm text-provecho-muted mb-3">{T('Receivers use this to judge the fruit.')}</p>
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    {FRESHNESS.map((fr) => (
+                      <button
+                        key={fr.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={form.freshness === fr.value}
+                        className={`text-left rounded-2xl border-2 px-4 py-3 transition-colors ${
+                          form.freshness === fr.value
+                            ? 'border-provecho-primary bg-provecho-light'
+                            : 'border-provecho-border bg-[var(--surface-card)] hover:border-provecho-primary/50'
+                        }`}
+                        onClick={() => setForm((f) => ({ ...f, freshness: fr.value, safeKey: GOOD_FOR_BY_FRESHNESS[fr.value] ?? f.safeKey }))}
+                      >
+                        <span className="block font-bold">{T(fr.label)}</span>
+                        <span className="block text-sm text-provecho-muted">{T(fr.hint)}</span>
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
               <fieldset>
-                <legend className="font-semibold mb-3">{T('When was it prepared?')}</legend>
+                <legend className="font-semibold mb-3">{T(isFruit ? 'When was it picked or bought?' : 'When was it prepared?')}</legend>
                 <div className="flex flex-wrap gap-2">
-                  {PREPARED.map((p) => (
+                  {(isFruit ? RECEIVED : PREPARED).map((p) => (
                     <button
                       key={p.key}
                       type="button"
@@ -851,7 +921,7 @@ export default function DonateFoodPage() {
                 {form.preparedKey === 'custom' && (
                   <div className="mt-4">
                     <label htmlFor="preparedAt" className="block font-semibold mb-2">
-                      {T('Prepared at')}
+                      {T(isFruit ? 'Picked or bought on' : 'Prepared at')}
                     </label>
                     <input
                       id="preparedAt"
@@ -865,9 +935,9 @@ export default function DonateFoodPage() {
                 )}
               </fieldset>
               <fieldset>
-                <legend className="font-semibold mb-3">{T('How long is it safe to eat?')}</legend>
+                <legend className="font-semibold mb-3">{T(isFruit ? 'How long will it stay good?' : 'How long is it safe to eat?')}</legend>
                 <div className="flex flex-wrap gap-2">
-                  {SAFE.map((s) => (
+                  {(isFruit ? GOOD_FOR : SAFE).map((s) => (
                     <button
                       key={s.key}
                       type="button"
@@ -876,7 +946,8 @@ export default function DonateFoodPage() {
                       className="chip"
                       onClick={() => {
                         set('safeKey', s.key);
-                        if (s.key === 'custom' && !form.customSafeUntil) set('customSafeUntil', toLocalInput(new Date(Date.now() + 4 * HOUR)));
+                        if (s.key === 'custom' && !form.customSafeUntil)
+                          set('customSafeUntil', toLocalInput(new Date(Date.now() + (isFruit ? 48 : 4) * HOUR)));
                       }}
                     >
                       {T(s.label)}
@@ -886,7 +957,7 @@ export default function DonateFoodPage() {
                 {form.safeKey === 'custom' && (
                   <div className="mt-4">
                     <label htmlFor="safeUntil" className="block font-semibold mb-2">
-                      {T('Safe to eat until')}
+                      {T(isFruit ? 'Good until' : 'Safe to eat until')}
                     </label>
                     <input
                       id="safeUntil"
@@ -900,7 +971,9 @@ export default function DonateFoodPage() {
               </fieldset>
               {safeLabel && (
                 <p className="rounded-2xl bg-provecho-accentTint text-provecho-accentText px-4 py-3 font-semibold">
-                  {trf(lang, 'Receivers will see: “Safe to eat until {time}”', { time: safeLabel })}
+                  {isFruit
+                    ? trf(lang, 'Receivers will see: “Good until {time}”', { time: safeLabel })
+                    : trf(lang, 'Receivers will see: “Safe to eat until {time}”', { time: safeLabel })}
                 </p>
               )}
               <fieldset>

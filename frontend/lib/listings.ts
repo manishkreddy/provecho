@@ -24,6 +24,8 @@ export interface Listing {
   donorReviewCount?: number;
   dietType?: string | null;
   foodForm?: string | null;
+  /** Raw food only: fresh, ripe or very_ripe. */
+  freshness?: string | null;
   dietaryTags: string[];
   allergens: string[];
   storageMethod?: string;
@@ -59,6 +61,7 @@ export function mapApiListing(item: any): Listing {
     donorReviewCount: Number(item.donor_review_count ?? 0),
     dietType: item.diet_type ?? null,
     foodForm: item.food_form ?? null,
+    freshness: item.freshness ?? null,
     dietaryTags: item.dietary_tags ?? [],
     allergens: item.allergens ?? [],
     storageMethod: item.storage_method ?? undefined,
@@ -90,6 +93,7 @@ const DEMO_SEEDS: DemoSeed[] = [
   {
     id: 'demo-2',
     title: 'Seasonal Fruit Crates',
+    freshness: 'fresh',
     availableQuantity: 12, quantityUnit: 'kg', approximateArea: 'Koramangala',
     preparedHoursAgo: 3, safeForHours: 20,
     categoryName: 'Fresh Produce', categorySlug: 'fresh-produce', donorOrgName: 'Fresh Harvest Market',
@@ -200,6 +204,7 @@ const DEMO_SEEDS: DemoSeed[] = [
   {
     id: 'demo-13',
     title: 'Bananas & Papayas',
+    freshness: 'ripe',
     availableQuantity: 15, quantityUnit: 'kg', approximateArea: 'BTM Layout',
     preparedHoursAgo: 6, safeForHours: 24,
     categoryName: 'Fresh Produce', categorySlug: 'fresh-produce', donorOrgName: 'Lakshmi Fruit Mart',
@@ -257,6 +262,7 @@ export function demoListingDetail(id: string): Record<string, any> | null {
     category_name: l.categoryName,
     prepared_at: l.preparedAt,
     safe_until: l.safeUntil,
+    freshness: l.freshness ?? null,
     approximate_area: `${l.approximateArea}, Bengaluru`,
     storage_method: l.storageMethod,
     allergens: l.allergens,

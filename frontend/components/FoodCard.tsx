@@ -3,7 +3,8 @@
 import React, { forwardRef, useState } from 'react';
 import Link from 'next/link';
 import { Clock, MapPin, Package, Leaf, Snowflake, Flame, AlertTriangle, Utensils, BadgeCheck, Star } from 'lucide-react';
-import { DIET_TYPES, donorCategoryLabel, labelFor } from '@/lib/donors';
+import { DIET_TYPES, donorCategoryLabel, freshnessLabel, labelFor } from '@/lib/donors';
+import { tr } from '@/services/i18n-labels';
 import { useApp } from './AppContext';
 import {
   Listing,
@@ -142,6 +143,11 @@ export const FoodCard = forwardRef<HTMLElement, FoodCardProps>(function FoodCard
       </div>
 
       <ul className="flex flex-wrap gap-1.5" aria-label="Safety and dietary details">
+        {freshnessLabel(listing.freshness) && (
+          <li className="tag !bg-provecho-light !text-provecho-primaryDark !border-provecho-light">
+            {tr(lang, 'Freshness')}: {tr(lang, freshnessLabel(listing.freshness)!)}
+          </li>
+        )}
         {dietLabel && (
           <li className={isVeg ? 'tag !bg-provecho-light !text-provecho-primaryDark !border-provecho-light' : 'tag'}>
             {isVeg && <Leaf className="w-3.5 h-3.5" aria-hidden="true" />} {dietLabel}

@@ -138,6 +138,25 @@ describeDb('Donor profiles, verification and donation details (Postgres)', () =>
     await expect(listings.createListing(donorId, listingDto())).resolves.toHaveProperty('id');
   });
 
+  it('asks fruit donors how fresh it is, and stores freshness only for fruit', async () => {
+    const donorId = await insertUser(pool, 'donor');
+    await donors.saveMine(donorId, household());
+    const { rows: cat } = await pool.query(`SELECT id FROM food_categories WHERE slug = 'fruits'`);
+    const fruit = (over: Record<string, any> = {}) => listingDto({ categoryId: cat[0].id, foodForm: 'raw', quantityUnit: 'kg', ...over });
+
+    await expect(listings.createListing(donorId, fruit())).rejects.toThrow(/how fresh/);
+    await expect(listings.createListing(donorId, fruit({ isDraft: true }))).resolves.toHaveProperty('id');
+    const made = await listings.createListing(donorId, fruit({ freshness: 'ripe' }));
+    const { rows: saved } = await pool.query(`SELECT freshness FROM food_listings WHERE id = $1`, [made.id]);
+    expect(saved[0].freshness).toBe('ripe');
+    expect((await listings.getPublicListingById(made.id)).freshness).toBe('ripe');
+
+    // Other food never stores it, even if sent.
+    const rice = await listings.createListing(donorId, listingDto({ freshness: 'fresh' }));
+    const { rows: riceRow } = await pool.query(`SELECT freshness FROM food_listings WHERE id = $1`, [rice.id]);
+    expect(riceRow[0].freshness).toBeNull();
+  });
+
   it('requires cooked/raw/packaged, diet type and a future safe time to publish', async () => {
     const donorId = await insertUser(pool, 'donor');
     await donors.saveMine(donorId, household());
