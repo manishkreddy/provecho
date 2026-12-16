@@ -7,7 +7,8 @@ import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { FormAlert } from '@/components/FormAlert';
 import { apiRequest } from '@/services/api';
-import { COST_ARRANGEMENT_OPTIONS, COST_SHARING_RULE, rupees } from '@/lib/costs';
+import { COST_SHARING_RULE, rupees } from '@/lib/costs';
+import { DELIVERY_CHOICES } from '@/lib/logistics';
 
 type Settings = {
   fuel_price_per_litre: number;
@@ -67,9 +68,9 @@ export default function DeliveryFundPage() {
         <header className="space-y-3">
           <h1 className="text-[clamp(2.2rem,4vw,3.4rem)] text-provecho-text">Free food. No commission.</h1>
           <p className="text-lg text-provecho-muted max-w-3xl">
-            Donated food always costs ₹0 and Provecho takes ₹0 in commission or fees. The only costs are the essential ones a
-            delivery can need: fuel and food-grade packaging. This page shows how we estimate them and where community fund
-            money goes.
+            Donated food always costs ₹0 and Provecho takes ₹0 in commission or fees. When a volunteer delivers, the only
+            charge is the fuel, and the NGO sees the estimate before it confirms. This page shows how we estimate it and where
+            community fund money goes.
           </p>
         </header>
 
@@ -95,7 +96,7 @@ export default function DeliveryFundPage() {
           </div>
           <div className="card p-6 space-y-2">
             <h2 className="text-xl font-bold flex items-center gap-2"><Package className="w-5 h-5 text-provecho-primary" aria-hidden="true" /> Packaging</h2>
-            <p className="text-sm">Only food-grade packaging the donor actually needs, at cost, with no margin.</p>
+            <p className="text-sm">The donor provides any food-grade packaging the food needs. The NGO is never charged for it.</p>
             {settings && settings.packaging_items.length > 0 && (
               <ul className="text-sm divide-y divide-provecho-border">
                 {settings.packaging_items.map((p) => (
@@ -110,14 +111,14 @@ export default function DeliveryFundPage() {
         </section>
 
         <section className="card p-6 space-y-3" aria-labelledby="who-pays">
-          <h2 id="who-pays" className="text-xl font-bold flex items-center gap-2"><Scale className="w-5 h-5 text-provecho-primary" aria-hidden="true" /> Who covers it</h2>
+          <h2 id="who-pays" className="text-xl font-bold flex items-center gap-2"><Scale className="w-5 h-5 text-provecho-primary" aria-hidden="true" /> Three ways to get the food</h2>
           <p className="text-sm">
-            The receiver chooses one of these when they ask for a volunteer, and everyone who pays agrees to the estimate before a
-            volunteer is asked. Nothing is ever added as a hidden or compulsory charge.
+            The NGO chooses one of these when it requests food. Whoever pays agrees to the estimate before a volunteer is asked.
+            Nothing is ever added as a hidden or compulsory charge.
           </p>
           <p className="text-sm font-semibold">{COST_SHARING_RULE}</p>
-          <ul className="grid sm:grid-cols-2 gap-3 text-sm">
-            {COST_ARRANGEMENT_OPTIONS.map((o) => (
+          <ul className="grid sm:grid-cols-3 gap-3 text-sm">
+            {DELIVERY_CHOICES.map((o) => (
               <li key={o.value} className="rounded-2xl border border-provecho-border p-3">
                 <strong className="block">{o.label}</strong>
                 <span className="text-provecho-muted">{o.hint}</span>

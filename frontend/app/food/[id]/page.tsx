@@ -26,8 +26,8 @@ import { Footer } from '@/components/Footer';
 import { usePageSeed } from '@/components/PageSeed';
 import { apiRequest, isSignInRequired, loginHref } from '@/services/api';
 import { supabase } from '@/services/supabase';
-import { DELIVERY_MODE_OPTIONS, DeliveryMode } from '@/lib/logistics';
-import { COST_ARRANGEMENT_OPTIONS, CostArrangement } from '@/lib/costs';
+import { DELIVERY_CHOICES, DeliveryChoice } from '@/lib/logistics';
+import { rupees } from '@/lib/costs';
 import { ReportSafetyIssue } from '@/components/ReportSafetyIssue';
 import { TwoStepCode } from '@/components/TwoStepCode';
 import { DIET_TYPES, FOOD_FORMS, FRESHNESS, PACKING_STYLES, donorCategoryLabel, labelFor } from '@/lib/donors';
@@ -63,9 +63,12 @@ export default function FoodDetailsPage() {
   const seed = usePageSeed();
   const [listing, setListing] = useState<any>(null);
   const [requestedQty, setRequestedQty] = useState(10);
-  const [deliveryMode, setDeliveryMode] = useState<DeliveryMode>('self_pickup');
-  const [costArrangement, setCostArrangement] = useState<CostArrangement>('volunteer');
-  const [donorShare, setDonorShare] = useState(50);
+  const [deliveryChoice, setDeliveryChoice] = useState<DeliveryChoice>('self_pickup');
+  const chosen = DELIVERY_CHOICES.find((c) => c.value === deliveryChoice)!;
+  // Volunteer delivery: the fuel the NGO would pay, shown before it confirms.
+  const [fuelEstimate, setFuelEstimate] = useState<
+    { route_km: number; fuel_cost: number; fuel_price_per_litre: number; round_trip: boolean } | 'loading' | { error: string } | null
+  >(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -158,6 +161,21 @@ export default function FoodDetailsPage() {
     if (viewer.role === 'admin' && viewer.mfa?.required && !viewer.mfa.satisfied) return 'mfa' as const;
     return null;
   })();
+  const canRequest = !!viewer && !blockReason && !listing?.is_demo;
+  useEffect(() => {
+    if (deliveryChoice !== 'volunteer_delivery' || !canRequest || !params.id) {
+      setFuelEstimate(null);
+      return;
+    }
+    let alive = true;
+    setFuelEstimate('loading');
+    apiRequest<{ route_km: number; fuel_cost: number; fuel_price_per_litre: number; round_trip: boolean }>(`/costs/estimate/${params.id}`)
+      .then((e) => alive && setFuelEstimate(e))
+      .catch((err: any) => alive && setFuelEstimate({ error: err?.message || "We couldn't work out the fuel estimate right now." }));
+    return () => {
+      alive = false;
+    };
+  }, [deliveryChoice, canRequest, params.id]);
   const ROLE_NAME: Record<string, string> = { donor: 'a donor', volunteer: 'a volunteer' };
 
   const handleRequestFood = async () => {
@@ -184,10 +202,8 @@ export default function FoodDetailsPage() {
           listingId: params.id,
           requestedQuantity: requestedQty,
           idempotencyKey,
-          deliveryMode,
-          ...(deliveryMode === 'volunteer'
-            ? { costArrangement, donorSharePercent: costArrangement === 'shared' ? donorShare : undefined }
-            : {}),
+          deliveryMode: chosen.mode,
+          ...(chosen.arrangement ? { costArrangement: chosen.arrangement } : {}),
         }),
       });
       setStatusMsg('Request submitted! You can track approval and pickup status in your Receiver Dashboard.');
@@ -483,20 +499,20 @@ export default function FoodDetailsPage() {
               {!statusMsg && !blockReason && listing.status !== 'suspended' && !unavailableReason(listing) && (
               <fieldset className="space-y-2">
                 <legend className="text-sm font-semibold mb-1">How will the food reach you?</legend>
-                <div className="grid sm:grid-cols-2 gap-2">
-                  {DELIVERY_MODE_OPTIONS.map((o) => (
+                <div className="grid gap-2">
+                  {DELIVERY_CHOICES.map((o) => (
                     <label
                       key={o.value}
                       className={`flex items-start gap-3 rounded-2xl border p-3 cursor-pointer touch-target ${
-                        deliveryMode === o.value ? 'border-provecho-primary bg-provecho-light' : 'border-provecho-border'
+                        deliveryChoice === o.value ? 'border-provecho-primary bg-provecho-light' : 'border-provecho-border'
                       }`}
                     >
                       <input
                         type="radio"
-                        name="deliveryMode"
+                        name="deliveryChoice"
                         value={o.value}
-                        checked={deliveryMode === o.value}
-                        onChange={() => setDeliveryMode(o.value)}
+                        checked={deliveryChoice === o.value}
+                        onChange={() => setDeliveryChoice(o.value)}
                         className="mt-1 accent-[rgb(var(--pv-primary))]"
                       />
                       <span>
@@ -506,29 +522,36 @@ export default function FoodDetailsPage() {
                     </label>
                   ))}
                 </div>
-                {deliveryMode === 'volunteer' && (
-                  <div className="space-y-2 pt-1">
-                    <label className="block space-y-1">
-                      <span className="text-sm font-semibold">Who covers fuel and packaging?</span>
-                      <select
-                        className="field"
-                        value={costArrangement}
-                        onChange={(e) => setCostArrangement(e.target.value as CostArrangement)}
-                      >
-                        {COST_ARRANGEMENT_OPTIONS.map((o) => (
-                          <option key={o.value} value={o.value}>{o.label}</option>
-                        ))}
-                      </select>
-                      <span className="block text-xs text-provecho-muted">
-                        {COST_ARRANGEMENT_OPTIONS.find((o) => o.value === costArrangement)?.hint} You&apos;ll see the estimate once the
-                        donor accepts{['receiver', 'shared'].includes(costArrangement) ? ' and agree to it then. Nothing is owed before that' : ''}. The food is free and Provecho charges nothing.
-                      </span>
-                    </label>
-                    {costArrangement === 'shared' && (
-                      <label className="block space-y-1">
-                        <span className="text-sm font-semibold">Ask the donor to cover {donorShare}%</span>
-                        <input type="range" min={10} max={90} step={10} value={donorShare} onChange={(e) => setDonorShare(Number(e.target.value))} className="w-full h-11 accent-[rgb(var(--pv-primary))]" />
-                      </label>
+                {deliveryChoice === 'volunteer_delivery' && (
+                  <div className="rounded-2xl border border-provecho-border p-3 text-sm space-y-1" aria-live="polite">
+                    {!canRequest ? (
+                      <p className="text-provecho-muted">Sign in as a verified food receiver to see the estimated fuel charge before you confirm.</p>
+                    ) : fuelEstimate === 'loading' || fuelEstimate === null ? (
+                      <p className="flex items-center gap-2 text-provecho-muted">
+                        <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> Working out the fuel estimate…
+                      </p>
+                    ) : 'error' in fuelEstimate ? (
+                      <p className="text-provecho-muted">
+                        {fuelEstimate.error} You&apos;ll see the amount and agree to it after the donor accepts, before a volunteer is asked.
+                      </p>
+                    ) : (
+                      <>
+                        <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5">
+                          <dt>Food</dt>
+                          <dd className="text-right">₹0</dd>
+                          <dt>Provecho fee</dt>
+                          <dd className="text-right">₹0</dd>
+                          <dt className="font-semibold">
+                            Estimated fuel charge (about {fuelEstimate.route_km} km{fuelEstimate.round_trip ? ' there and back' : ''} by
+                            two-wheeler at {rupees(fuelEstimate.fuel_price_per_litre)}/litre)
+                          </dt>
+                          <dd className="text-right font-bold">{rupees(fuelEstimate.fuel_cost)}</dd>
+                        </dl>
+                        <p className="text-xs text-provecho-muted">
+                          This is all your organisation pays, settled directly with the volunteer. After the donor accepts you confirm
+                          this amount once more, and you&apos;ll see a new figure first if the fuel price changes.
+                        </p>
+                      </>
                     )}
                   </div>
                 )}

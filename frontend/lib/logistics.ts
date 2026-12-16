@@ -11,6 +11,42 @@ export const DELIVERY_MODE_OPTIONS: { value: DeliveryMode; label: string; hint: 
   },
 ];
 
+/**
+ * The three ways food can reach an NGO, as the request form offers them.
+ * Volunteer delivery and donor-sponsored transport are both carried by a Provecho volunteer;
+ * they differ in who covers the fuel.
+ */
+export type DeliveryChoice = 'volunteer_delivery' | 'donor_sponsored' | 'self_pickup';
+
+export const DELIVERY_CHOICES: {
+  value: DeliveryChoice;
+  mode: DeliveryMode;
+  arrangement?: 'receiver' | 'donor';
+  label: string;
+  hint: string;
+}[] = [
+  {
+    value: 'volunteer_delivery',
+    mode: 'volunteer',
+    arrangement: 'receiver',
+    label: 'Volunteer delivery',
+    hint: 'A volunteer collects the food from the donor and brings it to you. You pay only the agreed fuel charge. No food charges and no Provecho fee.',
+  },
+  {
+    value: 'donor_sponsored',
+    mode: 'volunteer',
+    arrangement: 'donor',
+    label: 'Donor-sponsored transport',
+    hint: 'The donor covers the transport and a volunteer brings it to you. You pay nothing. If the donor says no, you can choose again.',
+  },
+  {
+    value: 'self_pickup',
+    mode: 'self_pickup',
+    label: 'Self-pickup',
+    hint: 'Someone from your organisation collects the food from the donor. No volunteer and no payment through Provecho.',
+  },
+];
+
 export const VEHICLE_LABEL: Record<string, string> = {
   bicycle: 'Bicycle',
   two_wheeler: 'Two-wheeler',

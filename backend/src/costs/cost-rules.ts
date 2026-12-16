@@ -12,6 +12,22 @@
 export const COST_ARRANGEMENTS = ['volunteer', 'receiver', 'donor', 'shared', 'community_fund', 'admin_subsidy'] as const;
 export type CostArrangement = (typeof COST_ARRANGEMENTS)[number];
 
+/**
+ * The ways a receiver can choose for a volunteer delivery today (Manish, 2026-12-16):
+ *   'receiver' = the NGO pays the agreed fuel estimate only (no food, packaging or platform charge);
+ *   'donor'    = the donor sponsors the transport.
+ * The other arrangements stay valid for older pickups but can't be chosen any more.
+ */
+export const OFFERED_ARRANGEMENTS = ['receiver', 'donor'] as const satisfies readonly CostArrangement[];
+
+/**
+ * The amount the paying side agrees to. When the NGO pays, that is the fuel
+ * estimate only: any food-grade packaging stays the donor's own contribution.
+ */
+export function agreementAmount(arrangement: CostArrangement | null, fuel: number, packaging: number): number {
+  return arrangement === 'receiver' ? round2(fuel) : round2(fuel + packaging);
+}
+
 export interface CostSettings {
   fuel_price_per_litre: number;
   mileage_two_wheeler: number;
@@ -37,7 +53,9 @@ export function mileageFor(settings: CostSettings, vehicle: string): number | nu
   }
 }
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
 
 /**
  * Estimated road distance (km), counting the return trip if configured.
@@ -81,7 +99,9 @@ export function costShares(
   const s: CostShares = { receiver: 0, donor: 0, fund: 0, provecho: 0, covered_by_volunteer: 0, covered_by_donor_in_kind: 0 };
   switch (arrangement) {
     case 'receiver':
-      s.receiver = total;
+      // The NGO pays the fuel only; packaging is the donor's own contribution.
+      s.receiver = round2(fuel);
+      s.covered_by_donor_in_kind = round2(packaging);
       break;
     case 'donor':
       s.donor = total;
@@ -137,7 +157,7 @@ export const PICKUP_TOTAL_SQL = `(COALESCE(p.est_fuel_cost, 0) + COALESCE(p.est_
 export const COST_AGREED_SQL = `(p.cost_arrangement IS NOT NULL AND (
     ${PICKUP_TOTAL_SQL} = 0
     OR p.cost_arrangement = 'volunteer'
-    OR (p.cost_arrangement = 'receiver' AND p.receiver_agreed_total = ${PICKUP_TOTAL_SQL})
+    OR (p.cost_arrangement = 'receiver' AND (COALESCE(p.est_fuel_cost, 0) = 0 OR p.receiver_agreed_total = COALESCE(p.est_fuel_cost, 0)))
     OR (p.cost_arrangement = 'donor' AND p.donor_agreed_total = ${PICKUP_TOTAL_SQL})
     OR (p.cost_arrangement = 'shared' AND p.receiver_agreed_total = ${PICKUP_TOTAL_SQL} AND p.donor_agreed_total = ${PICKUP_TOTAL_SQL})
     OR (p.cost_arrangement IN ('community_fund', 'admin_subsidy') AND p.admin_approved_total = ${PICKUP_TOTAL_SQL})

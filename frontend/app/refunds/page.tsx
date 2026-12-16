@@ -25,7 +25,7 @@ export default function RefundsPage() {
         <li>Donated food must be given free. Nobody may charge for it (see the <Link href="/terms#donors">Terms of Use</Link>).</li>
       </ul>
 
-      <h2 id="delivery-costs">Optional delivery costs</h2>
+      <h2 id="delivery-costs">Delivery costs</h2>
       <p>{COST_SHARING_RULE}</p>
       <p>
         See <Link href="/delivery-fund">how delivery costs are worked out</Link> for the formula and the community fund&apos;s
@@ -34,7 +34,7 @@ export default function RefundsPage() {
 
       <h2 id="asked-to-pay">If someone asks you to pay</h2>
       <p>
-        Nobody acting for Provecho will ask you for money. Apart from an optional delivery cost you agreed to in advance,
+        Nobody acting for Provecho will ask you for money. Apart from a fuel charge for a volunteer delivery that you agreed to in advance,
         if a donor, receiver, volunteer or anyone claiming to be from Provecho asks you to pay, do not pay, and tell us
         at{' '}
         <a href={`mailto:${LEGAL.contactEmail}`}>{LEGAL.contactEmail}</a>.

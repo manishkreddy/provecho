@@ -24,7 +24,7 @@ export function CostPanel({ pickupId, role, onChange }: { pickupId: string; role
   const [items, setItems] = useState<{ id: string; name: string; unit_cost: number }[]>([]);
   const [lines, setLines] = useState<{ itemId: string; quantity: number }[]>([]);
   const [editingPack, setEditingPack] = useState(false);
-  const [choice, setChoice] = useState<CostArrangement>('volunteer');
+  const [choice, setChoice] = useState<CostArrangement>('receiver');
   const [share, setShare] = useState(50);
   const [changing, setChanging] = useState(false);
 
@@ -104,6 +104,11 @@ export function CostPanel({ pickupId, role, onChange }: { pickupId: string; role
         <dd className="font-bold text-right border-t border-provecho-border pt-1">{rupees(e.total)}</dd>
       </dl>
 
+      {costs.arrangement === 'receiver' && (
+        <p>
+          {trf(lang, 'Your organisation pays only the fuel: {amount}. Packaging is provided by the donor.', { amount: rupees(costs.shares.receiver) })}
+        </p>
+      )}
       {costs.arrangement === 'shared' && (
         <p>
           {trf(lang, 'Donor covers {donor}, receiver covers {receiver}.', { donor: rupees(costs.shares.donor), receiver: rupees(costs.shares.receiver) })}
@@ -159,7 +164,7 @@ export function CostPanel({ pickupId, role, onChange }: { pickupId: string; role
               })
             }
           >
-            {['receiver', 'shared'].includes(choice) ? T('Agree and save') : T('Save')}
+            {choice === 'receiver' ? T('Agree and save') : T('Save')}
           </button>
         </div>
       )}
@@ -258,7 +263,7 @@ export function CostPanel({ pickupId, role, onChange }: { pickupId: string; role
       )}
 
       <p className="text-xs text-provecho-muted">
-        {T('Estimates only. Payments are settled directly between the people involved, or by Provecho from the community fund. No money is taken through this site.')}
+        {T('Estimates only. Fuel is settled directly between the people involved, never paid to Provecho. No money is taken through this site.')}
       </p>
     </div>
   );

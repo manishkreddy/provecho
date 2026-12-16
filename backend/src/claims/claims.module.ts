@@ -20,7 +20,7 @@ import { SupabaseJwtGuard } from '../common/supabase-jwt.guard';
 import { Roles, RolesGuard } from '../common/roles.guard';
 import { DELIVERY_MODES, DeliveryMode, notifyNearbyVolunteers } from '../pickups/logistics.service';
 import { notifyUsers } from '../notifications/notify';
-import { COST_AGREED_SQL, COST_ARRANGEMENTS, CostArrangement } from '../costs/cost-rules';
+import { COST_AGREED_SQL, COST_ARRANGEMENTS, CostArrangement, OFFERED_ARRANGEMENTS } from '../costs/cost-rules';
 import { recomputePickupEstimate, releaseFundAllocation } from '../costs/costs.service';
 
 /** A receiver with no food through Provecho for this many days is flagged to donors as a fair-share pick. */
@@ -85,8 +85,9 @@ export class ClaimsService {
       throw new ForbiddenException('Your organisation is not verified yet, so you can\'t request food. The Provecho team will check it soon.');
     }
 
-    if (dto.deliveryMode === 'volunteer' && dto.costArrangement === 'shared' && !dto.donorSharePercent) {
-      throw new BadRequestException('Say what share the donor is asked to cover');
+    // Volunteer delivery: the NGO pays the agreed fuel estimate, or the donor sponsors the transport.
+    if (dto.deliveryMode === 'volunteer' && dto.costArrangement && !(OFFERED_ARRANGEMENTS as readonly string[]).includes(dto.costArrangement)) {
+      throw new BadRequestException('Choose whether your organisation pays the fuel or the donor sponsors the transport');
     }
 
     try {
@@ -104,11 +105,11 @@ export class ClaimsService {
       const claim: any = rows[0];
       if (claim?.claim_id && dto.deliveryMode) {
         const volunteer = dto.deliveryMode === 'volunteer';
-        const arrangement = volunteer ? dto.costArrangement ?? 'volunteer' : null;
+        const arrangement = volunteer ? dto.costArrangement ?? 'receiver' : null;
         await this.db.query(
-          `UPDATE claims SET delivery_mode = $3, cost_arrangement = $4, donor_share_percent = $5
+          `UPDATE claims SET delivery_mode = $3, cost_arrangement = $4, donor_share_percent = NULL
            WHERE id = $1 AND receiver_user_id = $2 AND status = 'pending'`,
-          [claim.claim_id, receiverUserId, dto.deliveryMode, arrangement, arrangement === 'shared' ? dto.donorSharePercent : null],
+          [claim.claim_id, receiverUserId, dto.deliveryMode, arrangement],
         );
       }
       if (claim?.claim_id) {

@@ -1,8 +1,11 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../common/database.service';
 import { roadDistanceKm, routingProvider } from '../common/road-distance';
+import { notifyNearbyVolunteers } from '../pickups/logistics.service';
 import {
   COST_ARRANGEMENTS,
+  OFFERED_ARRANGEMENTS,
+  agreementAmount,
   CostArrangement,
   CostSettings,
   STANDARD_VEHICLE,
@@ -70,6 +73,41 @@ export async function recomputePickupEstimate(client: Queryable, pickupId: strin
  * After delivery: a volunteer on a motorised vehicle can claim the agreed
  * fuel estimate back when someone other than them agreed to cover it.
  */
+/**
+ * Before a request is made: the fuel a volunteer delivery of this listing to the
+ * requester's own organisation is expected to cost. Same formula as the pickup
+ * estimate, so the figure the NGO sees here is the one it is later asked to agree to
+ * (unless fuel prices or the route change in between).
+ */
+export async function estimateDeliveryForListing(client: Queryable, userId: string, listingId: string) {
+  const { rows } = await client.query(
+    `SELECT ST_Distance(fl.location, o.location) / 1000.0 AS straight_km,
+            ST_Y(fl.location::geometry) AS from_lat, ST_X(fl.location::geometry) AS from_lng,
+            ST_Y(o.location::geometry) AS to_lat, ST_X(o.location::geometry) AS to_lng
+     FROM food_listings fl
+     JOIN organizations o ON o.owner_user_id = $1
+     WHERE fl.id = $2 AND fl.status <> 'draft'
+     LIMIT 1`,
+    [userId, listingId],
+  );
+  const r = rows[0];
+  if (!r) throw new NotFoundException('Register your organisation to see a delivery estimate');
+  if (r.straight_km == null) throw new BadRequestException('Add your organisation\'s location to see a delivery estimate');
+  const settings = await loadSettings(client);
+  const road = await roadDistanceKm(
+    { lat: Number(r.from_lat), lng: Number(r.from_lng) },
+    { lat: Number(r.to_lat), lng: Number(r.to_lng) },
+  );
+  const km = routeKm(Number(r.straight_km), settings, road);
+  return {
+    route_km: km,
+    fuel_cost: fuelCost(km, settings, STANDARD_VEHICLE),
+    fuel_price_per_litre: settings.fuel_price_per_litre,
+    round_trip: settings.round_trip,
+    vehicle: STANDARD_VEHICLE,
+  };
+}
+
 export async function setReimbursementOnDelivery(client: Queryable, pickupId: string) {
   await client.query(
     `UPDATE pickups p
@@ -135,6 +173,10 @@ export class CostsService {
   constructor(private readonly db: DatabaseService) {}
 
   // ------------------------------------------------------------ settings
+
+  deliveryEstimate(userId: string, listingId: string) {
+    return estimateDeliveryForListing(this.db, userId, listingId);
+  }
 
   async publicSettings() {
     const s = await loadSettings(this.db);
@@ -232,17 +274,29 @@ export class CostsService {
     return null;
   }
 
+  /**
+   * Describes the pickup after a cost change. When that change is the agreement that makes the
+   * delivery ready, nearby volunteers are told about it now (not only when the donor accepted).
+   */
+  private async describeAndOffer(client: Queryable, before: any, pickupId: string) {
+    const after = this.describe(await this.loadPickup(client, pickupId), []);
+    if (after.ready && !this.describe(before, []).ready) await notifyNearbyVolunteers(client, pickupId);
+    return after;
+  }
+
   private describe(p: any, packaging: any[]) {
     const fuel = Number(p.est_fuel_cost ?? 0);
     const pack = Number(p.est_packaging_cost ?? 0);
     const total = Math.round((fuel + pack) * 100) / 100;
+    // What the paying side agrees to: the fuel only when the NGO pays, otherwise the whole estimate.
+    const payable = agreementAmount(p.cost_arrangement, fuel, pack);
     const required = requiredAgreements(p.cost_arrangement);
     const agreed = {
-      receiver: p.receiver_agreed_total != null && Number(p.receiver_agreed_total) === total,
-      donor: p.donor_agreed_total != null && Number(p.donor_agreed_total) === total,
-      admin: p.admin_approved_total != null && Number(p.admin_approved_total) === total,
+      receiver: p.receiver_agreed_total != null && Number(p.receiver_agreed_total) === payable,
+      donor: p.donor_agreed_total != null && Number(p.donor_agreed_total) === payable,
+      admin: p.admin_approved_total != null && Number(p.admin_approved_total) === payable,
     };
-    const missing = total === 0 ? [] : required.filter((r) => !agreed[r]);
+    const missing = payable === 0 ? [] : required.filter((r) => !agreed[r]);
     return {
       pickup_id: p.id,
       delivery_mode: p.delivery_mode,
@@ -254,6 +308,8 @@ export class CostsService {
         fuel_cost: fuel,
         packaging_cost: pack,
         total,
+        /** What the paying side is asked to agree to (fuel only when the NGO pays). */
+        payable,
         fuel_price_per_litre: p.est_fuel_price,
         vehicle: STANDARD_VEHICLE,
         estimated_at: p.estimated_at,
@@ -297,16 +353,17 @@ export class CostsService {
    * where they pay counts as agreeing to the current total.
    */
   async setArrangement(receiverUserId: string, pickupId: string, arrangement: CostArrangement, donorSharePercent?: number) {
-    if (!COST_ARRANGEMENTS.includes(arrangement)) throw new BadRequestException('Unknown arrangement');
-    if (arrangement === 'shared' && !donorSharePercent) throw new BadRequestException('Say what share the donor is asked to cover');
+    if (!(OFFERED_ARRANGEMENTS as readonly string[]).includes(arrangement)) {
+      throw new BadRequestException('Choose whether your organisation pays the fuel or the donor sponsors the transport');
+    }
     const result = await this.db.withTransaction(async (client) => {
       const p = await this.loadPickup(client, pickupId, true);
       if (p.receiver_user_id !== receiverUserId) throw new ForbiddenException('Not your request');
       if (p.delivery_mode !== 'volunteer') throw new BadRequestException('Costs are only shared for volunteer deliveries');
       this.assertOpenForCostChanges(p);
       const est = await recomputePickupEstimate(client, pickupId);
-      const total = est?.total ?? 0;
-      const receiverPays = arrangement === 'receiver' || arrangement === 'shared';
+      const total = est ? agreementAmount(arrangement, est.fuel, est.packaging) : 0;
+      const receiverPays = arrangement === 'receiver';
       // Moving away from the fund gives back anything set aside for this pickup.
       if (p.cost_arrangement === 'community_fund' && arrangement !== 'community_fund') {
         await releaseFundAllocation(client, pickupId, null, 'Receiver chose another way to cover costs');
@@ -340,7 +397,7 @@ export class CostsService {
           [`A receiver asked for ${arrangement === 'community_fund' ? 'the community fund' : 'Provecho'} to cover about Rs ${total} for "${p.food_title}".`],
         );
       }
-      return this.describe(await this.loadPickup(client, pickupId), []);
+      return this.describeAndOffer(client, p, pickupId);
     });
     return result;
   }
@@ -355,9 +412,9 @@ export class CostsService {
       if (!requiredAgreements(p.cost_arrangement).includes(role)) {
         throw new BadRequestException('Your agreement is not needed for this arrangement');
       }
-      const total = Math.round((Number(p.est_fuel_cost ?? 0) + Number(p.est_packaging_cost ?? 0)) * 100) / 100;
+      const total = agreementAmount(p.cost_arrangement, Number(p.est_fuel_cost ?? 0), Number(p.est_packaging_cost ?? 0));
       await client.query(`UPDATE pickups SET ${role}_agreed_total = $2, updated_at = NOW() WHERE id = $1`, [pickupId, total]);
-      return this.describe(await this.loadPickup(client, pickupId), []);
+      return this.describeAndOffer(client, p, pickupId);
     });
   }
 
@@ -449,7 +506,7 @@ export class CostsService {
         `INSERT INTO notifications (user_id, type, title, body, action_url) VALUES ($1, 'cost_approved', 'Delivery costs covered', $2, '/dashboard/receiver')`,
         [p.receiver_user_id, `Provecho approved support for the delivery of "${p.food_title}". We're asking volunteers nearby.`],
       );
-      return this.describe(await this.loadPickup(client, pickupId), []);
+      return this.describeAndOffer(client, p, pickupId);
     });
   }
 

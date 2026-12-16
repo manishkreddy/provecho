@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { randomInt } from 'crypto';
 import { DatabaseService } from '../common/database.service';
 import { roadDistanceKm } from '../common/road-distance';
-import { COST_AGREED_SQL, COST_ARRANGEMENTS, CostArrangement } from '../costs/cost-rules';
+import { COST_AGREED_SQL, COST_ARRANGEMENTS, CostArrangement, OFFERED_ARRANGEMENTS } from '../costs/cost-rules';
 import { recomputePickupEstimate, releaseFundAllocation, setReimbursementOnDelivery } from '../costs/costs.service';
 
 /**
@@ -524,10 +524,12 @@ export class LogisticsService {
     costArrangement?: CostArrangement,
     donorSharePercent?: number,
   ) {
-    const arrangement: CostArrangement | null = mode === 'volunteer' ? costArrangement ?? 'volunteer' : null;
-    if (arrangement && !COST_ARRANGEMENTS.includes(arrangement)) throw new BadRequestException('Unknown arrangement');
-    if (arrangement === 'shared' && !donorSharePercent) throw new BadRequestException('Say what share the donor is asked to cover');
-    const share = arrangement === 'shared' ? donorSharePercent : null;
+    const arrangement: CostArrangement | null = mode === 'volunteer' ? costArrangement ?? 'receiver' : null;
+    if (arrangement && !(OFFERED_ARRANGEMENTS as readonly string[]).includes(arrangement)) {
+      throw new BadRequestException('Choose whether your organisation pays the fuel or the donor sponsors the transport');
+    }
+    void donorSharePercent; // older clients may still send it; splitting costs is no longer offered
+    const share = null;
     return this.db.withTransaction(async (client) => {
       const { rows } = await client.query(
         `SELECT c.id, c.status::text AS status, c.receiver_user_id, p.id AS pickup_id, p.status::text AS pickup_status,
